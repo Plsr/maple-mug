@@ -137,3 +137,34 @@ test("paid guests keep walking after immediate cleanup and reseating", () => {
   assert.equal(g.tables[1].party.id, 0);
   assert.equal(g.served, 1);
 });
+
+test("full hands point to a usable destination before taking another order or meal", () => {
+  const g = new Game(1);
+  g.arrive();
+  g.arrive();
+  seat(g, 0);
+  seat(g, 1);
+  seat(g, 2);
+  tick(g, 6);
+  g.send(0);
+  tick(g, 1);
+  g.send(1);
+  tick(g, 1);
+  assert.equal(g.needsSpace(2), true);
+  g.send(2);
+  assert.match(g.notice, /Kitchen/);
+  assert.equal(g.target, undefined);
+  g.send("Kitchen");
+  tick(g, 7);
+  assert.deepEqual(g.readyMeals, [1, 2]);
+  assert.equal(g.canCollect, true);
+  g.send("Kitchen");
+  tick(g, 1);
+  g.send(2);
+  assert.match(g.notice, /Serve table 1/);
+  g.send(0);
+  tick(g, 1);
+  assert.equal(g.needsSpace(2), false);
+  g.send(2);
+  assert.equal(g.target, 2);
+});

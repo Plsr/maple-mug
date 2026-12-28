@@ -1,7 +1,7 @@
 import { Departures, seatPosition } from "./departures.ts";
 import Phaser from "phaser";
 import "@fontsource/jersey-10/latin-400.css";
-import { Game, stations, shifts, type Table } from "./game.ts";
+import { Game, stations, shifts, type Table, type Item } from "./game.ts";
 import {
   c,
   use,
@@ -17,6 +17,8 @@ import {
   table,
   person,
   server,
+  serviceIcon,
+  type ServiceIcon,
   ink,
   cream,
   gold,
@@ -188,6 +190,20 @@ function arrow(x: number, y: number) {
   for (let i = 0; i < 6; i++) r(x - 6 + i, y + i, 12 - i * 2, 1, ink);
   for (let i = 0; i < 4; i++) r(x - 4 + i, y + i, 8 - i * 2, 1, gold);
 }
+function itemHint(item: Item) {
+  switch (item.type) {
+    case "Ticket":
+      return "Tap Kitchen to send the order for table " + (item.table + 1);
+    case "Meal":
+      return "Tap table " + (item.table + 1) + " to serve the meal";
+    case "Dishes":
+      return "Tap Sink to drop off dirty dishes";
+    case "Coffee":
+      return g.tables.some((_, i) => g.action(i) === "Coffee")
+        ? "Tap a table marked Coffee to restore patience"
+        : "Keep coffee until a seated party needs it";
+  }
+}
 function hud() {
   r(0, 0, 480, 32, ink);
   r(0, 1, 480, 28, "#884435");
@@ -206,15 +222,18 @@ function hud() {
     const h = g.hands[i],
       x = 282 + i * 51;
     box(x, 6, 49, 17, h ? cream : "#5e3030");
-    if (h)
-      text(
-        h.type +
-          (h.type === "Ticket" || h.type === "Meal" ? " " + (h.table + 1) : ""),
-        x + 24,
-        14,
-        10,
+    if (h) {
+      hit(x, 2, 50, 27, () =>
+        g.message(
+          g.selected
+            ? "Tap the selected party again to cancel seating"
+            : itemHint(h),
+        ),
       );
-    else {
+      serviceIcon(x + 10, 14, h.type);
+      const numbered = h.type === "Ticket" || h.type === "Meal";
+      text(h.type + (numbered ? " " + (h.table + 1) : ""), x + 33, 14, 10);
+    } else {
       // empty carrying slot
       oval(x + 24, 14, 18, 4, "#c18055");
       oval(x + 24, 14, 14, 2, "#733731");
@@ -239,46 +258,84 @@ function hud() {
 function hint() {
   if (g.ttl > 0) return g.notice;
   if (g.selected)
-    return (
-      "Choose a highlighted table for " +
-      g.selected.size +
-      "  •  Tap the party again to cancel"
-    );
-  if (!g.started)
-    return g.level === 0
-      ? "Tap the waiting party to seat your first guests"
-      : g.level === 1
-        ? "Seat a party  •  Repeat service actions for bonus points"
-        : "Seat a party  •  Guests marked ! lose patience faster";
+    return g.tables.some((_, i) => g.canSeat(i))
+      ? "Tap a highlighted table for " + g.selected.size
+      : "No free table fits • Tap the selected party to cancel";
   if (g.target !== undefined)
     return (
       "Walking to " +
       (typeof g.target === "number" ? "table " + (g.target + 1) : g.target) +
       "…"
     );
-  if (g.has("Coffee") && g.tables.some((_, i) => g.action(i) === "Coffee"))
-    return "Tap a seated party to give them coffee";
-  if (g.has("Meal"))
-    return "Tap Serve at the matching table to deliver the meal";
-  if (g.has("Ticket")) return "Tap Kitchen to send in your order";
-  if (!g.free && g.has("Dishes")) return "Tap Sink to drop off dirty dishes";
-  if (g.tables.some((t) => t.phase === "Ready"))
-    return "Food is ready! Tap Kitchen to collect it";
-  if (g.tables.some((t) => t.phase === "Order"))
-    return "Tap Order to take a ticket";
-  if (g.tables.some((t) => t.phase === "Pay"))
-    return "Tap Pay to collect the bill and tip";
-  if (g.tables.some((t) => t.phase === "Clear"))
-    return "Tap Clear to pick up the dishes";
-  if (g.has("Dishes")) return "Tap Sink to drop off dirty dishes";
-  if (g.line.length) return "Seat a waiting party while you have a moment";
+  for (const type of ["Meal", "Ticket", "Dishes", "Coffee"]) {
+    const item = g.hands.find((h) => h.type === type);
+    if (
+      item &&
+      (type !== "Coffee" || g.tables.some((_, i) => g.action(i) === "Coffee"))
+    )
+      return itemHint(item);
+  }
+  if (g.canCollect)
+    return "Tap Kitchen to pick up the meal for table " + g.readyMeals[0];
+  for (const [phase, verb] of [
+    ["Order", "take the order"],
+    ["Pay", "collect payment"],
+    ["Clear", "clear the dishes"],
+  ]) {
+    const i = g.tables.findIndex((t) => t.phase === phase);
+    if (i >= 0) return "Tap table " + (i + 1) + " to " + verb;
+  }
+  const party = g.line.find((p) => g.tables.some((_, i) => g.fits(i, p)));
+  if (party) return "Tap the waiting party of " + party.size + " to seat them";
   if (g.tables.some((t) => t.phase === "Cooking"))
-    return "The chef is cooking. Watch for the ready sign!";
-  return g.level === 2
-    ? "Coffee restores patience  •  Guests marked ! tip double"
-    : g.level === 1
-      ? "Repeat the same service action to earn a chain bonus"
-      : "Watch the tables for the next request";
+    return "Chef is cooking • Pick up at Kitchen when ready";
+  if (g.tables.some((t) => t.phase === "Eating"))
+    return "Guests are eating • Collect payment when they finish";
+  if (g.tables.some((t) => t.phase === "Walking" || t.phase === "Reading"))
+    return "Guests are choosing • Wait for Take order";
+  return g.done ? "Shift finished" : "Waiting for the next party";
+}
+
+const requests: Record<
+  Exclude<Table["phase"], "Empty"> | "Coffee",
+  [ServiceIcon, string]
+> = {
+  Walking: ["Clock", "Seating"],
+  Reading: ["Menu", "Reading"],
+  Order: ["Ticket", "Take order"],
+  Ticket: ["Ticket", "To kitchen"],
+  Cooking: ["Pot", "Cooking"],
+  Ready: ["Meal", "At kitchen"],
+  Serve: ["Meal", "Serve meal"],
+  Eating: ["Meal", "Eating"],
+  Pay: ["Coins", "Collect bill"],
+  Clear: ["Dishes", "Clear table"],
+  Coffee: ["Coffee", "Coffee"],
+};
+
+function sign(
+  x: number,
+  y: number,
+  icon: ServiceIcon,
+  label: string,
+  active: boolean,
+  number?: number,
+) {
+  const w = number ? 88 : 124;
+  panel(
+    x - w / 2,
+    y - 9,
+    w,
+    18,
+    active ? gold : pine,
+    active ? "#df792e" : "#14353b",
+  );
+  if (number) {
+    box(x - w / 2 + 2, y - 7, 14, 14, cream);
+    text(String(number), x - w / 2 + 9, y, 12);
+  }
+  serviceIcon(x - (number ? 19 : 50), y, icon);
+  text(label, x + (number ? 15 : 10), y, 12, active ? ink : cream);
 }
 function dining(t: Table, i: number, time: number) {
   const { x, y, party: p, phase } = t;
@@ -315,41 +372,78 @@ function dining(t: Table, i: number, time: number) {
         person(px, py, p.id + j, Math.round(Math.sin(time * 14)));
       }
     }
-    const label =
-      g.action(i) === "Coffee"
-        ? "Coffee"
-        : phase === "Ticket"
-          ? "To kitchen"
-          : phase === "Ready"
-            ? "Ready!"
-            : phase;
-    badge(x, y - 25, label, !!g.action(i) || phase === "Ready", 54);
+    const action = g.action(i);
+    const [icon, label] = requests[action === "Coffee" ? "Coffee" : phase];
+    const blocked = g.needsSpace(i);
+    sign(
+      x,
+      y - 26,
+      icon,
+      blocked ? "Hands full" : label,
+      !!action && !blocked && !g.selected,
+      i + 1,
+    );
     if (phase !== "Clear") {
       patience(x, y + 16, p.patience);
-      if (p.fast) badge(x + 34, y - 25, "!", true, 12);
+      if (p.fast) badge(x + 50, y - 26, "!", true, 12);
     }
-    if (t.time > 0) bar(x - 16, y - 16, 32, 1 - t.time / t.duration, "#91cd65");
-    if (phase === "Eating" || phase === "Clear") {
-      oval(x, y - 2, 19, 8, ink);
-      oval(x, y - 3, 19, 8, cream);
-      if (phase === "Eating") {
-        oval(x, y - 6, 14, 8, "#a23829");
-        oval(x, y - 6, 12, 6, gold);
-        r(x - 2, y - 6, 4, 3, "#4e8d42");
+    if (t.time > 0) bar(x - 20, y - 16, 40, 1 - t.time / t.duration, "#91cd65");
+    if (
+      phase === "Eating" ||
+      phase === "Clear" ||
+      phase === "Pay" ||
+      phase === "Reading"
+    )
+      serviceIcon(x, y - 2, icon);
+  }
+  hit(x - 51, y - 35, 102, 66, () => g.send(i));
+}
+function counters() {
+  for (const station of ["Kitchen", "Coffee", "Sink"] as const) {
+    const x = stations[station];
+    let request: [ServiceIcon, string] | undefined;
+    if (station === "Kitchen") {
+      if (g.has("Ticket"))
+        request = [
+          "Ticket",
+          g.readyMeals.length ? "Send + pick up" : "Send tickets",
+        ];
+      else if (g.canCollect)
+        request = [
+          "Meal",
+          "Pick up " + g.readyMeals.slice(0, g.free).join(" + "),
+        ];
+    }
+    if (station === "Sink" && g.has("Dishes"))
+      request = ["Dishes", "Drop dishes"];
+    if (request) {
+      sign(x, 49, request[0], station + " • " + request[1], true);
+      hit(x - 62, 39, 124, 57, () => g.send(station));
+    } else {
+      const covered = Math.abs(g.server.x - x) < 37 && g.server.y < 117;
+      const y = covered ? 49 : 82;
+      badge(
+        x,
+        y,
+        station,
+        station === "Coffee" && g.level === 2 && !!g.free && !g.has("Coffee"),
+        54,
+      );
+      if (station === "Coffee" && g.level < 2) {
+        box(x + 16, y - 2, 7, 6, "#a45741");
+        box(x + 17, y - 5, 5, 5, "#e39757");
       }
+      hit(x - 34, 39, 68, 57, () => g.send(station));
     }
+    if (g.target === station) highlight(x - 31, 60, 62, 33);
   }
-  if (p) {
-    box(x - 6, y + 4, 12, 10, pine);
-    text(String(i + 1), x, y + 9, 10, cream);
-  }
-  hit(x - 51, y - 33, 102, 64, () => g.send(i));
 }
 function draw(time: number) {
   buttons.length = 0;
   g.line.forEach((p, i) => {
     const y = 101 + i * 42;
-    if (p === g.selected || !g.started) highlight(10, y - 20, 65, 39);
+    if (g.selected ? p === g.selected : !g.started)
+      highlight(10, y - 20, 65, 39);
     for (let j = 0; j < p.size; j++)
       person(
         34 + (j - (p.size - 1) / 2) * (p.size > 2 ? 9 : 14),
@@ -362,24 +456,7 @@ function draw(time: number) {
     hit(5, y - 21, 75, 42, () => g.select(i));
   });
   if (!g.started) arrow(36, 77 + Math.sin(time * 4) * 2);
-  for (const station of ["Kitchen", "Coffee", "Sink"] as const) {
-    const x = stations[station],
-      ready =
-        station === "Kitchen" && g.tables.some((t) => t.phase === "Ready");
-    const active =
-      station === "Kitchen"
-        ? ready || g.has("Ticket")
-        : station === "Sink"
-          ? g.has("Dishes")
-          : g.level === 2;
-    badge(x, 82, ready ? "Ready!" : station, active, 54);
-    if (station === "Coffee" && g.level < 2) {
-      box(x + 16, 80, 7, 6, "#a45741");
-      box(x + 17, 77, 5, 5, "#e39757");
-    }
-    if (g.target === station) highlight(x - 31, 55, 62, 38);
-    hit(x - 34, 50, 68, 46, () => g.send(station));
-  }
+  counters();
   g.tables.forEach((t, i) => dining(t, i, time));
   for (const guest of departures.walkers) {
     person(
@@ -393,27 +470,27 @@ function draw(time: number) {
   server(x, y, g.route.length ? Math.round(Math.sin(time * 16)) : 0);
   if (g.target !== undefined) arrow(x, y - 39 + Math.sin(time * 4) * 2);
   if (g.hands.length) {
-    r(x - 10, y - 9, 20, 2, ink);
-    g.hands.forEach((h, i) => {
-      const a = x - 6 + 11 * i;
-      if (h.type === "Coffee") cup(a, y - 9);
-      else if (h.type === "Ticket") {
-        box(a - 3, y - 17, 7, 8, cream);
-        r(a - 1, y - 14, 4, 1, ink);
-      } else {
-        oval(a, y - 12, 11, 4, cream);
-        if (h.type === "Meal") oval(a, y - 15, 9, 5, gold);
-      }
-    });
+    const w = g.hands.length * 16;
+    box(x - w / 2 - 2, y - 5, w + 4, 4, "#cd8750");
+    g.hands.forEach((h, i) =>
+      serviceIcon(x - w / 2 + 8 + i * 16, y - 10, h.type),
+    );
   }
   for (const f of floats) {
-    const yy = f.y - 26 - 18 * (1 - f.life);
+    const yy = f.y - 2 - 11 * (1 - f.life);
     text(f.s, f.x, yy + 1, 14, ink);
     text(f.s, f.x, yy, 14, "#ffff94");
   }
   hud();
   panel(3, 248, 474, 20, pine, "#183b3b");
-  text(hint(), 12, 258, 11, cream, "left");
+  box(6, 250, 42, 16, g.ttl > 0 ? "#ff9865" : gold);
+  text(
+    g.ttl > 0 ? "TIP" : g.target !== undefined ? "NOW" : "NEXT",
+    27,
+    258,
+    12,
+  );
+  text(hint(), 54, 258, 12, cream, "left");
   text(
     g.chain > 1
       ? "Chain ×" + g.chain
@@ -450,10 +527,10 @@ function overlay() {
   if (help) {
     const rows = [
       "Tap a party, then a fitting table. Guests walk alone.",
-      "Order → Kitchen → collect at Kitchen → Serve.",
-      "Pay → Clear → Sink. You can carry two items.",
-      "A new destination replaces your current one.",
-      "Keep hearts high for tips. Walkouts cost 30.",
+      "Gold signs show where to tap. Green signs show progress.",
+      "Send tickets at Kitchen. Pick up meals there too.",
+      "Serve the matching number. Collect bill, clear, then Sink.",
+      "Tap a carried item for a hint. You have two hands.",
       "Shift 2: repeat a task for bonus points.",
       "Shift 3: tap Coffee, then a waiting seated guest.",
     ];

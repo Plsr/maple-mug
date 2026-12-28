@@ -37,7 +37,10 @@ export type Table = Point & {
   party?: Party;
   from: number;
 };
-type Item = { type: "Ticket" | "Meal" | "Dishes" | "Coffee"; table: number };
+export type Item = {
+  type: "Ticket" | "Meal" | "Dishes" | "Coffee";
+  table: number;
+};
 export type Target = Station | number;
 const tasks = ["Order", "Serve", "Pay", "Clear"];
 export class Game {
@@ -108,14 +111,28 @@ export class Game {
     t.phase = phase;
     t.time = t.duration = time;
   }
-  canSeat(i: number) {
+  fits(i: number, party: Party) {
     const t = this.tables[i];
-    return (
-      !!this.selected &&
-      this.open(i) &&
-      t.phase === "Empty" &&
-      t.capacity >= this.selected.size
-    );
+    return this.open(i) && t.phase === "Empty" && t.capacity >= party.size;
+  }
+  canSeat(i: number) {
+    return !!this.selected && this.fits(i, this.selected);
+  }
+  get readyMeals() {
+    return this.tables.flatMap((t, i) => (t.phase === "Ready" ? [i + 1] : []));
+  }
+  get canCollect() {
+    return this.free > 0 && this.readyMeals.length > 0;
+  }
+  get fullHint() {
+    const meal = this.hands.find((h) => h.type === "Meal");
+    if (meal) return "Hands full • Serve table " + (meal.table + 1) + " first";
+    if (this.has("Ticket")) return "Hands full • Send tickets at Kitchen";
+    return "Hands full • Take dishes to Sink";
+  }
+  needsSpace(i: number) {
+    const action = this.action(i);
+    return !this.free && (action === "Order" || action === "Clear");
   }
   get free() {
     return 2 - this.hands.length;
@@ -133,13 +150,31 @@ export class Game {
       return "Coffee";
     return tasks.includes(t.phase) ? t.phase : "";
   }
+  private waitHint(phase: Phase) {
+    switch (phase) {
+      case "Empty":
+        return "Select a waiting party first";
+      case "Ticket":
+        return "Tap Kitchen to send the ticket";
+      case "Ready":
+        return this.free ? "Tap Kitchen to pick up the meal" : this.fullHint;
+      case "Cooking":
+        return "Still cooking • Pick up at Kitchen when ready";
+      case "Eating":
+        return "Still eating • Collect payment when they finish";
+      default:
+        return "Wait for the guests to choose their order";
+    }
+  }
   send(dest: Target) {
     this.ttl = 0;
     if (typeof dest === "number") {
       const t = this.tables[dest];
       if (this.selected) {
         if (!this.canSeat(dest))
-          return this.message("Choose a highlighted table");
+          return this.message(
+            "Choose a free table or tap the selected party to cancel",
+          );
         t.from = 92 + this.line.indexOf(this.selected) * 42;
         t.party = this.selected;
         this.line.splice(this.line.indexOf(this.selected), 1);
@@ -148,25 +183,16 @@ export class Game {
         this.set(t, "Walking", 1.2 + (dest % 2) * 0.75);
         return;
       }
-      const a = this.action(dest);
-      if (!a)
-        return this.message(
-          t.phase === "Empty"
-            ? "Select a waiting party first"
-            : t.phase === "Ticket" || t.phase === "Ready"
-              ? "Tap the kitchen"
-              : "Give them a moment",
-        );
-      if (!this.free && (a === "Order" || a === "Clear"))
-        return this.message("Hands full • Drop something off first");
+      if (!this.action(dest)) return this.message(this.waitHint(t.phase));
+      if (this.needsSpace(dest)) return this.message(this.fullHint);
       this.route = [{ x: dest % 2 ? 300 : 228, y: t.y + 13 }];
     } else {
-      if (
-        dest === "Kitchen" &&
-        !this.has("Ticket") &&
-        !(this.free && this.tables.some((t) => t.phase === "Ready"))
-      )
-        return this.message("Bring tickets here or collect ready meals");
+      if (dest === "Kitchen" && !this.has("Ticket") && !this.canCollect)
+        return this.message(
+          this.readyMeals.length
+            ? this.fullHint
+            : "Bring tickets here or collect ready meals",
+        );
       if (dest === "Sink" && !this.has("Dishes"))
         return this.message("Bring dirty dishes here");
       if (

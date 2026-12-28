@@ -485,3 +485,68 @@ export function table(
     }
   }
 }
+
+// Shared silhouettes for table requests, the tray and the service counters.
+export type ServiceIcon =
+  "Ticket" | "Meal" | "Dishes" | "Coffee" | "Menu" | "Coins" | "Clock" | "Pot";
+export function serviceIcon(x: number, y: number, kind: ServiceIcon) {
+  const white = "#fffbea",
+    blue = "#86bdc3";
+  switch (kind) {
+    case "Ticket":
+      box(x - 5, y - 6, 10, 13, white);
+      r(x - 3, y - 4, 6, 2, "#e45136");
+      for (let j = 0; j < 3; j++)
+        r(x - 3, y - 1 + j * 2, j === 2 ? 3 : 6, 1, ink);
+      break;
+    case "Meal":
+      oval(x, y + 1, 16, 6, ink);
+      oval(x, y + 1, 14, 4, white);
+      box(x - 6, y - 4, 12, 8, "#e8592e");
+      r(x - 5, y - 3, 10, 3, "#ffb93d");
+      r(x - 4, y - 3, 4, 1, cream);
+      r(x - 5, y, 10, 1, "#813333");
+      r(x - 4, y + 1, 8, 1, "#88bb46");
+      r(x - 1, y - 6, 3, 3, "#398550");
+      r(x + 2, y - 5, 2, 2, "#398550");
+      break;
+    case "Dishes":
+      for (const row of [3, 0, -3]) {
+        oval(x, y + row - 1, 16, 5, ink);
+        oval(x, y + row - 1, 14, 3, blue);
+        oval(x, y + row - 1, 12, 2, white);
+      }
+      r(x - 4, y - 4, 4, 2, "#9f4b29");
+      r(x + 2, y - 4, 2, 1, "#9f4b29");
+      break;
+    case "Coffee":
+      cup(x - 1, y + 4);
+      r(x - 2, y - 5, 2, 2, white);
+      break;
+    case "Coins":
+      coin(x + 2, y - 2);
+      coin(x - 3, y + 2);
+      break;
+    case "Menu":
+      for (const d of [-7, 0]) {
+        box(x + d, y - 5, 8, 11, white);
+        r(x + d + 2, y - 3, 4, 2, "#c44c30");
+        r(x + d + 2, y, 4, 1, ink);
+        r(x + d + 2, y + 2, 3, 1, ink);
+      }
+      break;
+    case "Clock":
+      oval(x, y - 6, 12, 13, ink);
+      oval(x, y - 5, 10, 11, white);
+      r(x - 1, y - 3, 2, 5, ink);
+      r(x, y, 3, 2, ink);
+      break;
+    case "Pot":
+      box(x - 6, y - 1, 12, 7, blue);
+      r(x - 8, y, 16, 2, ink);
+      r(x - 4, y + 2, 2, 2, white);
+      box(x - 7, y - 4, 14, 4, white);
+      r(x - 2, y - 5, 4, 2, ink);
+      break;
+  }
+}

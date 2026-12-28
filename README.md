@@ -6,7 +6,7 @@ A three-shift pixel-art café game for landscape browsers. See the [decision log
 
 Use Node 22.20 or newer. Run `npm ci`, then `npm run dev -- --host 127.0.0.1` and open the URL Vite prints.
 
-Click or tap a party, then a highlighted table. Follow the prompts to take orders, submit tickets at the kitchen, collect ready trays and serve the numbered tables. Collect payment, clear each table and take dirty dishes to the sink. The question mark opens help and pauses play.
+Click or tap a party, then a highlighted table. Follow the prompts to take orders, submit tickets at the kitchen, collect ready trays and serve the numbered tables. Collect payment, clear each table and take dirty dishes to the sink. Gold signs show available actions. Green signs show what the table is waiting for. Tap an item in the top bar to see where to take it. The question mark opens help and pauses play.
 
 - `npm test` exercises the simulation and plays all three shifts with a scripted strategy.
 - `npm run build` type-checks and writes the production site to `dist/`.
