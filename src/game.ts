@@ -103,7 +103,14 @@ export class Game {
   notice = "";
   ttl = 0;
   onPayment = (table: Table) => {};
-  feedback = (text: string, x: number, y: number) => {};
+  feedback = (text: string, x: number, y: number, kind?: "patience") => {};
+  private restorePatience(party: Party, amount: number, x: number, y: number) {
+    const gain = Math.min(amount, 100 - party.patience);
+    if (gain <= 0) return;
+    party.patience += gain;
+    const label = gain < 1 ? "<1" : Math.round(gain);
+    this.feedback(`+${label} Patience`, x, y, "patience");
+  }
   equipment: Equipment;
   constructor(
     level = 0,
@@ -392,6 +399,7 @@ export class Game {
       t.fromBar = this.selected === this.atBar;
       t.from = t.fromBar ? 128 : 92 + this.line.indexOf(this.selected) * 42;
       t.party = this.selected;
+      this.restorePatience(t.party, 15, t.x, t.y);
       if (t.fromBar) {
         this.atBar = undefined;
         this.lemonade = false;

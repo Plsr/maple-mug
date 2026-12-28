@@ -143,7 +143,37 @@ function beep(hz: number) {
   o.start();
   o.stop(audio.currentTime + 0.13);
 }
-let floats: { s: string; x: number; y: number; life: number }[] = [];
+type FloatLabel = {
+  s: string;
+  x: number;
+  y: number;
+  life: number;
+  kind?: "patience";
+};
+let floats: FloatLabel[] = [];
+
+function patiencePopup({ s, x, y, life }: FloatLabel) {
+  const age = 1 - life;
+  const rise = 1 - (1 - age) ** 3;
+  const cy = Math.round(y + 6 - 10 * rise);
+  c.save();
+  c.globalAlpha = Math.min(1, life * 4);
+  panel(x - 36, cy - 8, 72, 16, "#c8f594", "#85c862");
+  heart(x - 28, cy);
+  text(s, x + 5, cy, 13, "#174539");
+  // Pixel glints peel away from the badge as it lifts.
+  if (age < 0.55) {
+    for (const side of [-1, 1]) {
+      const px = x + side * (38 + 12 * age);
+      const py = cy - side * 4;
+      r(px - 2, py, 5, 1, cream);
+      r(px, py - 2, 1, 5, cream);
+      r(px, py, 1, 1, gold);
+    }
+  }
+  c.restore();
+}
+
 function start(level = nextLevel(career)) {
   renovating = false;
   receipt = null;
@@ -157,9 +187,9 @@ function connectGame() {
   g.onPayment = (t) => departures.leave(t);
 
   floats = [];
-  g.feedback = (s, x, y) => {
-    floats.push({ s, x, y, life: 1 });
-    beep(740);
+  g.feedback = (s, x, y, kind) => {
+    floats.push({ s, x, y, life: 1, kind });
+    if (!kind) beep(740);
   };
 }
 const portrait = matchMedia("(orientation:portrait)");
@@ -738,6 +768,10 @@ function draw(time: number) {
     );
   }
   for (const f of floats) {
+    if (f.kind === "patience") {
+      patiencePopup(f);
+      continue;
+    }
     const yy = f.y - 2 - 11 * (1 - f.life);
     text(f.s, f.x, yy + 1, 14, ink);
     text(f.s, f.x, yy, 14, "#ffff94");
