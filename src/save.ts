@@ -11,7 +11,7 @@ import { Game, menu, maxStops } from "./game.ts";
 import { Departures } from "./departures.ts";
 
 export const saveKey = "maple-mug.save";
-const version = 6;
+const version = 7;
 const count = z.int().nonnegative();
 const index = count.max(3);
 const dish = z.enum(menu);
@@ -36,9 +36,8 @@ const table = point.extend({
     "Ready",
     "Serve",
     "Eating",
-    "Bill",
-    "Print",
     "Pay",
+    "Paying",
     "Clear",
     "Clearing",
   ]),
@@ -55,16 +54,16 @@ const item = z.union([
   meal.extend({ type: z.literal("Ticket") }),
   z.object({ type: z.enum(["Dishes", "Coffee"]), table: z.int() }),
 ]);
-const station = z.enum(["Kitchen", "Coffee", "Sink", "Cashier"]);
+const station = z.enum(["Kitchen", "Coffee", "Sink"]);
 const stop = z.union([
   z.object({
     dest: station,
-    action: z.enum(["Send", "Pickup", "Sink", "Coffee", "Print"]),
+    action: z.enum(["Send", "Pickup", "Sink", "Coffee"]),
   }),
   z.object({
     dest: index,
     party: count,
-    action: z.enum(["Order", "Bill", "Pay", "Clear", "Serve", "Coffee"]),
+    action: z.enum(["Order", "Pay", "Clear", "Serve", "Coffee"]),
     dish: dish.optional(),
   }),
 ]);
@@ -271,9 +270,59 @@ function migrate(data: unknown): unknown {
     data &&
     typeof data === "object" &&
     "version" in data &&
-    data.version === 5
-  )
-    return { ...data, version };
+    (data.version === 5 || data.version === 6) &&
+    "run" in data
+  ) {
+    if (!data.run) return { ...data, version };
+    const previous = run
+      .extend({
+        tables: z.array(
+          table.extend({
+            phase: table.shape.phase.or(z.enum(["Bill", "Print"])),
+          }),
+        ),
+        target: run.shape.target.or(z.literal("Cashier")),
+        stops: z
+          .array(
+            stop
+              .or(
+                z.object({
+                  dest: z.literal("Cashier"),
+                  action: z.literal("Print"),
+                }),
+              )
+              .or(
+                z.object({
+                  dest: index,
+                  party: count,
+                  action: z.literal("Bill"),
+                }),
+              ),
+          )
+          .max(maxStops),
+      })
+      .parse(data.run);
+    for (const t of previous.tables)
+      if (t.phase === "Bill" || t.phase === "Print") t.phase = "Pay";
+    // Preserve explicit payment order. A lone bill request becomes a direct payment.
+    previous.stops = previous.stops
+      .filter(
+        (s) =>
+          s.action !== "Print" &&
+          !(
+            s.action === "Bill" &&
+            previous.stops.some(
+              (p) => p.action === "Pay" && p.party === s.party,
+            )
+          ),
+      )
+      .map((s) => (s.action === "Bill" ? { ...s, action: "Pay" as const } : s));
+    if (previous.target !== previous.stops[0]?.dest) {
+      previous.target = undefined;
+      previous.route = [];
+    }
+    return { ...data, version, run: previous };
+  }
   return data;
 }
 

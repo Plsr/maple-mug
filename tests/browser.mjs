@@ -108,12 +108,11 @@ try {
   await page.screenshot({ path: "/tmp/mm-match.png" });
   await tap(174, 135);
   await see("Eating");
-  await see("Bill request");
+  await see("Take payment");
   await tap(174, 135);
-  await see("Print bills");
-  await tap(180, 82);
-  await see("Bring bill");
-  await tap(174, 135);
+  await see("Paying");
+  await see("Taking payment at table 1…");
+  await page.screenshot({ path: "/tmp/mm-paying.png" });
   await see("Clear table");
   await tap(174, 135);
   await see("Clearing");
@@ -149,12 +148,9 @@ try {
       ),
     );
     await tap(174, 135);
-    await see("Bill request");
+    await see("Take payment");
     await tap(174, 135);
-    await see("Print bills");
-    await tap(180, 82);
-    await see("Bring bill");
-    await tap(174, 135);
+    await see("Paying");
     await tap(174, 135);
     await tap(410, 80);
     if (party === 2) {

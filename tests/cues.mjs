@@ -16,7 +16,7 @@ Object.assign(session.career, {
   rugs: true,
 });
 const g = (session.game = new Game(6, session.career));
-for (const [i, phase] of ["Serve", "Bill", "Clear", "Serve"].entries()) {
+for (const [i, phase] of ["Serve", "Pay", "Clear", "Serve"].entries()) {
   if (i) g.arrive();
   g.select(0);
   g.send(i);
@@ -78,8 +78,6 @@ try {
     await tap(357, 14);
     assert.equal((await state()).selectedMeal.dish, "Pizza");
     await tap(174, 112);
-    await tap(355, 110);
-    await tap(180, 82);
     await tap(355, 110);
     await shot("queue");
     await page.waitForTimeout(3200);

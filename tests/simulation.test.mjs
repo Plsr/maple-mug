@@ -161,17 +161,11 @@ for (const level of shifts.keys())
         );
         if (k !== undefined) seat(g, k, j);
       }
-      if (!g.stops.length && g.clearing === -1) {
+      if (!g.stops.length && g.busyTable === -1) {
         const find = (phase) => g.tables.findIndex((t) => t.phase === phase);
         if (g.activeMeal)
           g.send(g.tables.findIndex((t) => t.dish === g.activeMeal.dish));
-        else if (find("Print") >= 0) g.send("Cashier");
-        else if (find("Bill") >= 0) {
-          const bill = find("Bill");
-          g.send(bill);
-          g.send("Cashier");
-          g.send(bill);
-        } else if (find("Pay") >= 0) g.send(find("Pay"));
+        else if (find("Pay") >= 0) g.send(find("Pay"));
         else if (g.free && find("Clear") >= 0) g.send(find("Clear"));
         else if (g.free && find("Order") >= 0) g.send(find("Order"));
         else if (g.has("Ticket") || (g.free && find("Ready") >= 0))
@@ -199,6 +193,8 @@ test("paid guests keep walking during cleanup and after reseating", () => {
   seat(g, 1, 1);
   g.set(g.tables[1], "Pay");
   g.interact(1);
+  assert.equal(exits.walkers.length, 0);
+  g.update(g.pace);
   assert.equal(exits.walkers.length, 4);
   const paidScore = g.score;
   g.send(1);
@@ -388,8 +384,14 @@ test("pay, clear and wash wait for the clearing timer before heading to the sink
   );
   assert.equal(g.served, 0);
   tick(g, 0.5);
+  assert.equal(g.served, 0);
+  assert.equal(g.tables[0].phase, "Paying");
+  assert.equal(g.target, undefined);
+  assert.equal(g.forecast().tables[0].phase, "Empty");
+  tick(g, g.pace);
   assert.equal(g.served, 1);
-  assert.equal(g.clearing, 0);
+  assert.equal(g.tables[0].phase, "Clearing");
+  assert.equal(g.busyTable, 0);
   assert.equal(g.target, undefined);
   assert.equal(g.hands.length, 0);
   tick(g, 1.25);

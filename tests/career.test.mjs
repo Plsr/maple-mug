@@ -92,13 +92,11 @@ test("restore selection, queue, kitchen, tray and cleanup without losing object 
   g.send(1);
   tick(10);
   g.send(0);
-  g.send("Cashier");
-  g.send(0);
   g.send(0);
   g.send("Sink");
-  tick(2.4);
+  tick(1.5);
   reload();
-  assert.equal(g.clearing, 0);
+  assert.equal(g.tables[0].phase, "Clearing");
   assert.equal(session.departures.walkers.length, 2);
   tick(4);
   assert.equal(g.stops.length, 0);
@@ -118,7 +116,7 @@ test("version 1 progress migrates to the current format", () => {
   );
   assert.equal(s.game.level, 2);
   assert.equal(s.career.decor, false);
-  assert.equal(JSON.parse(encode(s)).version, 6);
+  assert.equal(JSON.parse(encode(s)).version, 7);
   assert.equal(decode(encode(s)).career.coins, 50);
 });
 
@@ -300,11 +298,12 @@ test("coffee is free, refills after pickup and cannot inflate a tip", () => {
   assert.equal(t.party.patience, 68);
   const restored = decode(encode(s)).game;
   restored.interact(0);
+  assert.equal(restored.coffeeRemaining, g.coffeeRemaining);
+  restored.update(restored.pace);
   assert.equal(restored.tips, 9);
   assert.equal(restored.cups, 1);
   assert.equal(earnings(100, restored.cups), 45);
-  assert.equal(restored.coffeeRemaining, g.coffeeRemaining);
-  assert.ok(restored.coffeeRemaining > 24);
+  assert.ok(restored.coffeeRemaining > 23);
   restored.send("Coffee");
   assert.equal(restored.stops.length, 0);
   assert.match(restored.notice, /refilling/);
@@ -320,7 +319,7 @@ test("patience ramps every shift", () => {
   assert.deepEqual(rates, [12, 28, 31, 34, 36, 40, 45, 50]);
 });
 
-test("cashier prints both requests, survives a reload and pays only on return", () => {
+test("payment holds the server, survives a reload and settles once", () => {
   const s = fresh();
   Object.assign(s.career, { tables: 2, completed: 1 });
   let g = (s.game = new Game(1, s.career));
@@ -331,28 +330,67 @@ test("cashier prints both requests, survives a reload and pays only on return", 
     g.set(g.tables[i], "Eating", 0.01);
   }
   g.update(0.02);
-  assert.equal(g.tables[0].phase, "Bill");
-  g.send("Cashier");
-  assert.equal(g.stops.length, 0);
-  for (const target of [0, 1, "Cashier", 1, 0]) g.send(target);
-  assert.equal(g.stops.length, 5);
-  assert.equal(g.forecast().tables[0].phase, "Clear");
-  assert.equal(g.served, 0);
-  for (let i = 0; i < 100 && g.target !== "Cashier"; i++) g.update(0.025);
-  assert.equal(g.target, "Cashier");
+  assert.equal(g.tables[0].phase, "Pay");
+  g.send(0);
+  g.send(1);
+  for (let i = 0; i < 100 && g.target === 0; i++) g.update(0.025);
+  assert.equal(g.tables[0].phase, "Paying");
+  const patience = g.tables[0].party.patience;
+  g.update(g.pace * 0.4);
   g = decode(encode(s)).game;
-  for (let i = 0; i < 100 && g.target === "Cashier"; i++) g.update(0.025);
+  g.update(g.pace * 0.59);
+  assert.equal(g.forecast().tables[1].phase, "Clear");
+  assert.equal(g.tables[0].party.patience, patience);
   assert.equal(g.served, 0);
-  assert.deepEqual(
-    g.tables.slice(0, 2).map((t) => t.phase),
-    ["Pay", "Pay"],
-  );
+  assert.equal(g.target, undefined);
+  assert.equal(g.score, 0);
+  g.update(g.pace * 0.01);
+  assert.equal(g.served, 1);
+  assert.equal(g.target, 1);
   for (let i = 0; i < 120; i++) g.update(0.025);
   assert.equal(g.served, 2);
   assert.equal(g.stops.length, 0);
 });
 
-test("reader bypasses printing and stays purchased after reload", () => {
+test("v6 cashier routes become direct table payments without duplicates", () => {
+  const s = fresh();
+  const g = s.game;
+  g.select(0);
+  g.send(0);
+  const old = JSON.parse(encode(s));
+  old.version = 6;
+  const r = old.run;
+  Object.assign(r.tables[0], { phase: "Print", time: 0, duration: 0 });
+  r.target = "Cashier";
+  r.route = [{ x: 180, y: 103 }];
+  r.stops = [
+    { dest: "Cashier", action: "Print" },
+    { dest: 0, party: 0, action: "Pay" },
+    { dest: 0, party: 0, action: "Clear" },
+  ];
+  const restored = decode(JSON.stringify(old)).game;
+  assert.equal(restored.target, undefined);
+  assert.deepEqual(restored.route, []);
+  assert.deepEqual(
+    restored.stops.map((s) => s.action),
+    ["Pay", "Clear"],
+  );
+  for (let i = 0; i < 120; i++) restored.update(0.025);
+  assert.equal(restored.served, 1);
+  assert.equal(restored.tables[0].phase, "Empty");
+  r.target = 0;
+  r.route = [{ x: 228, y: 150 }];
+  r.tables[0].phase = "Bill";
+  r.stops.unshift({ dest: 0, party: 0, action: "Bill" });
+  assert.deepEqual(
+    decode(JSON.stringify(old)).game.stops.map((s) => s.action),
+    ["Pay", "Clear"],
+  );
+  r.stops.length = 1;
+  assert.equal(decode(JSON.stringify(old)).game.stops[0].action, "Pay");
+});
+
+test("reader halves payment to half a second and stays purchased after reload", () => {
   const s = fresh();
   Object.assign(s.career, { completed: 2, coins: 65 });
   assert.equal(purchase(s.career, "reader"), false);
@@ -365,7 +403,10 @@ test("reader bypasses printing and stays purchased after reload", () => {
   g.update(0.02);
   assert.equal(g.action(0), "Pay");
   g.send(0);
-  for (let i = 0; i < 30; i++) g.update(0.025);
+  for (let i = 0; i < 100 && g.target === 0; i++) g.update(0.025);
+  g.update(g.pace * 0.49);
+  assert.equal(g.served, 0);
+  g.update(g.pace * 0.01);
   assert.equal(g.served, 1);
 });
 

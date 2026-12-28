@@ -6,7 +6,7 @@ import {
   shiftPace,
   type Equipment,
 } from "./career.ts";
-export const stations = { Kitchen: 264, Sink: 409, Cashier: 180, Coffee: 120 };
+export const stations = { Kitchen: 264, Sink: 409, Coffee: 120 };
 type Station = keyof typeof stations;
 type Point = { x: number; y: number };
 type Party = {
@@ -29,9 +29,8 @@ type Phase =
   | "Ready"
   | "Serve"
   | "Eating"
-  | "Bill"
-  | "Print"
   | "Pay"
+  | "Paying"
   | "Clear"
   | "Clearing";
 export type Table = Point & {
@@ -50,10 +49,10 @@ export type Item =
   | { type: "Ticket"; dish: Dish; table: number }
   | { type: "Dishes" | "Coffee"; table: number };
 export type Target = Station | number;
-const tasks = ["Order", "Bill", "Pay", "Clear"] as const;
+const tasks = ["Order", "Pay", "Clear"] as const;
 export const maxStops = 5;
 export type Stop =
-  | { dest: Station; action: "Print" | "Send" | "Pickup" | "Sink" | "Coffee" }
+  | { dest: Station; action: "Send" | "Pickup" | "Sink" | "Coffee" }
   | {
       dest: number;
       party: number;
@@ -265,8 +264,10 @@ export class Game {
     const action = this.action(i);
     return !this.free && (action === "Order" || action === "Clear");
   }
-  get clearing() {
-    return this.tables.findIndex((t) => t.phase === "Clearing");
+  get busyTable() {
+    return this.tables.findIndex(
+      (t) => t.phase === "Clearing" || t.phase === "Paying",
+    );
   }
   get free() {
     return 2 - this.hands.length;
@@ -284,7 +285,9 @@ export class Game {
     if (
       this.has("Coffee") &&
       t.party &&
-      !["Walking", "Clear", "Clearing", "Eating", "Serve"].includes(t.phase)
+      !["Walking", "Paying", "Clear", "Clearing", "Eating", "Serve"].includes(
+        t.phase,
+      )
     )
       return "Coffee";
     return tasks.find((task) => task === t.phase) ?? "";
@@ -301,8 +304,6 @@ export class Game {
         return "Order queued • The chef cooks one dish at a time";
       case "Cooking":
         return "Still cooking • Pick up at Kitchen when ready";
-      case "Print":
-        return "Tap Cashier to print the bill";
       case "Eating":
         return "Still eating • Collect payment when they finish";
       default:
@@ -322,10 +323,6 @@ export class Game {
         dish: action === "Serve" ? this.activeMeal?.dish : undefined,
       };
     }
-    if (dest === "Cashier")
-      return this.tables.some((t) => t.phase === "Print")
-        ? { dest, action: "Print" }
-        : "Take a bill request at a table first";
     if (dest === "Kitchen") {
       if (this.has("Ticket")) return { dest, action: "Send" };
       if (this.canCollect) return { dest, action: "Pickup" };
@@ -368,7 +365,7 @@ export class Game {
   // Replay only service transitions, without advancing clocks, scoring the
   // real game, or triggering visual callbacks. This reserves future tray slots.
   forecast(): Game {
-    if (!this.stops.length && this.clearing === -1) return this;
+    if (!this.stops.length && this.busyTable === -1) return this;
     const future = new Game(this.level, this.equipment);
     future.tables = this.tables.map((t) => ({
       ...t,
@@ -379,12 +376,12 @@ export class Game {
     future.selectedMeal = this.selectedMeal;
     future.ready = [...this.ready];
     future.kitchen = [...this.kitchen];
-    if (this.clearing !== -1) future.completeService(this.clearing, "Clear");
+    if (this.busyTable !== -1) future.finishTimedService(this.busyTable);
     for (const stop of this.stops) {
       if (!future.valid(stop)) continue;
       future.perform(stop);
-      if (stop.action === "Clear" && typeof stop.dest === "number")
-        future.completeService(stop.dest, "Clear");
+      if (stop.action === "Clear" || stop.action === "Pay")
+        future.finishTimedService(stop.dest);
     }
     return future;
   }
@@ -425,7 +422,7 @@ export class Game {
     }
   }
   private startNext() {
-    if (this.target !== undefined || this.clearing !== -1) return;
+    if (this.target !== undefined || this.busyTable !== -1) return;
     while (this.stops.length && !this.valid(this.stops[0])) {
       this.stops.shift();
       this.message("Skipped a stop that is no longer available");
@@ -454,10 +451,6 @@ export class Game {
       this.selectedMeal = undefined;
   }
   interact(dest: Target) {
-    if (dest === "Cashier") {
-      for (const t of this.tables) if (t.phase === "Print") this.set(t, "Pay");
-      return;
-    }
     if (dest === "Sink") {
       this.drop("Dishes");
       return;
@@ -504,8 +497,9 @@ export class Game {
       this.feedback("+" + Math.round(gain) + " ♥", t.x, t.y);
       return;
     }
-    if (a === "Bill") {
-      this.set(t, "Print");
+    if (a === "Pay") {
+      // Table timers run in shift time. Payment takes one real second at any pace.
+      this.set(t, "Paying", this.pace * (this.equipment.reader ? 0.5 : 1));
       return;
     }
     if (a === "Clear") {
@@ -514,7 +508,16 @@ export class Game {
     }
     this.completeService(dest, a);
   }
-  private completeService(dest: number, a: string) {
+  private finishTimedService(i: number) {
+    this.completeService(
+      i,
+      this.tables[i].phase === "Paying" ? "Pay" : "Clear",
+    );
+  }
+  private completeService(
+    dest: number,
+    a: "Order" | "Serve" | "Pay" | "Clear",
+  ) {
     const t = this.tables[dest],
       p = t.party!;
     if (this.level > 0) {
@@ -596,13 +599,13 @@ export class Game {
       if (!t.party) return;
       if (t.time > 0) {
         t.time -= dt;
-        if (t.time <= 0) {
+        if (t.time <= 1e-8) {
           if (t.phase === "Walking")
             this.set(t, "Reading", 1 + t.party.size * 0.5);
           else if (t.phase === "Reading") this.set(t, "Order");
-          else if (t.phase === "Eating")
-            this.set(t, this.equipment.reader ? "Pay" : "Bill");
-          else if (t.phase === "Clearing") this.completeService(i, "Clear");
+          else if (t.phase === "Eating") this.set(t, "Pay");
+          else if (t.phase === "Clearing" || t.phase === "Paying")
+            this.finishTimedService(i);
           else if (t.phase === "Cooking") {
             this.set(t, "Ready");
             this.kitchen.shift();
