@@ -44,6 +44,7 @@ try {
     await page.waitForTimeout(140);
   };
   await see("Maple & Mug");
+  await see("Closes 0:24");
   await page.screenshot({ path: "/tmp/maple.png" });
   await tap(400, 14, true);
   await see("How to play");
@@ -117,6 +118,8 @@ try {
   await page.screenshot({ path: "/tmp/guests-leaving.png" });
   await tap(410, 49);
   await see("Served 1/2");
+  await see("Doors closed");
+  await page.screenshot({ path: "/tmp/mm-empty.png" });
   await page.waitForTimeout(3400);
   assert.equal(
     await page.evaluate(() => window.labels.includes("Dishes")),

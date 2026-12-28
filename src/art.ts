@@ -174,7 +174,38 @@ function lamp(x: number) {
   box(x - 4, 50, 8, 4, "#ffef95", "#b95426");
   r(x - 2, 50, 4, 3, "#fffede");
 }
+// Save progress in the room itself: floor, windows, rugs, then furnishings.
+function boardedPane(x: number, shut: boolean) {
+  r(x + 3, 35, 55, 33, shut ? "#473844" : "#47384455");
+  for (const slope of shut ? [-1, 1] : [1]) {
+    for (let i = 0; i < 55; i++) {
+      const y = 50 + Math.floor(((i - 27) * slope) / 4);
+      r(x + 3 + i, y, 1, 9, ink);
+      r(x + 3 + i, y + 1, 1, 7, "#996142");
+      r(x + 3 + i, y + 1, 1, 1, "#d09a69");
+      if (i % 17 < 10) r(x + 3 + i, y + 5, 1, 1, "#734035");
+      if (i === 4 || i === 49) r(x + 3 + i, y + 3, 2, 2, ink);
+    }
+  }
+}
+
+function brokenBoard(x: number, y: number) {
+  oval(x, y + 3, 46, 9, "#612f354a");
+  r(x - 17, y, 34, 8, "#673735");
+  r(x - 14, y, 28, 6, "#392a33");
+  for (let i = 0; i < 5; i++) {
+    r(x - 18, y + i, 3 + (i % 3) * 3, 1, "#94583c");
+    r(x + 15 - i, y + i, 4 + i, 1, "#94583c");
+  }
+  r(x - 16, y + 7, 32, 1, "#f1ae69");
+  for (const dx of [-13, -9, 4, 11])
+    r(x + dx, y + 10 + (dx & 3), 5, 2, "#66372c");
+}
+
 export function room(shop: Equipment) {
+  const opening = shop.tables === 1;
+  const boarded = shop.tables < 3;
+
   let seed = 5;
   const rand = (n: number) => {
     seed = (seed * 16807) % 2147483647;
@@ -198,7 +229,7 @@ export function room(shop: Equipment) {
   }
   if (!shop.decor) {
     // Worn floorboards, old nail holes and patched planks.
-    for (let i = 0; i < 36; i++) {
+    for (let i = 0; i < (opening ? 55 : boarded ? 24 : 9); i++) {
       const x = 94 + rand(348),
         y = 91 + 10 * rand(15);
       r(x, y, 18, 8, "#72343039");
@@ -207,9 +238,37 @@ export function room(shop: Equipment) {
       r(x + 4, y + 4, 10, 1, "#783e33");
       r(x + 8, y + 5, 4, 1, "#783e33");
     }
-    r(0, 82, 480, 166, "#50293625");
+    r(
+      0,
+      82,
+      480,
+      166,
+      opening ? "#3b344a66" : boarded ? "#50293635" : "#50293619",
+    );
+    if (opening) {
+      for (const [x, y] of [
+        [121, 100],
+        [304, 110],
+        [425, 150],
+        [127, 180],
+        [365, 180],
+        [204, 220],
+        [442, 230],
+      ])
+        brokenBoard(x, y);
+      // A leaking pipe and a dented pail beside the packing crates.
+      oval(409, 201, 45, 11, "#4f756e");
+      oval(419, 206, 29, 6, "#659292");
+      r(395, 204, 8, 1, "#bbe1cf");
+      r(420, 208, 6, 1, "#bbe1cf");
+      box(399, 188, 16, 17, "#667172");
+      box(397, 187, 20, 5, "#b2aa8a");
+      r(402, 192, 3, 10, "#989782");
+      r(407, 174, 2, 6, "#99e3ea");
+      r(406, 177, 4, 3, "#99e3ea");
+    }
   }
-  for (const x of [49, 176, 348, 459])
+  for (const x of opening ? [] : boarded ? [49, 459] : [49, 176, 348, 459])
     for (let i = 0; i < 87; i++) r(x - i * 0.58, 84 + i, 46, 1, "#fff28d26");
   // Back wall, windows and kitchen pass
   r(0, 28, 480, 54, "#854638");
@@ -220,11 +279,19 @@ export function room(shop: Equipment) {
   box(0, 75, 480, 8, "#894535");
   r(0, 76, 480, 2, "#ffae5d");
   for (const x of [9, 143, 324, 414]) windowPane(x);
+  if (boarded) {
+    for (const x of [143, 324]) boardedPane(x, opening);
+    if (opening) {
+      boardedPane(9, false);
+      boardedPane(414, false);
+      r(0, 32, 480, 44, "#39283946");
+    }
+  }
   for (const x of [3, 80, 209, 316, 472]) {
     box(x, 29, 8, 55, "#693534");
     r(x + 1, 30, 2, 51, "#aa5c39");
   }
-  for (const x of shop.coffee ? [90, 376] : [376]) {
+  for (const x of opening ? [] : shop.coffee ? [90, 376] : [376]) {
     for (let j = 0; j < 2; j++) {
       box(x, 46 + j * 14, 49, 4, "#ffb65f");
       for (let k = 0; k < 6; k++) jar(x + 2 + 8 * k, 37 + j * 14, k + j);
@@ -287,11 +354,10 @@ export function room(shop: Equipment) {
     for (const x of [153, 192, 365, 442]) plant(x, 84, 2);
   } else {
     lamp(199);
-    for (const x of [147, 332]) {
-      box(x, 47, 38, 7, "#754133");
-      r(x + 2, 49, 34, 1, "#b77644");
-      r(x + 3, 50, 2, 2, ink);
-      r(x + 33, 50, 2, 2, ink);
+    if (!boarded) {
+      lamp(331);
+      plant(153, 84, 1);
+      plant(365, 84, 1);
     }
   }
   // Exit mat at the foot of the central aisle
@@ -341,7 +407,7 @@ export function room(shop: Equipment) {
         }
         continue;
       }
-      if (!shop.decor) continue;
+      if (shop.tables < 4 && !shop.decor) continue;
       const w = x === 174 ? 86 : 102;
       const a = x - w / 2;
       for (let i = 0; i < 42; i += 3) r(a - 3, y - 17 + i, w + 6, 2, "#fcc474");
@@ -670,24 +736,18 @@ export function table(t: Table, time: number) {
   r(x - 10, y - 12, 20, 27, "#de4f3d");
   for (let i = 0; i < 5; i++) r(x - 10 + i * 4, y - 12, 2, 27, "#f88257");
   for (let i = 0; i < 7; i++) r(x - 10, y - 12 + i * 4, 20, 2, "#ffdf9a65");
-  for (let i = 0; i < n; i++) {
-    const a = x + (i % 2 ? 1 : -1) * (w / 2 - 9),
-      b = y + (n === 2 ? -2 : i < 2 ? -7 : 8);
-    oval(a, b - 3, 12, 8, "#a05c42");
-    oval(a, b - 4, 12, 8, "#fffee0");
-    oval(a, b - 3, 8, 5, "#efbb7f");
-    oval(a, b - 3, 6, 4, cream);
-  }
+  // Dishes arrive with the food. Clearing lifts the stack off a bare runner.
+  if (party && (phase === "Eating" || phase === "Pay" || phase === "Clear"))
+    for (let i = 0; i < party.size; i++) {
+      const a = x + (i % 2 ? 1 : -1) * (w / 2 - 9),
+        b = y + (n === 2 ? -2 : i < 2 ? -7 : 8);
+      oval(a, b - 3, 12, 8, "#a05c42");
+      oval(a, b - 4, 12, 8, "#fffee0");
+      oval(a, b - 3, 8, 5, "#efbb7f");
+      oval(a, b - 3, 6, 4, cream);
+    }
   if (seated) {
     for (let i = 0; i < party.size; i++) seatedGuest(t, i, time);
-  }
-  if (phase === "Empty" || phase === "Walking") {
-    box(x - 4, y - 5, 8, 8, "#5ca9a0");
-    r(x - 2, y - 5, 2, 6, "#a4e0b0");
-    for (const d of [-1, 1]) {
-      leaf(x + d * 3 - 3, y - 10, 1);
-      box(x + d * 3 - 2, y - 13, 5, 5, d < 0 ? gold : "#fff1d2", "#ac5837");
-    }
   }
 }
 

@@ -28,7 +28,7 @@ These are editable defaults for the first playtest. Numbers continue from the in
 | Question | Decision and reason |
 | --- | --- |
 | 13. How do groups order? | C · One dish, ticket, bill and cleanup per party. Each party chooses a burger, pizza, salad or cake. Active orders have distinct pictures. Larger groups take longer and pay more, keeping interactions manageable on touchscreens. |
-| 14. How long do tasks take? | All times are simulation seconds. One simulation second takes two real seconds. For a party of N, reading takes 1 + 0.5N seconds, cooking 2 + 0.7N and eating 3 + N. The chef cooks one dish at a time in ticket submission order. |
+| 14. How long do tasks take? | All times are simulation seconds. The game advances 0.60 simulation seconds per real second in shift 1, increasing by 0.04 each shift to 0.88 in shift 8. For a party of N, reading takes 1 + 0.5N seconds, cooking 2 + 0.7N and eating 3 + N. The chef cooks one dish at a time in ticket submission order. |
 | 15. What can the server carry? | Two slots, one item per slot. A kitchen visit submits all tickets and collects the oldest ready meals first until full. Match the highlighted meal to the table picture or tap another meal to select it. Wrong deliveries keep the meal and earn no points. Clearing takes 1.25 seconds. One sink visit drops all dishes. |
 | 16. How does routing work? | Use a central aisle with a cross aisle at the counter. Actions resolve on arrival. Invalid requests show a hint and preserve the current route. Assigning a party reserves its table immediately. Tap a selected party again to cancel selection. |
 | 17. How does patience work? | Each party starts at 100. Lose 1.2 per second in shift 1, then 1.9. Only waiting in line or for service costs patience. Walking, reading, cooking and eating are safe. At zero, the group leaves, its items disappear and the score falls by 30 with a floor of zero. |
@@ -36,9 +36,9 @@ These are editable defaults for the first playtest. Numbers continue from the in
 | 19. What is the recovery tool? | The coffee machine is available to buy after shift 4. Carry at most one. Give it to a seated party reading, ordering, awaiting kitchen service or requesting payment for up to 38 patience. Coffee takes priority unless matching a meal at a table waiting for food. |
 | 20. How is service scored? | Taking an order, serving a meal, collecting payment and clearing earn 10 each before chains. Payment adds 35 per guest and a tip of 30% of remaining patience rounded to the nearest integer, doubled for impatient guests. |
 | 21. How do chains work? | From shift 2, repeating a scored task increases its multiplier to a maximum of 4×. Changing scored tasks resets it to 1×. Station visits and seating preserve it. Plan repeated actions to build a chain. |
-| 22. When does time run? | Seat the first party to start. Fixed arrivals make retries comparable. Help, pause, portrait orientation and a hidden tab suspend play. Returning from a hidden tab requires resuming. |
+| 22. When does time run? | Seat the first party to start. The closing clock counts down in real seconds until the final scheduled arrival. Service continues after closing. Help, pause, portrait orientation and a hidden tab suspend play. Returning from a hidden tab requires resuming. |
 | 23. How does a shift end? | Finish all arrivals, resolve every party and wash the last dishes. Meet or exceed the goal to advance. The summary shows score, tips, served parties, walkouts and turned-away groups. Retry freely. After a win, visit the upgrade shop. Shift 8 can be replayed. Reloading restores the shop or the current shift from local storage. |
-| 24. How does the room fit? | Maple & Mug uses a single 16:9 room with a left waiting area, top service counter and central tables. Scale uniformly with margins and show a rotation prompt in portrait. |
+| 24. How does the room fit? | Maple & Mug uses a single 16:9 room with a left waiting area, top service counter and central tables. Buying tables 2, 3 and 4 repairs the floor, restores the windows and adds rugs respectively. Scale uniformly with margins and show a rotation prompt in portrait. |
 | 25. What feedback is available? | Highlight fitting tables, label requests, show hearts and timers, display both carrying slots and provide a contextual hint. Use animated steps, floating point awards, brief synthesized sounds and a mute control. Music starts after the first tap. |
 | 26. How is it built? | Vite with Phaser 3 and a separate TypeScript simulation. Draw original pixel art and the HUD in the same canvas to keep touch targets aligned. HTML and CSS handle page sizing and the rotation prompt. |
 | 27. What counts as playable? | Complete a full service cycle with either input, play eight winnable shifts, retry, pause and inspect results. Test whether a second attempt improves through better scheduling. Human difficulty tuning remains open. |
@@ -47,14 +47,14 @@ These are editable defaults for the first playtest. Numbers continue from the in
 
 | Shift | Tables | Parties | Arrival spacing in real seconds | Goal | Purchase available after shift |
 | --- | ---: | ---: | ---: | ---: | --- |
-| 1 · Opening Day | 1 | 2 | 28 | 140 | Table 2 · 60 coins |
-| 2 · Early Birds | 2 | 4 | 26 | 300 | Save toward table 3 |
-| 3 · Family Brunch | 2 | 5 | 24 | 425 | Table 3 · 120 coins |
-| 4 · Market Day | 3 | 6 | 22 | 550 | Coffee machine · 60 coins |
-| 5 · Coffee Break | 3 | 7 | 20 | 680 | Makeover · 90 coins, +5 tips per party |
-| 6 · Lunch Rush | 3 | 8 | 18 | 800 | Table 4 and stove · 120 coins each |
-| 7 · Full House | 4 | 10 | 16 | 1,000 | Remaining upgrades |
-| 8 · Tea Time | 4 | 12 | 12 | 1,250 | Replay the final shift |
+| 1 · Opening Day | 1 | 2 | 23.3 | 140 | Table 2 · 60 coins |
+| 2 · Early Birds | 2 | 4 | 20.3 | 300 | Save toward table 3 |
+| 3 · Family Brunch | 2 | 5 | 17.6 | 425 | Table 3 · 120 coins |
+| 4 · Market Day | 3 | 6 | 15.3 | 550 | Coffee machine · 60 coins |
+| 5 · Coffee Break | 3 | 7 | 13.2 | 680 | Makeover · 90 coins, +5 tips per party |
+| 6 · Lunch Rush | 3 | 8 | 11.3 | 800 | Table 4 and stove · 120 coins each |
+| 7 · Full House | 4 | 10 | 9.5 | 1,000 | Remaining upgrades |
+| 8 · Tea Time | 4 | 12 | 6.8 | 1,250 | Replay the final shift |
 
 Each win earns 60 coins plus one per five tip points. Extra tables are required for the next shift. Optional purchases leave enough money for the next table assuming zero future tips. The stove cuts cooking time by 20%.
 

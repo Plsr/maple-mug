@@ -1,4 +1,4 @@
-import { shifts, type Equipment } from "./career.ts";
+import { shifts, shiftPace, type Equipment } from "./career.ts";
 export const stations = { Kitchen: 264, Sink: 409, Coffee: 124 };
 type Station = keyof typeof stations;
 type Point = { x: number; y: number };
@@ -98,6 +98,15 @@ export class Game {
     this.level = level;
     this.shift = shifts[level];
     this.arrive();
+  }
+  get pace() {
+    return shiftPace(this.level);
+  }
+  get closingTime() {
+    return (this.shift.sizes.length - 1) * this.shift.interval;
+  }
+  get secondsToClose() {
+    return Math.ceil(Math.max(0, this.closingTime - this.elapsed) / this.pace);
   }
   private chooseDish(): Dish {
     // A shuffled menu gives variety without two live orders looking identical.

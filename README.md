@@ -4,7 +4,7 @@
 
 An eight-shift pixel-art café game for landscape browsers. See the [decision log and roadmap](docs/game-scope.md).
 
-Start with one two-seat table. A successful shift pays 60 coins plus one coin per five tip points. Buy tables after shifts 1, 3 and 6. The shop also sells coffee equipment, a café makeover and a faster stove. The last shift can be replayed. The game runs at half speed.
+Start with one two-seat table. A successful shift pays 60 coins plus one coin per five tip points. Buy tables after shifts 1, 3 and 6. The shop also sells coffee equipment, a café makeover and a faster stove. The last shift can be replayed. Each new table improves the room, from repaired floorboards to sunny windows and rugs. The game speeds up each shift. The closing clock counts down to the last arrival. You can finish service after the doors close.
 
 The pause menu lets you resume, restart the current shift, toggle music or delete this browser’s save after confirmation. A restored active shift starts paused. Saves are local to the current browser or installed web app.
 

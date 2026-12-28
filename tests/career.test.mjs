@@ -1,11 +1,16 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Game } from "../src/game.ts";
-import { newCareer, purchase, earnings, shifts, pace } from "../src/career.ts";
+import {
+  newCareer,
+  purchase,
+  earnings,
+  shifts,
+  shiftPace,
+} from "../src/career.ts";
 import { fresh, encode, decode, LocalSave } from "../src/save.ts";
 
-test("half speed and guaranteed wages support all eight shifts even without tips", () => {
-  assert.equal(pace, 0.5);
+test("guaranteed wages support all eight shifts even without tips", () => {
   const c = newCareer();
   assert.equal(purchase(c, "tables"), false);
   for (const [level, shift] of shifts.entries()) {
@@ -143,4 +148,26 @@ test("unreadable and future saves are protected from automatic writes", () => {
       delete globalThis.localStorage;
     }
   }
+});
+
+test("opening pace is 20% quicker and every later shift speeds up", () => {
+  assert.equal(shiftPace(0), 0.5 * 1.2);
+  for (let i = 1; i < shifts.length; i++)
+    assert.ok(shiftPace(i) > shiftPace(i - 1));
+});
+test("door countdown starts with seating, survives a reload and ends with the final arrival", () => {
+  const session = fresh();
+  const g = session.game;
+  g.update(3);
+  assert.equal(g.secondsToClose, 24);
+  g.select(0);
+  g.send(0);
+  for (let i = 0; i < 100; i++) g.update(g.pace / 10);
+  assert.equal(g.secondsToClose, 14);
+  const loaded = decode(encode(session)).game;
+  assert.equal(loaded.secondsToClose, 14);
+  for (let i = 0; i < 135; i++) loaded.update(loaded.pace / 10);
+  assert.equal(loaded.secondsToClose, 0);
+  assert.equal(loaded.arrivals, 2);
+  assert.equal(loaded.done, false);
 });

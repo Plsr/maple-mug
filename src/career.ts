@@ -1,4 +1,5 @@
-export const pace = 0.5;
+// Simulation seconds per second of play. Keep one stable speed per shift.
+export const shiftPace = (level: number) => (60 + 4 * level) / 100;
 export const shifts = [
   { name: "Opening Day", tables: 1, goal: 140, interval: 14, sizes: [2, 1] },
   {
@@ -107,7 +108,11 @@ export function offers(c: Career) {
     {
       id: "tables" as const,
       name: next ? "Table " + (c.tables + 1) : "All four tables",
-      description: c.tables === 2 ? "Two more seats" : "Four more seats",
+      description: [
+        "Four seats and floor repairs",
+        "Two seats and new windows",
+        "Four seats and woven rugs",
+      ][c.tables - 1],
       after: next?.after ?? 0,
       cost: next?.cost ?? 0,
       owned: !next,

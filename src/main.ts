@@ -1,12 +1,5 @@
 import { LocalSave, fresh } from "./save.ts";
-import {
-  shifts,
-  pace,
-  earnings,
-  offers,
-  purchase,
-  nextLevel,
-} from "./career.ts";
+import { shifts, earnings, offers, purchase, nextLevel } from "./career.ts";
 import { Departures, seatPosition } from "./departures.ts";
 import Phaser from "phaser";
 import "@fontsource/jersey-10/latin-400.css";
@@ -21,7 +14,6 @@ import {
   oval,
   heart,
   coin,
-  cup,
   room,
   plant,
   table,
@@ -242,11 +234,28 @@ function hud() {
   r(0, 0, 480, 32, ink);
   r(0, 1, 480, 28, "#884435");
   r(0, 3, 480, 2, "#ac5939");
-  panel(4, 3, 103, 24, pine, "#173937");
-  cup(15, 18);
-  text("Maple & Mug", 62, 15, 16, cream);
-  panel(110, 3, 65, 24);
-  text("SHIFT " + (g.level + 1) + " / " + shifts.length, 142, 15, 13);
+  panel(4, 3, 80, 24, pine, "#173937");
+  text("Maple & Mug", 44, 10, 13, cream);
+  text("SHIFT " + (g.level + 1) + " / " + shifts.length, 44, 20, 10, gold);
+  const remaining = g.secondsToClose;
+  const clock =
+    Math.floor(remaining / 60) + ":" + String(remaining % 60).padStart(2, "0");
+  panel(87, 3, 88, 24, remaining ? cream : "#ffd19a");
+  serviceIcon(98, 14, "Clock");
+  text(
+    remaining ? "Closes " + clock : "Doors closed",
+    139,
+    remaining ? 11 : 15,
+    12,
+  );
+  if (remaining)
+    bar(
+      108,
+      17,
+      60,
+      1 - g.elapsed / g.closingTime,
+      remaining <= 10 ? "#f27844" : "#85bf4b",
+    );
   panel(178, 3, 98, 24);
   coin(189, 14);
   text(g.score + " / " + g.shift.goal, 232, 11, 12);
@@ -386,7 +395,7 @@ function dining(t: Table, i: number, time: number, planned: Game) {
   const { x, y, party: p, phase } = t;
   if (!g.open(i)) return;
   const paid = phase === "Clear" || phase === "Clearing";
-  table(t, time / pace);
+  table(t, time / g.pace);
   if (g.canSeat(i) || g.target === i) highlight(x - 48, y - 28, 96, 55);
   if (phase === "Empty") {
     badge(x, y + 18, t.capacity + " seats", g.canSeat(i), 38);
@@ -406,7 +415,13 @@ function dining(t: Table, i: number, time: number, planned: Game) {
           12 +
           (aisle - t.from - 12) * Phaser.Math.Clamp((d - 0.2) / 0.2, 0, 1) +
           (seat.y - aisle) * Math.max(0, (d - 0.85) / 0.15);
-        person(px, py, p.id + j, Math.round(Math.sin(time * 14)), time / pace);
+        person(
+          px,
+          py,
+          p.id + j,
+          Math.round(Math.sin(time * 14)),
+          time / g.pace,
+        );
       }
     }
     const action = planned.action(i);
@@ -520,7 +535,7 @@ function queueBar() {
 }
 function draw(time: number) {
   buttons.length = 0;
-  const seconds = time / pace;
+  const seconds = time / g.pace;
   chef(seconds);
   g.line.forEach((p, i) => {
     const y = 101 + i * 42;
@@ -637,7 +652,7 @@ function overlay() {
       "Send tickets at Kitchen. Pick up meals there too.",
       "Match the gold tray dish to its picture at a table.",
       "Tap a meal to switch. Collect bills, clear, then Sink.",
-      "Shift 2: repeat a task for bonus points.",
+      "At closing, finish serving the guests already here.",
       "Buy tables and equipment after a successful shift.",
     ];
     rows.forEach((s, i) => text(s.replaceAll("→", ">"), 240, 86 + i * 15, 11));
@@ -816,9 +831,9 @@ class Cafe extends Phaser.Scene {
       void syncMusic();
     });
     this.events.on("update", (_ms: number, delta: number) => {
-      const dt = Math.min(0.05, delta / 1000) * pace;
+      const dt = Math.min(0.05, delta / 1000) * g.pace;
       if (!paused && !help && !receipt && !portrait.matches) {
-        animationTime += dt;
+        animationTime += dt / g.pace;
         const wasDone = g.done;
         departures.update(dt);
         g.update(dt);
@@ -842,7 +857,7 @@ class Cafe extends Phaser.Scene {
         backgroundDirty = false;
       }
       c.drawImage(bg, 0, 0, 480, 270);
-      draw(animationTime);
+      draw(animationTime * g.pace);
       scene.refresh();
       const p = this.input.activePointer;
       this.game.canvas.style.cursor = at(p.x / 2, p.y / 2)
