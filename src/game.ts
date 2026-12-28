@@ -1,4 +1,4 @@
-import { shifts, shiftPace, type Equipment } from "./career.ts";
+import { newCareer, shifts, shiftPace, type Equipment } from "./career.ts";
 export const stations = { Kitchen: 264, Sink: 409, Coffee: 124 };
 type Station = keyof typeof stations;
 type Point = { x: number; y: number };
@@ -27,6 +27,7 @@ export type Table = Point & {
   party?: Party;
   dish?: Dish;
   from: number;
+  fromBar?: boolean;
 };
 type Meal = { type: "Meal"; dish: Dish; table: number };
 export type Item =
@@ -58,6 +59,8 @@ export class Game {
     from: 0,
   }));
   selected?: Party;
+  atBar?: Party;
+  lemonade = false;
   hands: Item[] = [];
   // Table indices in submission order, independent of seating position.
   private kitchen: number[] = [];
@@ -88,10 +91,8 @@ export class Game {
   constructor(
     level = 0,
     equipment: Equipment = {
+      ...newCareer(),
       tables: shifts[level].tables,
-      coffee: false,
-      decor: false,
-      stove: false,
     },
   ) {
     this.equipment = equipment;
@@ -159,6 +160,34 @@ export class Game {
   message(text: string) {
     this.notice = text;
     this.ttl = 1.6;
+  }
+  seatAtBar() {
+    const party = this.selected;
+    if (
+      !this.equipment.bar ||
+      this.atBar ||
+      !party ||
+      !this.line.includes(party)
+    )
+      return;
+    this.line.splice(this.line.indexOf(party), 1);
+    this.atBar = party;
+    this.started = true;
+    this.selected = undefined;
+    this.lemonade = false;
+    this.message("Tap Serve drink to help this party wait");
+  }
+  serveDrink() {
+    if (!this.atBar || this.lemonade) return;
+    const gain = Math.min(35, 100 - this.atBar.patience);
+    this.atBar.patience += gain;
+    this.lemonade = true;
+    this.feedback(gain < 1 ? "Cheers!" : "+" + Math.round(gain), 443, 115);
+    this.message("Lemonade • Patience now falls half as fast");
+  }
+  selectBar() {
+    this.selected = this.selected === this.atBar ? undefined : this.atBar;
+    this.ttl = 0;
   }
   select(i: number) {
     this.selected = this.selected === this.line[i] ? undefined : this.line[i];
@@ -318,9 +347,13 @@ export class Game {
         return this.message(
           "Choose a free table or tap the selected party to cancel",
         );
-      t.from = 92 + this.line.indexOf(this.selected) * 42;
+      t.fromBar = this.selected === this.atBar;
+      t.from = t.fromBar ? 128 : 92 + this.line.indexOf(this.selected) * 42;
       t.party = this.selected;
-      this.line.splice(this.line.indexOf(this.selected), 1);
+      if (t.fromBar) {
+        this.atBar = undefined;
+        this.lemonade = false;
+      } else this.line.splice(this.line.indexOf(this.selected), 1);
       this.selected = undefined;
       this.started = true;
       this.set(t, "Walking", 1.2 + (dest % 2) * 0.75);
@@ -480,6 +513,10 @@ export class Game {
     )
       this.arrive();
     this.line = this.line.filter((p) => !this.decay(p, dt));
+    if (this.atBar && this.decay(this.atBar, dt * (this.lemonade ? 0.5 : 1))) {
+      this.atBar = undefined;
+      this.lemonade = false;
+    }
     // Start the next order after the tick so table position cannot change cook time.
     this.tables.forEach((t, i) => {
       if (!t.party) return;
@@ -537,6 +574,7 @@ export class Game {
     this.done =
       this.arrivals === this.shift.sizes.length &&
       !this.line.length &&
+      !this.atBar &&
       this.tables.every((t) => !t.party) &&
       !this.has("Dishes");
   }

@@ -86,6 +86,8 @@ try {
   await see("Tap Kitchen to send the ticket");
   await tap(260, 80);
   await see("Cooking");
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: "/tmp/mm-chef.png" });
   await page.reload();
   await see("Shift paused");
   await page.screenshot({ path: "/tmp/mm-paused.png" });
@@ -154,9 +156,48 @@ try {
   await page.reload();
   await see("Start shift 2");
   assert.equal((await progress()).career.coins, earned - 60);
+  // Give the shop enough spare tips to exercise furnishings on this run.
+  await page.addInitScript(() => {
+    const key = "maple-mug.save";
+    if (!localStorage.getItem(key) || sessionStorage.funded) return;
+    sessionStorage.funded = "yes";
+    const save = JSON.parse(localStorage.getItem(key));
+    save.career.coins = 100;
+    localStorage.setItem(key, JSON.stringify(save));
+  });
+  await page.reload();
+  await see("Café upgrades");
+  await tap(195, 232);
+  await see("Aquarium");
+  await tap(117, 25);
+  await tap(103, 120);
+  await tap(103, 120);
+  await tap(103, 170);
+  await tap(353, 24);
+  await tap(430, 218);
+  await tap(440, 171);
+  await page.screenshot({ path: "/tmp/mm-design.png" });
+  assert.deepEqual((await progress()).career.layout, [
+    null,
+    "Fern",
+    null,
+    "Aquarium",
+    null,
+  ]);
+  assert.equal((await progress()).career.coins, 50);
+  await tap(430, 25);
   await tap(325, 231);
   await see("SHIFT 2 / 8");
   await page.screenshot({ path: "/tmp/mm-second.png" });
+  await tap(36, 101);
+  await tap(441, 140);
+  await see("Serve drink");
+  await tap(440, 172);
+  await see("Sipping");
+  await page.screenshot({ path: "/tmp/mm-bar.png" });
+  await tap(441, 135);
+  await tap(174, 135);
+  assert.equal((await progress()).run.tables[0].fromBar, true);
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.waitForTimeout(500);
   await tap(461, 13);

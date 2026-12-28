@@ -1,10 +1,17 @@
 import { z } from "zod";
-import { newCareer, nextLevel, shifts, type Career } from "./career.ts";
+import {
+  spots,
+  styles,
+  newCareer,
+  nextLevel,
+  shifts,
+  type Career,
+} from "./career.ts";
 import { Game, menu, maxStops } from "./game.ts";
 import { Departures } from "./departures.ts";
 
 export const saveKey = "maple-mug.save";
-const version = 2;
+const version = 3;
 const count = z.int().nonnegative();
 const index = count.max(3);
 const dish = z.enum(menu);
@@ -35,6 +42,7 @@ const table = point.extend({
   time: z.number(),
   duration: z.number(),
   from: z.number(),
+  fromBar: z.boolean().optional(),
   party: party.optional(),
   dish: dish.optional(),
 });
@@ -64,6 +72,8 @@ const run = z.object({
   line: z.array(party).max(4),
   tables: z.array(table).length(4),
   selected: party.optional(),
+  atBar: party.optional(),
+  lemonade: z.boolean().default(false),
   hands: z.array(item).max(2),
   selectedMeal: meal.optional(),
   kitchen: z.array(index).max(4),
@@ -99,6 +109,8 @@ const careerSchema = z.object({
   coffee: z.boolean(),
   decor: z.boolean(),
   stove: z.boolean(),
+  bar: z.boolean(),
+  layout: z.array(z.enum(styles).nullable()).length(spots.length),
 });
 const schema = z.object({
   version: z.literal(version),
@@ -158,7 +170,7 @@ function migrate(data: unknown) {
       .pick({ completed: true, coins: true, tables: true, coffee: true })
       .parse(data);
     return {
-      version: 2,
+      version,
       career: { ...newCareer(), ...legacy },
       receipt: null,
       music: true,
@@ -166,6 +178,18 @@ function migrate(data: unknown) {
       run: null,
       walkers: [],
     };
+  }
+  if (
+    data &&
+    typeof data === "object" &&
+    "version" in data &&
+    data.version === 2 &&
+    "career" in data
+  ) {
+    const legacy = careerSchema
+      .omit({ bar: true, layout: true })
+      .parse(data.career);
+    return { ...data, version, career: { ...newCareer(), ...legacy } };
   }
   return data;
 }
@@ -188,6 +212,9 @@ export function decode(raw: string): Session {
   if (saved) {
     if (
       saved.level !== level ||
+      (saved.atBar &&
+        (!career.bar || saved.line.some((p) => p.id === saved.atBar?.id))) ||
+      (saved.lemonade && !saved.atBar) ||
       saved.arrivals > game.shift.sizes.length ||
       saved.tables.some(
         (t, i) =>
@@ -200,7 +227,10 @@ export function decode(raw: string): Session {
       throw Error("Incompatible shift");
     const { selected, selectedMeal, ...fields } = saved;
     Object.assign(game, fields);
-    game.selected = game.line.find((p) => p.id === selected?.id);
+    game.selected =
+      game.atBar?.id === selected?.id && selected
+        ? game.atBar
+        : game.line.find((p) => p.id === selected?.id);
     const active = game.hands.find(
       (h) => h.type === "Meal" && h.table === selectedMeal?.table,
     );

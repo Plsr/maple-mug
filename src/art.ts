@@ -1,4 +1,4 @@
-import type { Equipment } from "./career.ts";
+import { spots, type Accent, type Equipment } from "./career.ts";
 import type { Dish, Table } from "./game.ts";
 import { seatPosition } from "./departures.ts";
 // Artwork uses a 480 × 270 grid. Text gets two physical pixels per grid unit.
@@ -421,7 +421,9 @@ export function room(shop: Equipment) {
     }
   if (shop.decor) {
     for (const x of [96, 462]) {
-      plant(x, 127, 2);
+      if ((x === 96 && !shop.layout[0]) || (x === 462 && !shop.bar))
+        plant(x, 127, 2);
+      if (shop.layout[x === 96 ? 2 : 4]) continue;
       plant(x, 245, 4);
       for (let i = 0; i < 4; i++)
         box(
@@ -438,6 +440,9 @@ export function room(shop: Equipment) {
       if (i % 3 === 0) box(462 + (i % 2) * 5, 86 + i * 5, 5, 5, "#fa7848");
     }
   }
+  shop.layout.forEach((piece, i) => {
+    if (piece) accent(spots[i][0], spots[i][1], piece);
+  });
   for (const x of [1, 474]) {
     r(x, 83, 5, 167, "#663037");
     r(x + 1, 84, 2, 165, "#bc6740");
@@ -590,14 +595,112 @@ export function person(
     r(x - 5, y - 25, 6, 1, cream);
   }
 }
-export function chef(time: number) {
+export function accent(x: number, y: number, kind: Accent) {
+  if (kind === "Fern") return plant(x, y, 2);
+  oval(x, y, 26, 5, "#48273555");
+  if (kind === "Tulips") {
+    box(x - 8, y - 10, 16, 11, "#4ba29a");
+    r(x - 6, y - 8, 3, 6, "#a8e7c7");
+    for (let i = -1; i <= 1; i++) {
+      const a = x + i * 6,
+        b = y - 24 + Math.abs(i) * 5;
+      r(a, b, 2, y - b - 10, pine);
+      leaf(a - 3, b + 6, i);
+      box(a - 3, b - 3, 8, 7, i === 0 ? gold : "#ff6373");
+      r(a - 1, b - 2, 2, 3, cream);
+    }
+  } else if (kind === "Lamp") {
+    oval(x, y - 20, 44, 40, "#ffe67d42");
+    box(x - 6, y - 4, 13, 5, "#bf733f");
+    box(x - 2, y - 22, 5, 20, gold);
+    for (let j = 0; j < 12; j++) {
+      const w = 6 + Math.floor(j / 3);
+      r(x - w, y - 29 + j, 2 * w + 1, 1, ink);
+      if (j && j < 11)
+        r(x - w + 1, y - 29 + j, 2 * w - 1, 1, j < 8 ? "#ffbb52" : "#fff195");
+    }
+  } else {
+    box(x - 12, y - 11, 25, 12, "#984535");
+    r(x - 10, y - 7, 20, 2, "#df8341");
+    box(x - 13, y - 27, 27, 19, "#4792ae");
+    r(x - 12, y - 24, 25, 4, "#83dfdb");
+    r(x - 12, y - 11, 25, 2, gold);
+    for (const i of [0, 3, 6])
+      r(x + 4 + i, y - 15 - (i % 5), 2, 5 + (i % 5), "#94cd4f");
+    box(x - 6, y - 20, 10, 7, "#ff8741");
+    r(x - 9, y - 19, 4, 5, gold);
+    r(x, y - 18, 2, 2, ink);
+    r(x + 6, y - 21, 2, 2, cream);
+    r(x + 8, y - 24, 1, 1, cream);
+  }
+}
+export function juiceCounter(occupied: boolean, served: boolean) {
+  cabinet(415, 135, 56);
+  for (const x of [422, 443, 464]) {
+    box(x - 2, 153, 5, 9, ink);
+    box(x - 7, 155, 15, 6, "#bd473a");
+  }
+  if (!occupied || served)
+    for (const x of [422, 461]) {
+      box(x - 4, 124, 10, 12, "#b2ece3");
+      r(x - 3, 128, 8, 6, gold);
+      r(x, 121, 2, 9, "#f35c41");
+      box(x + 2, 124, 5, 5, "#fff181");
+    }
+}
+export function chef(time: number, cooking = false) {
+  const phase = time * 6;
+  const sway = cooking ? Math.round(3 * Math.sin(phase)) : 0;
   // The counter hides the chef's lower body.
   c.save();
   c.beginPath();
   c.rect(252, 43, 26, 25);
   c.clip();
-  person(265, 78, 2, 0, time, true);
+  person(
+    265 + sway,
+    cooking ? 75 + Math.round(2 * Math.cos(phase)) : 78,
+    2,
+    0,
+    time,
+    true,
+  );
   c.restore();
+  if (!cooking) return;
+  // Stir above the pass, with a flickering burner and rising steam.
+  for (let i = 0; i < 3; i++) {
+    const f = (time * 1.3 + i / 3) % 1;
+    const x = 281 + i * 6 + Math.round(Math.sin(7 * f + i) * 2);
+    r(x, 60 - 18 * f, 3, 4, f < 0.7 ? "#ffffe8da" : "#ffffe875");
+  }
+  for (let i = 0; i < 5; i++) {
+    const h = 3 + Math.round(2 * Math.sin(phase * 3 + i * 2));
+    r(277 + i * 4, 74 - h, 4, h, "#fd6633");
+    r(278 + i * 4, 72, 2, 2, gold);
+  }
+  box(275, 61, 23, 10, "#53849a");
+  r(277, 63, 4, 6, "#95d4cd");
+  box(272, 60, 29, 5, "#c6e4d7");
+  r(277, 61, 19, 2, "#ff883d");
+  const grip = 273 + sway,
+    height = 54 + Math.round(Math.cos(phase) * 2);
+  for (let i = 0; i <= 14; i++) {
+    r(
+      grip + ((286 + sway - grip) * i) / 14,
+      height + ((62 - height) * i) / 14,
+      3,
+      2,
+      "#653137",
+    );
+    r(
+      grip + ((286 + sway - grip) * i) / 14,
+      height + ((62 - height) * i) / 14,
+      2,
+      1,
+      gold,
+    );
+  }
+  box(265 + sway, 60, 9, 8, cream);
+  box(grip - 2, height + 1, 7, 8, "#ffcb94");
 }
 
 function seatedGuest(t: Table, seat: number, time: number) {

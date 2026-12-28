@@ -6,6 +6,10 @@ An eight-shift pixel-art café game for landscape browsers. See the [decision lo
 
 Start with one two-seat table. A successful shift pays 60 coins plus one coin per five tip points. Buy tables after shifts 1, 3 and 6. The shop also sells coffee equipment, a café makeover and a faster stove. The last shift can be replayed. Each new table improves the room, from repaired floorboards to sunny windows and rugs. The game speeds up each shift. The closing clock counts down to the last arrival. You can finish service after the doors close.
 
+Open **Furnish** between shifts to buy ferns, tulips, lamps and aquariums. Tap a + to place an item. Tap a placed piece to move it, swap it or sell it at full price. The shop sets aside enough coins for the next required table.
+
+The juice bar costs 30 coins and seats one waiting party. Select a party, tap the bar, then tap **Serve drink** for a lemonade. It restores up to 35 patience and halves patience loss until the party moves to a table. Tap the bar guests, then an open table that fits them.
+
 The pause menu lets you resume, restart the current shift, toggle music or delete this browser’s save after confirmation. A restored active shift starts paused. Saves are local to the current browser or installed web app.
 
 Use Node 22.20 or newer. Run `npm ci`, then `npm run dev -- --host 127.0.0.1` and open the URL Vite prints.
@@ -37,6 +41,6 @@ Launch from the mug icon and rotate to landscape if needed. The game requests fu
 
 ## Save compatibility
 
-The game uses the localStorage key `maple-mug.save`. The current schema is version 2. Version 1 is a progress-only migration fixture with `completed`, `coins`, `tables` and `coffee`. The original three-shift release had no saves to import.
+The game uses the localStorage key `maple-mug.save`. The current schema is version 3. Version 2 saves retain the current shift and shop progress and start with empty decoration spots and no juice bar. Version 1 is a progress-only migration fixture with `completed`, `coins`, `tables` and `coffee`. The original three-shift release had no saves to import.
 
 When changing saved fields or shift rules, bump the version in [save.ts](src/save.ts), add a migration from the preceding version and extend [the compatibility tests](tests/career.test.mjs). Restore current rules and callbacks from code. If a change makes a running shift impossible to restore, migrate the career and start that shift again. Test shop saves separately so a completed shift cannot pay twice. An incompatible save blocks automatic writes until the user explicitly deletes it or a compatible version loads it.

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { Game } from "../src/game.ts";
 import {
   newCareer,
+  furnish,
   purchase,
   earnings,
   shifts,
@@ -121,7 +122,7 @@ test("version 1 progress migrates to the current format", () => {
   );
   assert.equal(s.game.level, 2);
   assert.equal(s.career.decor, false);
-  assert.equal(JSON.parse(encode(s)).version, 2);
+  assert.equal(JSON.parse(encode(s)).version, 3);
   assert.equal(decode(encode(s)).career.coins, 50);
 });
 
@@ -170,4 +171,78 @@ test("door countdown starts with seating, survives a reload and ends with the fi
   assert.equal(loaded.secondsToClose, 0);
   assert.equal(loaded.arrivals, 2);
   assert.equal(loaded.done, false);
+});
+
+test("furnishing protects table funds, supports swaps and refunds", () => {
+  const c = { ...newCareer(), coins: 90, completed: 1 };
+  assert.ok(furnish(c, "Bar"));
+  assert.equal(furnish(c, "Fern", 0), false);
+  assert.ok(purchase(c, "tables"));
+  c.coins = 20;
+  assert.ok(furnish(c, "Fern", 0));
+  assert.ok(furnish(c, "Aquarium", 1));
+  assert.equal(furnish(c, "Bar"), false);
+  assert.ok(furnish(c, 1, 0));
+  assert.equal(c.layout[0], "Aquarium");
+  assert.ok(furnish(c, 0));
+  assert.equal(c.coins, 15);
+  assert.ok(furnish(c, 1, 4));
+  assert.equal(c.layout[4], "Fern");
+});
+
+test("bar service persists and seating leaves the regular queue untouched", () => {
+  const s = fresh(),
+    g = s.game;
+  g.select(0);
+  g.seatAtBar();
+  assert.equal(g.line.length, 1);
+  s.career.bar = true;
+  g.seatAtBar();
+  assert.ok(g.started);
+  g.arrive();
+  g.atBar.patience = 40;
+  g.serveDrink();
+  g.serveDrink();
+  assert.equal(g.atBar.patience, 75);
+  g.update(1);
+  assert.equal(g.atBar.patience, 74.4);
+  g.selectBar();
+  const restored = decode(encode(s)).game;
+  assert.equal(restored.selected, restored.atBar);
+  assert.ok(restored.lemonade);
+  restored.send(0);
+  assert.equal(restored.tables[0].party.id, 0);
+  assert.equal(restored.atBar, undefined);
+  assert.equal(restored.line[0].id, 1);
+  assert.equal(restored.lemonade, false);
+});
+
+test("last bar guests keep service open until seated or lost", () => {
+  const s = fresh(),
+    g = s.game;
+  s.career.bar = true;
+  g.select(0);
+  g.seatAtBar();
+  g.arrivals = g.shift.sizes.length;
+  g.update(1);
+  assert.equal(g.done, false);
+  g.selectBar();
+  g.atBar.patience = 0.1;
+  g.update(1);
+  assert.equal(g.done, true);
+  assert.equal(g.lost, 1);
+  assert.equal(g.selected, undefined);
+});
+
+test("version 2 shifts gain an empty layout and keep progress", () => {
+  const old = JSON.parse(encode(fresh()));
+  old.version = 2;
+  delete old.career.bar;
+  delete old.career.layout;
+  delete old.run.lemonade;
+  old.run.score = 45;
+  const s = decode(JSON.stringify(old));
+  assert.equal(s.game.score, 45);
+  assert.equal(s.career.bar, false);
+  assert.deepEqual(s.career.layout, newCareer().layout);
 });

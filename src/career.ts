@@ -53,6 +53,16 @@ export const shifts = [
   },
 ];
 
+export const spots = [
+  [103, 133],
+  [103, 181],
+  [103, 232],
+  [429, 232],
+  [460, 232],
+] as const;
+export const styles = ["Fern", "Tulips", "Lamp", "Aquarium"] as const;
+export type Accent = (typeof styles)[number];
+export const prices = { Fern: 5, Tulips: 8, Lamp: 10, Aquarium: 15, Bar: 30 };
 export function newCareer() {
   return {
     completed: 0,
@@ -61,10 +71,12 @@ export function newCareer() {
     coffee: false,
     decor: false,
     stove: false,
+    bar: false,
+    layout: spots.map((): Accent | null => null),
   };
 }
 export type Career = ReturnType<typeof newCareer>;
-export type Equipment = Pick<Career, "tables" | "coffee" | "decor" | "stove">;
+export type Equipment = Omit<Career, "coins" | "completed">;
 export const nextLevel = (career: Career) =>
   Math.min(career.completed, shifts.length - 1);
 export const earnings = (tips: number) => 60 + Math.floor(tips / 5);
@@ -98,12 +110,50 @@ const tables = [
   { after: 6, cost: 120 },
 ];
 
-export function offers(c: Career) {
+export function spendingMoney(c: Career) {
   const next = tables[c.tables - 1];
   // Leave enough for the mandatory table, counting only guaranteed future wages.
   const reserve = next
     ? Math.max(0, next.cost - 60 * Math.max(0, next.after - c.completed))
     : 0;
+  return c.coins - reserve;
+}
+export function furnish(
+  c: Career,
+  choice: Accent | "Bar" | number,
+  slot?: number,
+) {
+  if (choice === "Bar") {
+    if (c.bar || spendingMoney(c) < prices.Bar) return false;
+    c.bar = true;
+    c.coins -= prices.Bar;
+    return true;
+  }
+  if (slot !== undefined && !spots[slot]) return false;
+  if (typeof choice === "number") {
+    const piece = c.layout[choice];
+    if (!piece) return false;
+    if (slot === undefined) {
+      c.coins += prices[piece];
+      c.layout[choice] = null;
+    } else {
+      c.layout[choice] = c.layout[slot];
+      c.layout[slot] = piece;
+    }
+  } else {
+    if (
+      slot === undefined ||
+      c.layout[slot] ||
+      spendingMoney(c) < prices[choice]
+    )
+      return false;
+    c.coins -= prices[choice];
+    c.layout[slot] = choice;
+  }
+  return true;
+}
+export function offers(c: Career) {
+  const next = tables[c.tables - 1];
   return [
     {
       id: "tables" as const,
@@ -123,7 +173,7 @@ export function offers(c: Career) {
     available:
       !item.owned &&
       c.completed >= item.after &&
-      c.coins >= item.cost + (item.id === "tables" ? 0 : reserve),
+      (item.id === "tables" ? c.coins : spendingMoney(c)) >= item.cost,
   }));
 }
 export function purchase(

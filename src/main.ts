@@ -1,5 +1,17 @@
 import { LocalSave, fresh } from "./save.ts";
-import { shifts, earnings, offers, purchase, nextLevel } from "./career.ts";
+import {
+  furnish,
+  prices,
+  spots,
+  styles,
+  spendingMoney,
+  type Accent,
+  shifts,
+  earnings,
+  offers,
+  purchase,
+  nextLevel,
+} from "./career.ts";
 import { Departures, seatPosition } from "./departures.ts";
 import Phaser from "phaser";
 import "@fontsource/jersey-10/latin-400.css";
@@ -20,6 +32,8 @@ import {
   person,
   server,
   chef,
+  accent,
+  juiceCounter,
   serviceIcon,
   type ServiceIcon,
   ink,
@@ -303,6 +317,8 @@ function hud() {
 }
 function hint() {
   if (g.ttl > 0) return g.notice;
+  if (g.selected && career.bar && !g.atBar)
+    return "Tap a fitting table or send this party to the bar";
   if (g.selected)
     return g.tables.some((_, i) => g.canSeat(i))
       ? "Tap a highlighted table for " + g.selected.size
@@ -337,6 +353,17 @@ function hint() {
     const i = g.tables.findIndex((t) => t.phase === phase);
     if (i >= 0) return "Tap table " + (i + 1) + " to " + verb;
   }
+  if (g.atBar && g.tables.some((_, i) => g.fits(i, g.atBar!)))
+    return "Tap the bar guests, then a fitting table";
+  if (g.atBar && !g.lemonade)
+    return "Serve lemonade at the bar to slow patience loss";
+  if (
+    career.bar &&
+    !g.atBar &&
+    g.line.length &&
+    !g.line.some((p) => g.tables.some((_, i) => g.fits(i, p)))
+  )
+    return "Select a waiting party, then tap the bar";
   const party = g.line.find((p) => g.tables.some((_, i) => g.fits(i, p)));
   if (party) return "Tap the waiting party of " + party.size + " to seat them";
   if (g.tables.some((t) => t.phase === "Cooking"))
@@ -407,9 +434,10 @@ function dining(t: Table, i: number, time: number, planned: Game) {
         const aisle = y - 29;
         const seat = seatPosition(x, y, t.capacity, j);
         const px =
-          45 +
-          67 * Math.min(1, d * 5) +
-          (seat.x - 112) * Phaser.Math.Clamp((d - 0.4) / 0.45, 0, 1);
+          (t.fromBar ? 443 : 45) +
+          (t.fromBar ? -31 : 67) * Math.min(1, d * 5) +
+          (seat.x - (t.fromBar ? 412 : 112)) *
+            Phaser.Math.Clamp((d - 0.4) / 0.45, 0, 1);
         const py =
           t.from +
           12 +
@@ -462,9 +490,11 @@ function dining(t: Table, i: number, time: number, planned: Game) {
   hit(x - 51, y - 35, 102, 66, () => g.send(i));
 }
 function counters(planned: Game) {
-  for (const station of ["Kitchen", "Coffee", "Sink"] as const) {
+  for (const station of ["Coffee", "Kitchen", "Sink"] as const) {
     if (station === "Coffee" && !career.coffee) continue;
     const x = stations[station];
+    const cooking =
+      station === "Kitchen" && g.tables.some((t) => t.phase === "Cooking");
     let request: [ServiceIcon, string] | undefined;
     if (station === "Kitchen") {
       if (planned.has("Ticket"))
@@ -484,13 +514,17 @@ function counters(planned: Game) {
     if (station === "Sink" && planned.has("Dishes"))
       request = ["Dishes", "Drop dishes"];
     if (request) {
-      sign(x, 49, request[0], station + " • " + request[1], true);
+      // Keep the chef visible when another meal is ready for collection.
+      const labelX = cooking ? 194 : x;
+      sign(labelX, 49, request[0], station + " • " + request[1], true);
       hit(x - 62, 39, 124, 57, () => g.send(station));
+      if (cooking) hit(labelX - 62, 39, 124, 20, () => g.send(station));
     } else {
       const covered = Math.abs(g.server.x - x) < 37 && g.server.y < 117;
       const y = covered ? 49 : 82;
+      const labelX = cooking && covered ? 224 : x;
       badge(
-        x,
+        labelX,
         y,
         station,
         station === "Coffee" &&
@@ -500,6 +534,7 @@ function counters(planned: Game) {
         54,
       );
       hit(x - 34, 39, 68, 57, () => g.send(station));
+      if (labelX !== x) hit(labelX - 27, y - 9, 54, 18, () => g.send(station));
     }
     if (g.target === station) highlight(x - 31, 60, 62, 33);
   }
@@ -533,10 +568,44 @@ function queueBar() {
   text("Undo", 447, 258, 12);
   hit(417, 245, 63, 25, () => g.undo());
 }
+function drawBar(time: number) {
+  const party = g.atBar;
+  const active = party ? party === g.selected : !!g.selected;
+  if (party) {
+    for (let i = 0; i < party.size; i++)
+      person(443 + (i - (party.size - 1) / 2) * 13, 142, party.id + i, 0, time);
+    patience(444, 111, party.patience);
+  }
+  juiceCounter(!!party, g.lemonade);
+  badge(
+    443,
+    146,
+    party ? "Bar ×" + party.size : active ? "Seat here" : "Juice bar",
+    active,
+    54,
+  );
+  if (active) highlight(412, 106, 62, 54);
+  hit(411, 103, 66, 57, () => {
+    if (party) g.selectBar();
+    else if (g.selected) g.seatAtBar();
+    else g.message("Select a party in line, then tap the bar");
+  });
+  if (party && !g.lemonade)
+    button(409, 162, 68, "Serve drink", () => g.serveDrink(), true);
+  else if (party) badge(443, 172, "Sipping", false, 48);
+}
 function draw(time: number) {
   buttons.length = 0;
+  if (receipt && designing) {
+    design();
+    return;
+  }
   const seconds = time / g.pace;
-  chef(seconds);
+  chef(
+    seconds,
+    g.tables.some((t) => t.phase === "Cooking"),
+  );
+  if (career.bar) drawBar(seconds);
   g.line.forEach((p, i) => {
     const y = 101 + i * 42;
     if (g.selected ? p === g.selected : !g.started)
@@ -653,7 +722,9 @@ function overlay() {
       "Match the gold tray dish to its picture at a table.",
       "Tap a meal to switch. Collect bills, clear, then Sink.",
       "At closing, finish serving the guests already here.",
-      "Buy tables and equipment after a successful shift.",
+      career.bar
+        ? "Tap party, bar, Serve drink. Tap guests to reseat."
+        : "Use Furnish between shifts for décor and a juice bar.",
     ];
     rows.forEach((s, i) => text(s.replaceAll("→", ">"), 240, 86 + i * 15, 11));
     button(190, 198, 100, "Got it", () => (help = false), true);
@@ -698,6 +769,88 @@ function overlay() {
   }
 }
 
+let designing = false;
+let choice: Accent | number | undefined;
+function design() {
+  for (let i = 0; i < career.tables; i++)
+    table({ ...g.tables[i], phase: "Empty", party: undefined }, 0);
+  const money = spendingMoney(career);
+  const moving = typeof choice === "number";
+  const selected = typeof choice === "number" ? career.layout[choice] : null;
+  panel(2, 2, 476, 57, pine, "#133535");
+  text("Furnish", 43, 15, 16, cream);
+  coin(16, 32);
+  text(money + " to spend", 27, 32, 11, gold, "left");
+  if (money < career.coins) text("Table savings held", 42, 46, 10, cream);
+  styles.forEach((kind, i) => {
+    const x = 86 + i * 77;
+    const active = choice === kind;
+    panel(x, 7, 74, 45, active ? gold : cream);
+    accent(x + 15, 45, kind);
+    text(kind, x + 50, 21, 11);
+    coin(x + 42, 36);
+    text(
+      String(prices[kind]),
+      x + 57,
+      36,
+      12,
+      money >= prices[kind] ? pine : "#a1332d",
+    );
+    hit(x, 7, 74, 45, () => (choice = active ? undefined : kind));
+  });
+  button(397, 16, 74, "Done", () => (designing = false), true);
+  spots.forEach(([x, y], i) => {
+    const piece = career.layout[i];
+    if (!piece) badge(x, y - 14, "+", !!choice || moving, 24);
+    if (choice === i || (choice !== undefined && (!piece || moving)))
+      highlight(x - 15, y - 32, 30, 36);
+    hit(x - 15, y - 33, 31, 40, () => {
+      if (choice === i) choice = undefined;
+      else if (choice === undefined || (!moving && piece))
+        choice = piece ? i : undefined;
+      else if (furnish(career, choice, i)) {
+        backgroundDirty = true;
+        choice = undefined;
+      }
+    });
+  });
+  juiceCounter(false, false);
+  badge(443, 146, "Juice bar", false, 54);
+  if (!career.bar)
+    button(
+      409,
+      162,
+      68,
+      money >= prices.Bar
+        ? "Buy • " + prices.Bar
+        : "Need " + (prices.Bar - money) + " more",
+      () => {
+        if (furnish(career, "Bar")) choice = undefined;
+      },
+      money >= prices.Bar,
+    );
+  else badge(443, 172, "Owned", false, 48);
+  panel(2, 244, 476, 24, pine, "#133535");
+  const hint =
+    typeof choice === "string"
+      ? money < prices[choice]
+        ? "Save more coins for this item"
+        : career.layout.every(Boolean)
+          ? "All spots full • Select an item to move or sell"
+          : "Tap a + to buy and place your " + choice
+      : moving
+        ? "Tap a spot to move or swap • Tap again to cancel"
+        : "Pick décor above or tap a piece to move it. The juice bar helps one party wait.";
+  text(hint, 11, 256, 12, cream, "left");
+  if (typeof choice === "number" && selected) {
+    const slot = choice;
+    button(386, 244, 87, "Sell +" + prices[selected], () => {
+      furnish(career, slot);
+      choice = undefined;
+      backgroundDirty = true;
+    });
+  }
+}
 function shop() {
   if (!receipt) return;
   panel(49, 10, 382, 248);
@@ -783,14 +936,19 @@ function shop() {
   });
   const required = shifts[nextLevel(career)].tables;
   button(63, 222, 91, "Delete save", () => (deleting = true));
+  button(
+    158,
+    222,
+    72,
+    "Furnish",
+    () => {
+      designing = true;
+      choice = undefined;
+    },
+    true,
+  );
   if (career.tables < required)
-    text(
-      "Buy table " + required + " to open the next shift",
-      289,
-      232,
-      13,
-      pine,
-    );
+    text("Buy table " + required + " to continue", 324, 232, 13, pine);
   else
     button(
       234,
