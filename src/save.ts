@@ -11,7 +11,7 @@ import { Game, menu, maxStops } from "./game.ts";
 import { Departures } from "./departures.ts";
 
 export const saveKey = "maple-mug.save";
-const version = 5;
+const version = 6;
 const count = z.int().nonnegative();
 const index = count.max(3);
 const dish = z.enum(menu);
@@ -94,6 +94,7 @@ const run = z.object({
   score: count,
   tips: count,
   cups: count,
+  coffeeRemaining: z.number().nonnegative().default(0),
   started: z.boolean(),
   done: z.boolean(),
   chain: count,
@@ -266,6 +267,13 @@ function migrate(data: unknown): unknown {
     const old = careerSchema.omit({ reader: true }).parse(data.career);
     return { ...data, version, career: { ...old, reader: false } };
   }
+  if (
+    data &&
+    typeof data === "object" &&
+    "version" in data &&
+    data.version === 5
+  )
+    return { ...data, version };
   return data;
 }
 

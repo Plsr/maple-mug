@@ -7,7 +7,7 @@ import {
   replayLevel,
   type Accent,
   shifts,
-  coffeeCost,
+  coffeeRefillSeconds,
   earnings,
   repairs,
   offers,
@@ -550,16 +550,25 @@ function counters(planned: Game) {
       const covered = Math.abs(g.server.x - x) < 37 && g.server.y < 117;
       const y = covered ? 49 : 82;
       const labelX = cooking && covered ? 231 : x;
+      const refilling = station === "Coffee" && g.coffeeRemaining > 0;
       badge(
         labelX,
         y,
-        station === "Coffee" ? "Coffee • " + coffeeCost + "c" : station,
+        refilling ? "Refill " + Math.ceil(g.coffeeRemaining) + "s" : station,
         station === "Coffee" &&
-          career.coffee &&
+          planned.coffeeRemaining === 0 &&
           !!planned.free &&
           !planned.has("Coffee"),
         54,
       );
+      if (refilling)
+        bar(
+          x - 24,
+          y + 9,
+          48,
+          1 - g.coffeeRemaining / coffeeRefillSeconds,
+          "#91cd65",
+        );
       hit(x - 34, 39, 68, 57, () => g.send(station));
       if (labelX !== x) hit(labelX - 27, y - 9, 54, 18, () => g.send(station));
     }
@@ -750,9 +759,7 @@ function overlay() {
         ? "Tap Take card to collect payment, then clear."
         : "Bill request > Cashier > Bring bill > Clear > Sink.",
       career.coffee
-        ? "Coffee costs " +
-          coffeeCost +
-          " coins from tips. It can save a table."
+        ? "Coffee is free. Refilling takes " + coffeeRefillSeconds + " seconds."
         : "At closing, finish serving the guests already here.",
       career.bar
         ? "Tap party, bar, Serve drink. Tap guests to reseat."
@@ -913,7 +920,7 @@ function shop() {
       receipt.score +
       "   •   Tips " +
       receipt.tips +
-      (receipt.cups ? "   •   Coffee −" + receipt.cups * coffeeCost : "") +
+      (receipt.cups ? "   •   Cups " + receipt.cups : "") +
       "   •   Earned " +
       receipt.earned,
     68,
@@ -1087,7 +1094,7 @@ class Cafe extends Phaser.Scene {
         floats = floats.filter((f) => (f.life -= dt) > 0);
         sinceSave += delta;
         if (g.done && !departures.walkers.length && g.score >= g.shift.goal) {
-          const earned = earnings(g.tips, g.cups);
+          const earned = earnings(g.tips);
           receipt = {
             level: g.level,
             earned,

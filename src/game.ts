@@ -1,5 +1,5 @@
 import {
-  coffeeCost,
+  coffeeRefillSeconds,
   patienceRates,
   newCareer,
   shifts,
@@ -94,6 +94,7 @@ export class Game {
   score = 0;
   tips = 0;
   cups = 0;
+  coffeeRemaining = 0;
   started = false;
   done = false;
   chain = 0;
@@ -330,6 +331,8 @@ export class Game {
         ? { dest, action: "Sink" }
         : "Bring dirty dishes here";
     if (!this.equipment.coffee) return "Buy a coffee machine between shifts";
+    if (this.coffeeRemaining > 0)
+      return "Coffee refilling • " + Math.ceil(this.coffeeRemaining) + "s left";
     if (!this.free || this.has("Coffee"))
       return "Carry one coffee in a free hand";
     return { dest, action: "Coffee" };
@@ -364,6 +367,7 @@ export class Game {
       ...t,
       party: t.party && { ...t.party },
     }));
+    future.coffeeRemaining = this.coffeeRemaining;
     future.hands = [...this.hands];
     future.selectedMeal = this.selectedMeal;
     future.ready = [...this.ready];
@@ -451,8 +455,9 @@ export class Game {
       return;
     }
     if (dest === "Coffee") {
+      if (typeof this.plan(dest) === "string") return;
       this.cups++;
-      this.message("Coffee • −" + coffeeCost + " coins from tips");
+      this.coffeeRemaining = coffeeRefillSeconds;
       this.hands.push({ type: "Coffee", table: -1 });
       return;
     }
@@ -563,6 +568,11 @@ export class Game {
     this.ttl -= dt;
     if (!this.started || this.done) return;
     this.elapsed += dt;
+    // The refill lasts the same amount of active play time on every shift.
+    if (this.coffeeRemaining > 0) {
+      this.coffeeRemaining -= dt / this.pace;
+      if (this.coffeeRemaining < 1e-8) this.coffeeRemaining = 0;
+    }
     if (
       this.arrivals < this.shift.sizes.length &&
       this.elapsed >= this.arrivalTime(this.arrivals)

@@ -118,7 +118,7 @@ test("version 1 progress migrates to the current format", () => {
   );
   assert.equal(s.game.level, 2);
   assert.equal(s.career.decor, false);
-  assert.equal(JSON.parse(encode(s)).version, 5);
+  assert.equal(JSON.parse(encode(s)).version, 6);
   assert.equal(decode(encode(s)).career.coins, 50);
 });
 
@@ -279,7 +279,7 @@ test("v3 shop keeps old bundled renovations and original payout", () => {
   assert.equal(restored.career.rugs, false);
 });
 
-test("coffee is charged once on pickup, persists, and cannot inflate a tip", () => {
+test("coffee is free, refills after pickup and cannot inflate a tip", () => {
   const s = fresh();
   s.career.coffee = true;
   const g = s.game;
@@ -289,6 +289,7 @@ test("coffee is charged once on pickup, persists, and cannot inflate a tip", () 
   g.forecast();
   g.undo();
   assert.equal(g.cups, 0);
+  assert.equal(g.coffeeRemaining, 0);
   g.send("Coffee");
   for (let i = 0; i < 160; i++) g.update(0.025);
   assert.equal(g.cups, 1);
@@ -301,8 +302,12 @@ test("coffee is charged once on pickup, persists, and cannot inflate a tip", () 
   restored.interact(0);
   assert.equal(restored.tips, 9);
   assert.equal(restored.cups, 1);
-  assert.equal(earnings(100, restored.cups), 43);
-  assert.equal(earnings(0, 20), 35);
+  assert.equal(earnings(100, restored.cups), 45);
+  assert.equal(restored.coffeeRemaining, g.coffeeRemaining);
+  assert.ok(restored.coffeeRemaining > 24);
+  restored.send("Coffee");
+  assert.equal(restored.stops.length, 0);
+  assert.match(restored.notice, /refilling/);
 });
 
 test("patience ramps every shift", () => {
@@ -384,4 +389,58 @@ test("v4 players can spend everything and play short-handed or replay", () => {
   const replay = decode(encode(migrated));
   assert.equal(replay.game.level, 0);
   assert.equal(replay.career.completed, 3);
+});
+
+test("queued service cannot reserve a second coffee during refill", () => {
+  const g = new Game(4);
+  g.equipment.coffee = true;
+  g.select(0);
+  g.send(0);
+  g.update(2);
+  g.send("Coffee");
+  g.send(0);
+  g.send("Coffee");
+  assert.deepEqual(
+    g.stops.map((s) => s.dest),
+    ["Coffee", 0],
+  );
+  assert.equal(g.coffeeRemaining, 0);
+  assert.match(g.notice, /refilling/);
+  for (let i = 0; i < 130; i++) g.update(0.025);
+  assert.equal(g.cups, 1);
+  assert.equal(g.has("Coffee"), false);
+  g.send(0);
+  g.send("Coffee");
+  assert.equal(g.stops.length, 1);
+  assert.match(g.notice, /refilling/);
+});
+
+test("refill lasts 30 seconds of active play across shift speeds", () => {
+  for (const level of [0, 4, 7]) {
+    const g = new Game(level);
+    g.equipment.coffee = true;
+    g.select(0);
+    g.send(1 === g.equipment.tables ? 0 : 1);
+    g.interact("Coffee");
+    g.drop("Coffee");
+    for (let i = 0; i < 299; i++) g.update(g.pace / 10);
+    g.send("Coffee");
+    assert.equal(g.target, undefined);
+    g.update(g.pace / 10);
+    g.send("Coffee");
+    assert.equal(g.target, "Coffee");
+  }
+});
+
+test("v5 saves resume without a coffee charge or pending refill", () => {
+  const s = fresh();
+  s.career.coffee = true;
+  const old = JSON.parse(encode(s));
+  old.version = 5;
+  old.run.cups = 2;
+  delete old.run.coffeeRemaining;
+  const restored = decode(JSON.stringify(old));
+  assert.equal(restored.game.coffeeRemaining, 0);
+  assert.equal(restored.game.cups, 2);
+  assert.ok(restored.career.coffee);
 });

@@ -85,9 +85,8 @@ export type Equipment = Omit<Career, "coins" | "completed">;
 export const nextLevel = (career: Career) =>
   Math.min(career.completed, shifts.length - 1);
 export const wage = 35;
-export const coffeeCost = 2;
-export const earnings = (tips: number, cups = 0) =>
-  wage + Math.max(0, Math.floor(tips / 10) - cups * coffeeCost);
+export const coffeeRefillSeconds = 30;
+export const earnings = (tips: number) => wage + Math.floor(tips / 10);
 export const patienceRates = [1.2, 2.8, 3.1, 3.4, 3.6, 4, 4.5, 5];
 
 const equipment = [
@@ -101,7 +100,7 @@ const equipment = [
   {
     id: "coffee",
     name: "Coffee machine",
-    description: "Restore patience • " + coffeeCost + " coins per cup",
+    description: "Free coffee • " + coffeeRefillSeconds + "s refill",
     after: 4,
     cost: 60,
   },
