@@ -373,11 +373,13 @@ function hint() {
     return g.tables.some((_, i) => g.canSeat(i))
       ? "Tap a highlighted table for " + g.selected.size
       : "No free table fits • Tap the selected party to cancel";
-  if (g.clearing !== -1)
-    return "Collecting dishes from table " + (g.clearing + 1) + "…";
-
-  if (g.tables.some((t) => t.phase === "Print"))
-    return "Tap Cashier to print all requested bills";
+  if (g.busyTable !== -1) {
+    const action =
+      g.tables[g.busyTable].phase === "Paying"
+        ? "Taking payment at"
+        : "Collecting dishes from";
+    return action + " table " + (g.busyTable + 1) + "…";
+  }
   if (g.activeMeal)
     return (
       itemHint(g.activeMeal) +
@@ -399,8 +401,7 @@ function hint() {
     );
   for (const [phase, verb] of [
     ["Order", "take the order"],
-    ["Bill", "take the bill request"],
-    ["Pay", career.reader ? "take card payment" : "bring the printed bill"],
+    ["Pay", "take payment"],
     ["Clear", "clear the dishes"],
   ]) {
     const i = g.tables.findIndex((t) => t.phase === phase);
@@ -441,9 +442,8 @@ const requests: Record<
   Ready: ["Pot", "At kitchen"],
   Serve: ["Pot", "Waiting"],
   Eating: ["Menu", "Eating"],
-  Bill: ["Coins", "Bill request"],
-  Print: ["Receipt", "To cashier"],
-  Pay: ["Receipt", "Bring bill"],
+  Pay: ["Coins", "Take payment"],
+  Paying: ["Coins", "Paying"],
   Clear: ["Dishes", "Clear table"],
   Clearing: ["Dishes", "Clearing"],
   Coffee: ["Coffee", "Coffee"],
@@ -520,11 +520,7 @@ function dining(t: Table, i: number, time: number, planned: Game) {
     // what can be queued next, which can be several steps ahead of it.
     const queued = g.stops.some((stop) => stop.dest === i);
     const [icon, label] =
-      action === "Coffee" && !queued
-        ? requests.Coffee
-        : phase === "Pay" && career.reader
-          ? ["Coins" as const, "Take card"]
-          : requests[phase];
+      action === "Coffee" && !queued ? requests.Coffee : requests[phase];
     const dish = t.dish;
     const serving = phase === "Serve" && dish;
     const blocked = planned.needsSpace(i);
@@ -533,6 +529,7 @@ function dining(t: Table, i: number, time: number, planned: Game) {
       !blocked &&
       !g.selected &&
       !queued &&
+      phase !== "Paying" &&
       (action !== "Serve" || phase === "Serve");
     const foodPhase =
       phase === "Order" ||
@@ -569,21 +566,13 @@ function dining(t: Table, i: number, time: number, planned: Game) {
     else if (
       !queued &&
       !blocked &&
-      ["Clear", "Bill", "Print", "Pay", "Reading"].includes(phase)
+      ["Clear", "Pay", "Paying", "Reading"].includes(phase)
     )
       serviceIcon(x, y - 2, icon);
   }
   hit(x - 55, y - 37, 110, 70, () => g.send(i));
 }
 function counters(planned: Game) {
-  if (!career.reader) {
-    const x = stations.Cashier;
-    const active = planned.tables.some((t) => t.phase === "Print");
-    const y = Math.abs(g.server.x - x) < 31 && g.server.y < 117 ? 54 : 82;
-    badge(x, y, active ? "Print bills" : "Cashier", active, 51);
-    if (g.target === "Cashier") highlight(x - 26, 56, 52, 36);
-    hit(x - 26, 35, 52, 62, () => g.send("Cashier"));
-  }
   for (const station of ["Coffee", "Kitchen", "Sink"] as const) {
     if (station === "Coffee" && !career.coffee) continue;
     const x = stations[station];
@@ -608,14 +597,8 @@ function counters(planned: Game) {
       request = ["Dishes", "Drop dishes"];
     if (request) {
       // Keep the chef visible when another meal is ready for collection.
-      const labelX = cooking && career.reader ? 194 : x;
-      sign(
-        labelX,
-        cooking && !career.reader ? 42 : 49,
-        request[0],
-        station + " • " + request[1],
-        true,
-      );
+      const labelX = cooking ? 194 : x;
+      sign(labelX, 49, request[0], station + " • " + request[1], true);
       hit(x - 58, 33, 118, 64, () => g.send(station));
       if (cooking) hit(labelX - 62, 39, 124, 20, () => g.send(station));
     } else {
@@ -654,8 +637,8 @@ function stopLabel(stop: Stop) {
 }
 
 function queueBar() {
-  const busy = g.clearing !== -1;
-  text(busy ? "Clearing" : "Auto", 27, 258, 13, cream);
+  const busy = g.busyTable !== -1;
+  text(busy ? g.tables[g.busyTable].phase : "Auto", 27, 258, 13, cream);
   g.stops.forEach((stop, i) => {
     const x = 52 + i * 73;
     const active = !busy && i === 0;
@@ -753,8 +736,6 @@ function draw(time: number) {
   }
   const { x, y } = g.server;
   server(x, y, g.route.length ? Math.round(Math.sin(time * 16)) : 0, seconds);
-  if (!career.reader && g.tables.some((t) => t.phase === "Pay"))
-    serviceIcon(x + 12, y - 13, "Receipt");
   if (g.target !== undefined) arrow(x, y - 39 + Math.sin(time * 4) * 2);
   if (g.hands.length) {
     const w = g.hands.length * 16;
@@ -781,7 +762,7 @@ function draw(time: number) {
   if (g.stops.length) queueBar();
   else {
     box(6, 250, 42, 16, g.ttl > 0 ? "#ff9865" : gold);
-    text(g.ttl > 0 ? "TIP" : g.clearing !== -1 ? "NOW" : "NEXT", 27, 258, 12);
+    text(g.ttl > 0 ? "TIP" : g.busyTable !== -1 ? "NOW" : "NEXT", 27, 258, 12);
     text(hint(), 54, 258, 12, cream, "left");
     text(
       g.chain > 1
@@ -841,9 +822,7 @@ function overlay() {
       "Tap up to five stops. Undo removes the last one.",
       "Send tickets at Kitchen. Pick up meals there too.",
       "Match the gold tray dish to its picture at a table.",
-      career.reader
-        ? "Tap Take card to collect payment, then clear."
-        : "Bill request > Cashier > Bring bill > Clear > Sink.",
+      "Tap Take payment once, then Clear table and Sink.",
       career.coffee
         ? "Coffee is free. Refilling takes " + coffeeRefillSeconds + " seconds."
         : "At closing, finish serving the guests already here.",

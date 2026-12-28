@@ -93,7 +93,7 @@ const equipment = [
   {
     id: "reader",
     name: "Card reader",
-    description: "Take payment without a cashier trip",
+    description: "Cut payment time from 1s to 0.5s",
     after: 3,
     cost: 65,
   },

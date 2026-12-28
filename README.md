@@ -18,7 +18,7 @@ Click or tap a party, then a highlighted table. Take orders and bring the ticket
 
 Tap up to five stops in order, including the current walk. For example, tap two tables asking to order, then Kitchen. The bottom strip shows the route. Tap Undo to remove the last stop. Seating happens immediately.
 
-For a **Bill request**, tap the table, tap **Cashier** to print all requested bills, then tap each requesting table to collect payment. You can queue those taps. The card reader costs 65 coins after shift 3 and lets you take payment directly at the table. Clear each table and take dirty dishes to the sink. Gold signs show available actions. Green signs show what the table is waiting for. The question mark opens help and pauses play.
+Tap **Take payment** once when a party finishes eating. The server spends one second at the table while the [**Paying** bar](docs/table-payment.png) fills. The card reader costs 65 coins after shift 3 and halves this time. You can queue cleanup during payment. Clear each table and take dirty dishes to the sink. Gold signs show available actions. Green signs show what the table is waiting for. The question mark opens help and pauses play.
 
 - `npm test` exercises the simulation and plays all eight shifts with a scripted strategy.
 - `npm run build` type-checks and writes the production site to `dist/`.
@@ -41,6 +41,6 @@ Launch from the mug icon and rotate to landscape if needed. The game requests fu
 
 ## Save compatibility
 
-The game uses the localStorage key `maple-mug.save`. The current schema is version 6. Earlier saves keep completed payouts and start with a ready coffee machine. Existing payment requests can be settled directly. Earlier saves keep previously bundled repairs. Version 2 saves retain the current shift and shop progress and start with empty decoration spots and no juice bar. Version 1 is a progress-only migration fixture with `completed`, `coins`, `tables` and `coffee`. The original three-shift release had no saves to import.
+The game uses the localStorage key `maple-mug.save`. The current schema is version 7. Versions 5 and 6 keep queued payments and drop obsolete cashier stops. Earlier saves keep completed payouts and start with a ready coffee machine. Existing payment requests can be settled directly. Earlier saves keep previously bundled repairs. Version 2 saves retain the current shift and shop progress and start with empty decoration spots and no juice bar. Version 1 is a progress-only migration fixture with `completed`, `coins`, `tables` and `coffee`. The original three-shift release had no saves to import.
 
 When changing saved fields or shift rules, bump the version in [save.ts](src/save.ts), add a migration from the preceding version and extend [the compatibility tests](tests/career.test.mjs). Restore current rules and callbacks from code. If a change makes a running shift impossible to restore, migrate the career and start that shift again. Test shop saves separately so a completed shift cannot pay twice. An incompatible save blocks automatic writes until the user explicitly deletes it or a compatible version loads it.
