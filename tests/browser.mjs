@@ -44,7 +44,7 @@ try {
     await page.waitForTimeout(140);
   };
   await see("Maple & Mug");
-  await see("Closes 0:24");
+  await see("Closes 0:35");
   await page.screenshot({ path: "/tmp/maple.png" });
   await tap(400, 14, true);
   await see("How to play");
@@ -104,7 +104,11 @@ try {
   await page.screenshot({ path: "/tmp/mm-match.png" });
   await tap(174, 135);
   await see("Eating");
-  await see("Collect bill");
+  await see("Bill request");
+  await tap(174, 135);
+  await see("Print bills");
+  await tap(180, 82);
+  await see("Bring bill");
   await tap(174, 135);
   await see("Clear table");
   await tap(174, 135);
@@ -119,29 +123,42 @@ try {
   await page.waitForTimeout(720);
   await page.screenshot({ path: "/tmp/guests-leaving.png" });
   await tap(410, 49);
-  await see("Served 1/2");
-  await see("Doors closed");
+  await see("Served 1/3");
+
   await page.screenshot({ path: "/tmp/mm-empty.png" });
   await page.waitForTimeout(3400);
   assert.equal(
     await page.evaluate(() => window.labels.includes("Dishes")),
     false,
   );
-  await tap(34, 100);
-  await tap(174, 135);
-  await see("Take order");
-  await tap(174, 135);
-  await tap(264, 80);
-  await see("At kitchen");
-  await tap(264, 49);
-  await page.waitForFunction(() =>
-    window.labels.some((l) => l.startsWith("Match ") && l.includes("picture")),
-  );
-  await tap(174, 135);
-  await see("Collect bill");
-  await tap(174, 135);
-  await tap(174, 135);
-  await tap(410, 80);
+  for (let party = 2; party <= 3; party++) {
+    await tap(34, 100);
+    await tap(174, 135);
+    await see("Take order");
+    await tap(174, 135);
+    await tap(264, 80);
+    await see("At kitchen");
+    await tap(264, 49);
+    await page.waitForFunction(() =>
+      window.labels.some(
+        (l) => l.startsWith("Match ") && l.includes("picture"),
+      ),
+    );
+    await tap(174, 135);
+    await see("Bill request");
+    await tap(174, 135);
+    await see("Print bills");
+    await tap(180, 82);
+    await see("Bring bill");
+    await tap(174, 135);
+    await tap(174, 135);
+    await tap(410, 80);
+    if (party === 2) {
+      await see("Served 2/3");
+      await see("Doors closed");
+      await page.waitForTimeout(3000);
+    }
+  }
   await see("Café upgrades");
   await page.screenshot({ path: "/tmp/mm-shop.png" });
   const progress = () =>

@@ -11,7 +11,7 @@ import { Game, menu, maxStops } from "./game.ts";
 import { Departures } from "./departures.ts";
 
 export const saveKey = "maple-mug.save";
-const version = 4;
+const version = 5;
 const count = z.int().nonnegative();
 const index = count.max(3);
 const dish = z.enum(menu);
@@ -36,6 +36,8 @@ const table = point.extend({
     "Ready",
     "Serve",
     "Eating",
+    "Bill",
+    "Print",
     "Pay",
     "Clear",
     "Clearing",
@@ -53,16 +55,16 @@ const item = z.union([
   meal.extend({ type: z.literal("Ticket") }),
   z.object({ type: z.enum(["Dishes", "Coffee"]), table: z.int() }),
 ]);
-const station = z.enum(["Kitchen", "Coffee", "Sink"]);
+const station = z.enum(["Kitchen", "Coffee", "Sink", "Cashier"]);
 const stop = z.union([
   z.object({
     dest: station,
-    action: z.enum(["Send", "Pickup", "Sink", "Coffee"]),
+    action: z.enum(["Send", "Pickup", "Sink", "Coffee", "Print"]),
   }),
   z.object({
     dest: index,
     party: count,
-    action: z.enum(["Order", "Pay", "Clear", "Serve", "Coffee"]),
+    action: z.enum(["Order", "Bill", "Pay", "Clear", "Serve", "Coffee"]),
     dish: dish.optional(),
   }),
 ]);
@@ -111,6 +113,7 @@ const careerSchema = z.object({
   coffee: z.boolean(),
   decor: z.boolean(),
   stove: z.boolean(),
+  reader: z.boolean(),
   bar: z.boolean(),
   floor: z.boolean(),
   roof: z.boolean(),
@@ -123,6 +126,7 @@ const schema = z.object({
   career: careerSchema,
   receipt: z
     .object({
+      level: count.max(shifts.length - 1).optional(),
       score: count,
       tips: count,
       earned: count,
@@ -200,6 +204,7 @@ function migrate(data: unknown): unknown {
   ) {
     const legacy = careerSchema
       .omit({
+        reader: true,
         bar: true,
         layout: true,
         roof: true,
@@ -224,6 +229,7 @@ function migrate(data: unknown): unknown {
       .extend({
         version: z.literal(3),
         career: careerSchema.omit({
+          reader: true,
           roof: true,
           windows: true,
           floor: true,
@@ -240,6 +246,7 @@ function migrate(data: unknown): unknown {
       version,
       career: {
         ...c,
+        reader: false,
         floor: repaired,
         roof: repaired,
         windows: c.tables >= 3,
@@ -248,6 +255,16 @@ function migrate(data: unknown): unknown {
       run: legacy.run && { ...legacy.run, cups: 0 },
       receipt: legacy.receipt && { ...legacy.receipt, cups: 0 },
     };
+  }
+  if (
+    data &&
+    typeof data === "object" &&
+    "version" in data &&
+    data.version === 4 &&
+    "career" in data
+  ) {
+    const old = careerSchema.omit({ reader: true }).parse(data.career);
+    return { ...data, version, career: { ...old, reader: false } };
   }
   return data;
 }
@@ -261,15 +278,14 @@ export function decode(raw: string): Session {
     run: saved,
     walkers,
   } = schema.parse(migrate(JSON.parse(raw)));
-  const level = nextLevel(career);
+  const level = saved?.level ?? nextLevel(career);
   if (receipt && (!career.completed || saved)) throw Error("Invalid shop save");
-  if (!receipt && career.tables < shifts[level].tables)
-    throw Error("Missing required table");
+
   const game = new Game(level, career);
   const departures = new Departures();
   if (saved) {
     if (
-      saved.level !== level ||
+      level > nextLevel(career) ||
       (saved.atBar &&
         (!career.bar || saved.line.some((p) => p.id === saved.atBar?.id))) ||
       (saved.lemonade && !saved.atBar) ||

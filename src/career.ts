@@ -1,54 +1,54 @@
 // Simulation seconds per second of play. Keep one stable speed per shift.
 export const shiftPace = (level: number) => (60 + 4 * level) / 100;
 export const shifts = [
-  { name: "Opening Day", tables: 1, goal: 140, interval: 14, sizes: [2, 1] },
+  { name: "Opening Day", tables: 1, goal: 215, interval: 14, sizes: [2, 1, 2] },
   {
     name: "Early Birds",
     tables: 2,
-    goal: 300,
-    interval: 13,
+    goal: 365,
+    interval: 8,
     sizes: [2, 1, 2, 2],
   },
   {
     name: "Family Brunch",
     tables: 2,
-    goal: 425,
-    interval: 12,
+    goal: 530,
+    interval: 7.5,
     sizes: [2, 4, 1, 3, 2],
   },
   {
     name: "Market Day",
     tables: 3,
     goal: 550,
-    interval: 11,
+    interval: 7,
     sizes: [2, 4, 1, 3, 2, 2],
   },
   {
     name: "Coffee Break",
     tables: 3,
     goal: 680,
-    interval: 10,
+    interval: 6.8,
     sizes: [2, 4, 1, 3, 2, 2, 4],
   },
   {
     name: "Lunch Rush",
     tables: 3,
     goal: 800,
-    interval: 9,
+    interval: 6.9,
     sizes: [2, 4, 1, 3, 2, 2, 4, 1],
   },
   {
     name: "Full House",
     tables: 4,
     goal: 1000,
-    interval: 8,
+    interval: 6.6,
     sizes: [2, 4, 1, 3, 2, 2, 4, 1, 3, 2],
   },
   {
     name: "Tea Time",
     tables: 4,
     goal: 1250,
-    interval: 6,
+    interval: 6.3,
     sizes: [3, 2, 1, 4, 2, 3, 2, 1, 4, 2, 1, 3],
   },
 ];
@@ -68,6 +68,7 @@ export function newCareer() {
     completed: 0,
     coins: 0,
     tables: 1,
+    reader: false,
     coffee: false,
     decor: false,
     stove: false,
@@ -87,9 +88,16 @@ export const wage = 35;
 export const coffeeCost = 2;
 export const earnings = (tips: number, cups = 0) =>
   wage + Math.max(0, Math.floor(tips / 10) - cups * coffeeCost);
-export const patienceRates = [1.2, 1.9, 1.9, 3.2, 3.6, 4, 4.5, 5];
+export const patienceRates = [1.2, 2.8, 3.1, 3.4, 3.6, 4, 4.5, 5];
 
 const equipment = [
+  {
+    id: "reader",
+    name: "Card reader",
+    description: "Take payment without a cashier trip",
+    after: 3,
+    cost: 65,
+  },
   {
     id: "coffee",
     name: "Coffee machine",
@@ -144,13 +152,11 @@ const tables = [
   { after: 6, cost: 70 },
 ];
 
-export function spendingMoney(c: Career) {
-  const next = tables[c.tables - 1];
-  // Leave enough for the mandatory table, counting only guaranteed future wages.
-  const reserve = next
-    ? Math.max(0, next.cost - wage * Math.max(0, next.after - c.completed))
-    : 0;
-  return c.coins - reserve;
+// A paid fallback when upgrades leave the next shift short on seating.
+export function replayLevel(c: Career) {
+  return shifts.findLastIndex(
+    (s, i) => i < c.completed && s.tables <= c.tables,
+  );
 }
 export function furnish(
   c: Career,
@@ -158,7 +164,7 @@ export function furnish(
   slot?: number,
 ) {
   if (choice === "Bar") {
-    if (c.bar || spendingMoney(c) < prices.Bar) return false;
+    if (c.bar || c.coins < prices.Bar) return false;
     c.bar = true;
     c.coins -= prices.Bar;
     return true;
@@ -175,11 +181,7 @@ export function furnish(
       c.layout[slot] = piece;
     }
   } else {
-    if (
-      slot === undefined ||
-      c.layout[slot] ||
-      spendingMoney(c) < prices[choice]
-    )
+    if (slot === undefined || c.layout[slot] || c.coins < prices[choice])
       return false;
     c.coins -= prices[choice];
     c.layout[slot] = choice;
@@ -201,10 +203,7 @@ export function offers(c: Career) {
     ...equipment.map((item) => ({ ...item, owned: c[item.id] })),
   ].map((item) => ({
     ...item,
-    available:
-      !item.owned &&
-      c.completed >= item.after &&
-      (item.id === "tables" ? c.coins : spendingMoney(c)) >= item.cost,
+    available: !item.owned && c.completed >= item.after && c.coins >= item.cost,
   }));
 }
 export function purchase(

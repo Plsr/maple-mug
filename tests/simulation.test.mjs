@@ -115,7 +115,13 @@ for (const level of shifts.keys())
         const find = (phase) => g.tables.findIndex((t) => t.phase === phase);
         if (g.activeMeal)
           g.send(g.tables.findIndex((t) => t.dish === g.activeMeal.dish));
-        else if (find("Pay") >= 0) g.send(find("Pay"));
+        else if (find("Print") >= 0) g.send("Cashier");
+        else if (find("Bill") >= 0) {
+          const bill = find("Bill");
+          g.send(bill);
+          g.send("Cashier");
+          g.send(bill);
+        } else if (find("Pay") >= 0) g.send(find("Pay"));
         else if (g.free && find("Clear") >= 0) g.send(find("Clear"));
         else if (g.free && find("Order") >= 0) g.send(find("Order"));
         else if (g.has("Ticket") || (g.free && find("Ready") >= 0))

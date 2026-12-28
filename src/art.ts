@@ -298,6 +298,15 @@ export function room(shop: Equipment) {
     }
   }
 
+  if (!shop.reader) {
+    cabinet(158, 71, 44);
+    box(165, 59, 30, 13, "#498883");
+    box(169, 50, 21, 11, ink);
+    text("0.00", 180, 55, 10, "#b8ee99");
+    for (let i = 0; i < 5; i++) r(168 + i * 5, 62, 4, 3, cream);
+    box(163, 66, 34, 6, "#c16739");
+    r(176, 68, 8, 2, gold);
+  }
   cabinet(377, 72, 59);
   if (shop.coffee) {
     cabinet(88, 72, 61);
@@ -872,7 +881,7 @@ export function table(t: Table, time: number) {
   for (let i = 0; i < 5; i++) r(x - 10 + i * 4, y - 12, 2, 27, "#f88257");
   for (let i = 0; i < 7; i++) r(x - 10, y - 12 + i * 4, 20, 2, "#ffdf9a65");
   // Dishes arrive with the food. Clearing lifts the stack off a bare runner.
-  if (party && (phase === "Eating" || phase === "Pay" || phase === "Clear"))
+  if (party && ["Eating", "Bill", "Print", "Pay", "Clear"].includes(phase))
     for (let i = 0; i < party.size; i++) {
       const a = x + (i % 2 ? 1 : -1) * (w / 2 - 9),
         b = y + (n === 2 ? -2 : i < 2 ? -7 : 8);
@@ -888,11 +897,25 @@ export function table(t: Table, time: number) {
 
 // Shared silhouettes for table requests, the tray and the service counters.
 export type ServiceIcon =
-  "Ticket" | Dish | "Dishes" | "Coffee" | "Menu" | "Coins" | "Clock" | "Pot";
+  | "Receipt"
+  | "Ticket"
+  | Dish
+  | "Dishes"
+  | "Coffee"
+  | "Menu"
+  | "Coins"
+  | "Clock"
+  | "Pot";
 export function serviceIcon(x: number, y: number, kind: ServiceIcon) {
   const white = "#fffbea",
     blue = "#86bdc3";
   switch (kind) {
+    case "Receipt":
+      box(x - 6, y - 7, 12, 15, cream);
+      r(x - 4, y - 5, 8, 2, pine);
+      for (let j = 0; j < 2; j++) r(x - 4, y - 1 + j * 3, 6, 1, ink);
+      coin(x + 4, y + 3);
+      break;
     case "Ticket":
       box(x - 5, y - 6, 10, 13, white);
       r(x - 3, y - 4, 6, 2, "#e45136");

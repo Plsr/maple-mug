@@ -4,9 +4,9 @@
 
 An eight-shift pixel-art café game for landscape browsers. See the [decision log and roadmap](docs/game-scope.md).
 
-Start with one two-seat table. A successful shift pays 35 coins plus one coin per ten tip points. Buy tables after shifts 1, 3 and 6. The shop also sells coffee equipment, a café makeover and a faster stove. The last shift can be replayed. Open **Repairs** to patch the roof (55), replace the windows (75), lay oak flooring (100) or add rugs (45). These purchases are separate from tables. The game speeds up each shift. Patience falls faster starting with shift 4. Each coffee pickup costs two coins from the shift’s tip payout. Coffee restores up to 38 patience, but the tip cannot exceed what the guests would have paid before the refill. The closing clock counts down to the last arrival. You can finish service after the doors close.
+Start with one two-seat table. A successful shift pays 35 coins plus one coin per ten tip points. Buy tables after shifts 1, 3 and 6. The shop also sells coffee equipment, a café makeover and a faster stove. The last shift can be replayed. Open **Repairs** to patch the roof (55), replace the windows (75), lay oak flooring (100) or add rugs (45). These purchases are separate from tables. The first shift opens slowly and adds a third party. From shift 2, the last two arrival gaps shrink by 30%. Patience drains faster each shift. Each coffee pickup costs two coins from the shift’s tip payout. Coffee restores up to 38 patience, but the tip cannot exceed what the guests would have paid before the refill. The closing clock counts down to the last arrival. You can finish service after the doors close.
 
-Open **Furnish** between shifts to buy ferns, tulips, lamps and aquariums. Tap a + to place an item. Tap a placed piece to move it, swap it or sell it at full price. The shop sets aside enough coins for the next required table.
+Open **Furnish** between shifts to buy ferns, tulips, lamps and aquariums. Tap a + to place an item. Tap a placed piece to move it, swap it or sell it at full price. Spend the entire balance on any unlocked items. If you have fewer tables than recommended, you can start the next shift or replay an earlier one for coins. With one table, parties are limited to two guests.
 
 The juice bar costs 30 coins and seats one waiting party. Select a party, tap the bar, then tap **Serve drink** for a lemonade. It restores up to 35 patience and halves patience loss until the party moves to a table. Tap the bar guests, then an open table that fits them.
 
@@ -18,7 +18,7 @@ Click or tap a party, then a highlighted table. Take orders and bring the ticket
 
 Tap up to five stops in order, including the current walk. For example, tap two tables asking to order, then Kitchen. The bottom strip shows the route. Tap Undo to remove the last stop. Seating happens immediately.
 
-Collect payment, clear each table and take dirty dishes to the sink. Gold signs show available actions. Green signs show what the table is waiting for. The question mark opens help and pauses play.
+For a **Bill request**, tap the table, tap **Cashier** to print all requested bills, then tap each requesting table to collect payment. You can queue those taps. The card reader costs 65 coins after shift 3 and lets you take payment directly at the table. Clear each table and take dirty dishes to the sink. Gold signs show available actions. Green signs show what the table is waiting for. The question mark opens help and pauses play.
 
 - `npm test` exercises the simulation and plays all eight shifts with a scripted strategy.
 - `npm run build` type-checks and writes the production site to `dist/`.
@@ -41,6 +41,6 @@ Launch from the mug icon and rotate to landscape if needed. The game requests fu
 
 ## Save compatibility
 
-The game uses the localStorage key `maple-mug.save`. The current schema is version 4. Older saves keep previously bundled repairs and start with no pending coffee charges. Version 2 saves retain the current shift and shop progress and start with empty decoration spots and no juice bar. Version 1 is a progress-only migration fixture with `completed`, `coins`, `tables` and `coffee`. The original three-shift release had no saves to import.
+The game uses the localStorage key `maple-mug.save`. The current schema is version 5. Version 4 saves keep their purchases and coffee charges. Existing payment requests can be settled directly. Earlier saves keep previously bundled repairs. Version 2 saves retain the current shift and shop progress and start with empty decoration spots and no juice bar. Version 1 is a progress-only migration fixture with `completed`, `coins`, `tables` and `coffee`. The original three-shift release had no saves to import.
 
 When changing saved fields or shift rules, bump the version in [save.ts](src/save.ts), add a migration from the preceding version and extend [the compatibility tests](tests/career.test.mjs). Restore current rules and callbacks from code. If a change makes a running shift impossible to restore, migrate the career and start that shift again. Test shop saves separately so a completed shift cannot pay twice. An incompatible save blocks automatic writes until the user explicitly deletes it or a compatible version loads it.

@@ -4,7 +4,7 @@ import {
   prices,
   spots,
   styles,
-  spendingMoney,
+  replayLevel,
   type Accent,
   shifts,
   coffeeCost,
@@ -144,10 +144,10 @@ function beep(hz: number) {
   o.stop(audio.currentTime + 0.13);
 }
 let floats: { s: string; x: number; y: number; life: number }[] = [];
-function start() {
+function start(level = nextLevel(career)) {
   renovating = false;
   receipt = null;
-  g = new Game(nextLevel(career), career);
+  g = new Game(level, career);
   departures = new Departures();
   paused = help = deleting = false;
   backgroundDirty = true;
@@ -329,6 +329,8 @@ function hint() {
   if (g.clearing !== -1)
     return "Collecting dishes from table " + (g.clearing + 1) + "…";
 
+  if (g.tables.some((t) => t.phase === "Print"))
+    return "Tap Cashier to print all requested bills";
   if (g.activeMeal)
     return (
       itemHint(g.activeMeal) +
@@ -350,7 +352,8 @@ function hint() {
     );
   for (const [phase, verb] of [
     ["Order", "take the order"],
-    ["Pay", "collect payment"],
+    ["Bill", "take the bill request"],
+    ["Pay", career.reader ? "take card payment" : "bring the printed bill"],
     ["Clear", "clear the dishes"],
   ]) {
     const i = g.tables.findIndex((t) => t.phase === phase);
@@ -372,7 +375,7 @@ function hint() {
   if (g.tables.some((t) => t.phase === "Cooking"))
     return "Chef is cooking • Pick up at Kitchen when ready";
   if (g.tables.some((t) => t.phase === "Eating"))
-    return "Guests are eating • Collect payment when they finish";
+    return "Guests are eating • Visit again when they finish";
   if (g.tables.some((t) => t.phase === "Walking" || t.phase === "Reading"))
     return "Guests are choosing • Wait for Take order";
   return g.done ? "Shift finished" : "Waiting for the next party";
@@ -391,7 +394,9 @@ const requests: Record<
   Ready: ["Pot", "At kitchen"],
   Serve: ["Pot", "Waiting"],
   Eating: ["Menu", "Eating"],
-  Pay: ["Coins", "Collect bill"],
+  Bill: ["Coins", "Bill request"],
+  Print: ["Receipt", "To cashier"],
+  Pay: ["Receipt", "Bring bill"],
   Clear: ["Dishes", "Clear table"],
   Clearing: ["Dishes", "Clearing"],
   Coffee: ["Coffee", "Coffee"],
@@ -456,9 +461,15 @@ function dining(t: Table, i: number, time: number, planned: Game) {
       }
     }
     const action = planned.action(i);
-    const nextClear = action === "Clear" && phase === "Pay";
+    const billing = phase === "Bill" || phase === "Print" || phase === "Pay";
+    const projected = planned.tables[i].phase;
+    const labelPhase = billing && projected !== "Empty" ? projected : phase;
     const [icon, label] =
-      requests[nextClear ? "Clear" : action === "Coffee" ? "Coffee" : phase];
+      action === "Coffee"
+        ? requests.Coffee
+        : labelPhase === "Pay" && career.reader
+          ? ["Coins" as const, "Take card"]
+          : requests[labelPhase];
     const matching =
       action === "Serve" ||
       g.stops.some((s) => s.dest === i && s.action === "Serve");
@@ -467,7 +478,7 @@ function dining(t: Table, i: number, time: number, planned: Game) {
     sign(
       x,
       y - 26,
-      nextClear ? icon : (dish ?? icon),
+      billing ? icon : (dish ?? icon),
       matching ? dish! : blocked ? "Hands full" : label,
       !!action && !blocked && !g.selected,
       i + 1,
@@ -487,12 +498,20 @@ function dining(t: Table, i: number, time: number, planned: Game) {
         "Dishes",
       );
     } else if (phase === "Eating" && dish) serviceIcon(x, y - 2, dish);
-    else if (phase === "Clear" || phase === "Pay" || phase === "Reading")
+    else if (["Clear", "Bill", "Print", "Pay", "Reading"].includes(phase))
       serviceIcon(x, y - 2, icon);
   }
   hit(x - 51, y - 35, 102, 66, () => g.send(i));
 }
 function counters(planned: Game) {
+  if (!career.reader) {
+    const x = stations.Cashier;
+    const active = planned.tables.some((t) => t.phase === "Print");
+    const y = Math.abs(g.server.x - x) < 31 && g.server.y < 117 ? 54 : 82;
+    badge(x, y, active ? "Print bills" : "Cashier", active, 51);
+    if (g.target === "Cashier") highlight(x - 26, 56, 52, 36);
+    hit(x - 26, 42, 52, 54, () => g.send("Cashier"));
+  }
   for (const station of ["Coffee", "Kitchen", "Sink"] as const) {
     if (station === "Coffee" && !career.coffee) continue;
     const x = stations[station];
@@ -517,14 +536,20 @@ function counters(planned: Game) {
       request = ["Dishes", "Drop dishes"];
     if (request) {
       // Keep the chef visible when another meal is ready for collection.
-      const labelX = cooking ? 194 : x;
-      sign(labelX, 49, request[0], station + " • " + request[1], true);
+      const labelX = cooking && career.reader ? 194 : x;
+      sign(
+        labelX,
+        cooking && !career.reader ? 42 : 49,
+        request[0],
+        station + " • " + request[1],
+        true,
+      );
       hit(x - 62, 39, 124, 57, () => g.send(station));
       if (cooking) hit(labelX - 62, 39, 124, 20, () => g.send(station));
     } else {
       const covered = Math.abs(g.server.x - x) < 37 && g.server.y < 117;
       const y = covered ? 49 : 82;
-      const labelX = cooking && covered ? 224 : x;
+      const labelX = cooking && covered ? 231 : x;
       badge(
         labelX,
         y,
@@ -637,6 +662,8 @@ function draw(time: number) {
   }
   const { x, y } = g.server;
   server(x, y, g.route.length ? Math.round(Math.sin(time * 16)) : 0, seconds);
+  if (!career.reader && g.tables.some((t) => t.phase === "Pay"))
+    serviceIcon(x + 12, y - 13, "Receipt");
   if (g.target !== undefined) arrow(x, y - 39 + Math.sin(time * 4) * 2);
   if (g.hands.length) {
     const w = g.hands.length * 16;
@@ -719,7 +746,9 @@ function overlay() {
       "Tap up to five stops. Undo removes the last one.",
       "Send tickets at Kitchen. Pick up meals there too.",
       "Match the gold tray dish to its picture at a table.",
-      "Tap a meal to switch. Collect bills, clear, then Sink.",
+      career.reader
+        ? "Tap Take card to collect payment, then clear."
+        : "Bill request > Cashier > Bring bill > Clear > Sink.",
       career.coffee
         ? "Coffee costs " +
           coffeeCost +
@@ -766,9 +795,19 @@ function overlay() {
     );
     button(238, 166, 114, "Delete save", () => (deleting = true));
     if (paused) {
-      button(128, 191, 99, "Restart shift", start);
+      button(128, 191, 99, "Restart shift", () => start(g.level));
       button(238, 191, 114, "Resume", () => (paused = false), true);
-    } else button(183, 191, 114, "Retry", start, true);
+    } else {
+      if (g.level > 0) button(128, 191, 99, "Replay shift 1", () => start(0));
+      button(
+        g.level > 0 ? 238 : 183,
+        191,
+        114,
+        "Retry",
+        () => start(g.level),
+        true,
+      );
+    }
   }
 }
 
@@ -777,14 +816,14 @@ let choice: Accent | number | undefined;
 function design() {
   for (let i = 0; i < career.tables; i++)
     table({ ...g.tables[i], phase: "Empty", party: undefined }, 0);
-  const money = spendingMoney(career);
+  const money = career.coins;
   const moving = typeof choice === "number";
   const selected = typeof choice === "number" ? career.layout[choice] : null;
   panel(2, 2, 476, 57, pine, "#133535");
   text("Furnish", 43, 15, 16, cream);
   coin(16, 32);
   text(money + " to spend", 27, 32, 11, gold, "left");
-  if (money < career.coins) text("Table savings held", 42, 46, 10, cream);
+
   styles.forEach((kind, i) => {
     const x = 86 + i * 77;
     const active = choice === kind;
@@ -860,9 +899,9 @@ function shop() {
   panel(49, 10, 382, 248);
   panel(55, 16, 370, 38, pine, "#14383a");
   text(
-    career.completed === shifts.length
+    (receipt.level ?? career.completed - 1) === shifts.length - 1
       ? "Final shift complete!"
-      : "Shift " + career.completed + " complete!",
+      : "Shift " + ((receipt.level ?? career.completed - 1) + 1) + " complete!",
     68,
     29,
     18,
@@ -896,7 +935,7 @@ function shop() {
     renovating,
   );
   text(
-    storage.problem || spendingMoney(career) + " for extras",
+    storage.problem || "All coins available",
     409,
     69,
     11,
@@ -906,9 +945,16 @@ function shop() {
   offers(career)
     .filter((item) => repairs.some((r) => r.id === item.id) === renovating)
     .forEach((item, i) => {
-      const y = 80 + i * 32;
-      box(62, y, 356, 30, item.owned ? "#dce8b3" : "#ffdc9b", "#bc8052");
-      box(67, y + 3, 25, 24, pine);
+      const y = 80 + i * (renovating ? 32 : 27);
+      box(
+        62,
+        y,
+        356,
+        renovating ? 30 : 26,
+        item.owned ? "#dce8b3" : "#ffdc9b",
+        "#bc8052",
+      );
+      box(67, y + 2, 25, 23, pine);
       if (renovating) {
         if (item.id === "roof") {
           for (let j = 0; j < 9; j++)
@@ -936,6 +982,10 @@ function shop() {
         box(70, y + 11, 19, 6, "#d7803c");
         for (const x of [72, 84]) r(x, y + 17, 3, 6, "#eeae68");
         r(75, y + 7, 9, 4, cream);
+      } else if (item.id === "reader") {
+        box(70, y + 6, 19, 14, "#85d5cc");
+        r(71, y + 9, 17, 3, ink);
+        r(73, y + 14, 5, 3, gold);
       } else if (item.id === "decor") plant(79, y + 25, 1);
       else serviceIcon(79, y + 15, item.id === "coffee" ? "Coffee" : "Pot");
       text(item.name, 99, y + 9, 13, ink, "left");
@@ -950,7 +1000,7 @@ function shop() {
       if (item.available)
         button(
           314,
-          y + 4,
+          y + 1,
           98,
           "Buy  " + item.cost,
           () => {
@@ -964,16 +1014,14 @@ function shop() {
             ? "Owned"
             : career.completed < item.after
               ? "After shift " + item.after
-              : career.coins < item.cost
-                ? item.cost + " coins"
-                : "Saving for table",
+              : item.cost + " coins",
           363,
           y + 15,
           12,
           item.owned ? pine : "#883d35",
         );
     });
-  const required = shifts[nextLevel(career)].tables;
+  const recommended = shifts[nextLevel(career)].tables;
   button(63, 222, 91, "Delete save", () => (deleting = true));
   button(
     158,
@@ -986,27 +1034,21 @@ function shop() {
     },
     true,
   );
-  if (career.tables < required)
-    if (renovating)
-      button(
-        234,
-        222,
-        182,
-        "Back to table upgrades",
-        () => (renovating = false),
-      );
-    else text("Buy table " + required + " to continue", 324, 232, 13, pine);
-  else
-    button(
-      234,
-      222,
-      182,
-      career.completed === shifts.length
-        ? "Replay final shift"
-        : "Start shift " + (career.completed + 1),
-      start,
-      true,
-    );
+  const short = career.tables < recommended;
+  if (short) {
+    const replay = replayLevel(career);
+    button(234, 222, 86, "Replay " + (replay + 1), () => start(replay));
+  }
+  button(
+    short ? 324 : 234,
+    222,
+    short ? 92 : 182,
+    career.completed === shifts.length
+      ? "Replay final"
+      : "Start shift " + (career.completed + 1),
+    () => start(),
+    true,
+  );
 }
 class Cafe extends Phaser.Scene {
   create() {
@@ -1047,6 +1089,7 @@ class Cafe extends Phaser.Scene {
         if (g.done && !departures.walkers.length && g.score >= g.shift.goal) {
           const earned = earnings(g.tips, g.cups);
           receipt = {
+            level: g.level,
             earned,
             cups: g.cups,
             tips: g.tips,
@@ -1054,7 +1097,7 @@ class Cafe extends Phaser.Scene {
             served: g.served,
           };
           career.coins += earned;
-          career.completed = Math.min(g.level + 1, shifts.length);
+          career.completed = Math.max(career.completed, g.level + 1);
           save();
         } else if (g.started && !wasDone && (g.done || sinceSave >= 500)) {
           sinceSave = 0;

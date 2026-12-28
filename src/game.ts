@@ -6,7 +6,7 @@ import {
   shiftPace,
   type Equipment,
 } from "./career.ts";
-export const stations = { Kitchen: 264, Sink: 409, Coffee: 124 };
+export const stations = { Kitchen: 264, Sink: 409, Cashier: 180, Coffee: 120 };
 type Station = keyof typeof stations;
 type Point = { x: number; y: number };
 type Party = {
@@ -29,6 +29,8 @@ type Phase =
   | "Ready"
   | "Serve"
   | "Eating"
+  | "Bill"
+  | "Print"
   | "Pay"
   | "Clear"
   | "Clearing";
@@ -48,10 +50,10 @@ export type Item =
   | { type: "Ticket"; dish: Dish; table: number }
   | { type: "Dishes" | "Coffee"; table: number };
 export type Target = Station | number;
-const tasks = ["Order", "Pay", "Clear"] as const;
+const tasks = ["Order", "Bill", "Pay", "Clear"] as const;
 export const maxStops = 5;
 export type Stop =
-  | { dest: Station; action: "Send" | "Pickup" | "Sink" | "Coffee" }
+  | { dest: Station; action: "Print" | "Send" | "Pickup" | "Sink" | "Coffee" }
   | {
       dest: number;
       party: number;
@@ -117,11 +119,21 @@ export class Game {
   get pace() {
     return shiftPace(this.level);
   }
+  arrivalTime(id: number) {
+    const first = this.shift.interval;
+    if (this.level === 0) return id === 0 ? 0 : first + (id - 1) * 7;
+    // Compress the last two gaps into a closing rush.
+    const short = Math.max(0, id - (this.shift.sizes.length - 3));
+    return first * (id - 0.3 * short);
+  }
   get closingTime() {
-    return (this.shift.sizes.length - 1) * this.shift.interval;
+    return this.arrivalTime(this.shift.sizes.length - 1);
   }
   get secondsToClose() {
-    return Math.ceil(Math.max(0, this.closingTime - this.elapsed) / this.pace);
+    return Math.max(
+      0,
+      Math.ceil((this.closingTime - this.elapsed) / this.pace - 1e-9),
+    );
   }
   private chooseDish(): Dish {
     // A shuffled menu gives variety without two live orders looking identical.
@@ -169,7 +181,10 @@ export class Game {
     }
     this.line.push({
       id,
-      size: this.shift.sizes[id],
+      size:
+        this.equipment.tables === 1
+          ? Math.min(2, this.shift.sizes[id])
+          : this.shift.sizes[id],
       fast: this.level >= 4 && id % 3 === 1,
       patience: 100,
     });
@@ -278,6 +293,8 @@ export class Game {
         return "Order queued • The chef cooks one dish at a time";
       case "Cooking":
         return "Still cooking • Pick up at Kitchen when ready";
+      case "Print":
+        return "Tap Cashier to print the bill";
       case "Eating":
         return "Still eating • Collect payment when they finish";
       default:
@@ -297,6 +314,10 @@ export class Game {
         dish: action === "Serve" ? this.activeMeal?.dish : undefined,
       };
     }
+    if (dest === "Cashier")
+      return this.tables.some((t) => t.phase === "Print")
+        ? { dest, action: "Print" }
+        : "Take a bill request at a table first";
     if (dest === "Kitchen") {
       if (this.has("Ticket")) return { dest, action: "Send" };
       if (this.canCollect) return { dest, action: "Pickup" };
@@ -421,6 +442,10 @@ export class Game {
       this.selectedMeal = undefined;
   }
   interact(dest: Target) {
+    if (dest === "Cashier") {
+      for (const t of this.tables) if (t.phase === "Print") this.set(t, "Pay");
+      return;
+    }
     if (dest === "Sink") {
       this.drop("Dishes");
       return;
@@ -464,6 +489,10 @@ export class Game {
       const gain = Math.min(38, 100 - p.patience);
       p.patience += gain;
       this.feedback("+" + Math.round(gain) + " ♥", t.x, t.y);
+      return;
+    }
+    if (a === "Bill") {
+      this.set(t, "Print");
       return;
     }
     if (a === "Clear") {
@@ -516,7 +545,12 @@ export class Game {
   decay(p: Party, dt: number) {
     p.patience = Math.max(
       0,
-      p.patience - dt * patienceRates[this.level] * (p.fast ? 1.45 : 1),
+      p.patience -
+        dt *
+          (this.level === 0 && this.arrivals >= 2
+            ? 2
+            : patienceRates[this.level]) *
+          (p.fast ? 1.45 : 1),
     );
     if (p.patience > 0) return false;
     this.lost++;
@@ -531,7 +565,7 @@ export class Game {
     this.elapsed += dt;
     if (
       this.arrivals < this.shift.sizes.length &&
-      this.elapsed >= this.arrivals * this.shift.interval
+      this.elapsed >= this.arrivalTime(this.arrivals)
     )
       this.arrive();
     this.line = this.line.filter((p) => !this.decay(p, dt));
@@ -548,7 +582,8 @@ export class Game {
           if (t.phase === "Walking")
             this.set(t, "Reading", 1 + t.party.size * 0.5);
           else if (t.phase === "Reading") this.set(t, "Order");
-          else if (t.phase === "Eating") this.set(t, "Pay");
+          else if (t.phase === "Eating")
+            this.set(t, this.equipment.reader ? "Pay" : "Bill");
           else if (t.phase === "Clearing") this.completeService(i, "Clear");
           else if (t.phase === "Cooking") {
             this.set(t, "Ready");

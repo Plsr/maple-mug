@@ -18,27 +18,21 @@ test("guaranteed wages support all eight shifts even without tips", () => {
     assert.equal(c.tables, shift.tables);
     const game = new Game(level, c);
     assert.equal(game.tables.filter((_, i) => game.open(i)).length, c.tables);
-    assert.equal(game.equipment.coffee, level >= 7);
+
     c.completed++;
     c.coins += earnings(0);
-    for (const id of ["coffee", "stove", "decor", "tables"]) purchase(c, id);
+    for (const id of ["tables"]) purchase(c, id);
     assert.ok(c.coins >= 0);
   }
   assert.equal(c.tables, 4);
-  assert.equal(c.coffee, true);
 });
 
-test("buying optional upgrades cannot strand the next shift", () => {
+test("upgrades can spend the entire balance without a table reservation", () => {
   const c = { ...newCareer(), tables: 3, completed: 5, coins: 90 };
-  assert.equal(purchase(c, "decor"), false);
-  c.coins = 150;
-  assert.equal(purchase(c, "decor"), true);
-  assert.equal(purchase(c, "decor"), false);
-  c.completed++;
-  c.coins += earnings(0);
-  assert.ok(purchase(c, "tables"));
+  assert.ok(purchase(c, "decor"));
+  assert.equal(c.coins, 0);
+  assert.equal(purchase(c, "tables"), false);
 });
-
 test("coffee is unavailable until purchased and the stove reduces cooking time", () => {
   const c = { ...newCareer(), tables: 4, completed: 6, coins: 500 };
   const game = new Game(6, c);
@@ -98,9 +92,11 @@ test("restore selection, queue, kitchen, tray and cleanup without losing object 
   g.send(1);
   tick(10);
   g.send(0);
+  g.send("Cashier");
+  g.send(0);
   g.send(0);
   g.send("Sink");
-  tick(0.6);
+  tick(2.4);
   reload();
   assert.equal(g.clearing, 0);
   assert.equal(session.departures.walkers.length, 2);
@@ -122,7 +118,7 @@ test("version 1 progress migrates to the current format", () => {
   );
   assert.equal(s.game.level, 2);
   assert.equal(s.career.decor, false);
-  assert.equal(JSON.parse(encode(s)).version, 4);
+  assert.equal(JSON.parse(encode(s)).version, 5);
   assert.equal(decode(encode(s)).career.coins, 50);
 });
 
@@ -160,23 +156,25 @@ test("door countdown starts with seating, survives a reload and ends with the fi
   const session = fresh();
   const g = session.game;
   g.update(3);
-  assert.equal(g.secondsToClose, 24);
+  assert.equal(g.secondsToClose, 35);
   g.select(0);
   g.send(0);
   for (let i = 0; i < 100; i++) g.update(g.pace / 10);
-  assert.equal(g.secondsToClose, 14);
+  assert.equal(g.secondsToClose, 25);
   const loaded = decode(encode(session)).game;
-  assert.equal(loaded.secondsToClose, 14);
-  for (let i = 0; i < 135; i++) loaded.update(loaded.pace / 10);
+  assert.equal(loaded.secondsToClose, 25);
+  for (let i = 0; i < 251; i++) loaded.update(loaded.pace / 10);
   assert.equal(loaded.secondsToClose, 0);
-  assert.equal(loaded.arrivals, 2);
+  assert.equal(loaded.arrivals, 3);
   assert.equal(loaded.done, false);
 });
 
-test("furnishing protects table funds, supports swaps and refunds", () => {
+test("furnishing supports swaps and refunds without reserving coins", () => {
   const c = { ...newCareer(), coins: 65, completed: 1 };
   assert.ok(furnish(c, "Bar"));
-  assert.equal(furnish(c, "Fern", 0), false);
+  assert.ok(furnish(c, "Fern", 0));
+  assert.equal(purchase(c, "tables"), false);
+  assert.ok(furnish(c, 0));
   assert.ok(purchase(c, "tables"));
   c.coins = 20;
   assert.ok(furnish(c, "Fern", 0));
@@ -205,7 +203,7 @@ test("bar service persists and seating leaves the regular queue untouched", () =
   g.serveDrink();
   assert.equal(g.atBar.patience, 75);
   g.update(1);
-  assert.equal(g.atBar.patience, 74.4);
+  assert.equal(g.atBar.patience, 74);
   g.selectBar();
   const restored = decode(encode(s)).game;
   assert.equal(restored.selected, restored.atBar);
@@ -248,14 +246,14 @@ test("version 2 shifts gain an empty layout and keep progress", () => {
   assert.deepEqual(s.career.layout, newCareer().layout);
 });
 
-test("repairs are independent, permanent, and respect table savings", () => {
+test("repairs are independent, permanent, and compete with tables", () => {
   const c = { ...newCareer(), completed: 1, coins: 89 };
-  assert.equal(purchase(c, "roof"), false);
-  assert.ok(purchase(c, "tables"));
-  assert.equal(c.floor, false);
-  assert.equal(c.roof, false);
-  c.coins++;
   assert.ok(purchase(c, "roof"));
+  assert.equal(purchase(c, "tables"), false);
+  assert.equal(c.floor, false);
+  assert.equal(c.roof, true);
+  c.coins++;
+  assert.ok(purchase(c, "tables"));
   assert.equal(c.coins, 0);
   assert.equal(c.windows, false);
   c.coins = 220;
@@ -307,12 +305,83 @@ test("coffee is charged once on pickup, persists, and cannot inflate a tip", () 
   assert.equal(earnings(0, 20), 35);
 });
 
-test("patience ramps each shift after the third", () => {
+test("patience ramps every shift", () => {
   const rates = shifts.map((_, i) => {
     const game = new Game(i);
     const p = game.line[0];
     game.decay(p, 10);
     return 100 - p.patience;
   });
-  assert.deepEqual(rates, [12, 19, 19, 32, 36, 40, 45, 50]);
+  assert.deepEqual(rates, [12, 28, 31, 34, 36, 40, 45, 50]);
+});
+
+test("cashier prints both requests, survives a reload and pays only on return", () => {
+  const s = fresh();
+  Object.assign(s.career, { tables: 2, completed: 1 });
+  let g = (s.game = new Game(1, s.career));
+  g.arrive();
+  for (const i of [0, 1]) {
+    g.select(0);
+    g.send(i);
+    g.set(g.tables[i], "Eating", 0.01);
+  }
+  g.update(0.02);
+  assert.equal(g.tables[0].phase, "Bill");
+  g.send("Cashier");
+  assert.equal(g.stops.length, 0);
+  for (const target of [0, 1, "Cashier", 1, 0]) g.send(target);
+  assert.equal(g.stops.length, 5);
+  assert.equal(g.forecast().tables[0].phase, "Clear");
+  assert.equal(g.served, 0);
+  for (let i = 0; i < 100 && g.target !== "Cashier"; i++) g.update(0.025);
+  assert.equal(g.target, "Cashier");
+  g = decode(encode(s)).game;
+  for (let i = 0; i < 100 && g.target === "Cashier"; i++) g.update(0.025);
+  assert.equal(g.served, 0);
+  assert.deepEqual(
+    g.tables.slice(0, 2).map((t) => t.phase),
+    ["Pay", "Pay"],
+  );
+  for (let i = 0; i < 120; i++) g.update(0.025);
+  assert.equal(g.served, 2);
+  assert.equal(g.stops.length, 0);
+});
+
+test("reader bypasses printing and stays purchased after reload", () => {
+  const s = fresh();
+  Object.assign(s.career, { completed: 2, coins: 65 });
+  assert.equal(purchase(s.career, "reader"), false);
+  s.career.completed++;
+  assert.ok(purchase(s.career, "reader"));
+  const g = decode(encode(s)).game;
+  g.select(0);
+  g.send(0);
+  g.set(g.tables[0], "Eating", 0.01);
+  g.update(0.02);
+  assert.equal(g.action(0), "Pay");
+  g.send(0);
+  for (let i = 0; i < 30; i++) g.update(0.025);
+  assert.equal(g.served, 1);
+});
+
+test("v4 players can spend everything and play short-handed or replay", () => {
+  const s = fresh();
+  const old = JSON.parse(encode(s));
+  old.version = 4;
+  delete old.career.reader;
+  old.career.completed = 3;
+  old.career.coins = 55;
+  old.run = null;
+  const migrated = decode(JSON.stringify(old));
+  assert.equal(migrated.career.reader, false);
+  assert.ok(purchase(migrated.career, "roof"));
+  assert.equal(migrated.career.coins, 0);
+  const g = decode(encode(migrated)).game;
+  assert.equal(g.level, 3);
+  g.arrive();
+  assert.ok(g.fits(0, g.line[1]));
+  migrated.game = new Game(0, migrated.career);
+  const replay = decode(encode(migrated));
+  assert.equal(replay.game.level, 0);
+  assert.equal(replay.career.completed, 3);
 });

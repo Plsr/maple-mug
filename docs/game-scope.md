@@ -31,10 +31,10 @@ These are editable defaults for the first playtest. Numbers continue from the in
 | 14. How long do tasks take? | All times are simulation seconds. The game advances 0.60 simulation seconds per real second in shift 1, increasing by 0.04 each shift to 0.88 in shift 8. For a party of N, reading takes 1 + 0.5N seconds, cooking 2 + 0.7N and eating 3 + N. The chef cooks one dish at a time in ticket submission order. |
 | 15. What can the server carry? | Two slots, one item per slot. A kitchen visit submits all tickets and collects the oldest ready meals first until full. Match the highlighted meal to the table picture or tap another meal to select it. Wrong deliveries keep the meal and earn no points. Clearing takes 1.25 seconds. One sink visit drops all dishes. |
 | 16. How does routing work? | Use a central aisle with a cross aisle at the counter. Actions resolve on arrival. Invalid requests show a hint and preserve the current route. Assigning a party reserves its table immediately. Tap a selected party again to cancel selection. |
-| 17. How does patience work? | Each party starts at 100. Loss per simulation second across shifts 1–8 is 1.2, 1.9, 1.9, 3.2, 3.6, 4, 4.5 and 5. Only waiting in line or for service costs patience. Walking, reading, cooking and eating are safe. At zero, the group leaves, its items disappear and the score falls by 30 with a floor of zero. |
+| 17. How does patience work? | Each party starts at 100. Loss per simulation second across shifts 1–8 is 1.2 (2 after the second arrival), 2.8, 3.1, 3.4, 3.6, 4, 4.5 and 5. Only waiting in line or for service costs patience. Walking, reading, cooking and eating are safe. At zero, the group leaves, its items disappear and the score falls by 30 with a floor of zero. |
 | 18. How are guests different? | From shift 5 every third party starting with the second is impatient, marked !. They lose patience 45% faster and tip double. This creates a reason to seat guests out of order. |
 | 19. What is the recovery tool? | The coffee machine is available to buy after shift 4. Each pickup costs two coins from the tip payout and serving caps the party’s tip at the pre-refill level. Carry at most one. Give it to a seated party reading, ordering, awaiting kitchen service or requesting payment for up to 38 patience. Coffee takes priority unless matching a meal at a table waiting for food. |
-| 20. How is service scored? | Taking an order, serving a meal, collecting payment and clearing earn 10 each before chains. Payment adds 35 per guest and a tip of 30% of remaining patience rounded to the nearest integer, doubled for impatient guests. |
+| 20. How is service scored? | Taking an order, serving a meal, collecting payment and clearing earn 10 each before chains. Visit the table for the request, print all requested bills at Cashier and return to collect payment. Bills stay with their tables and take no tray space. A card reader skips the extra trip. Payment adds 35 per guest and a tip of 30% of remaining patience rounded to the nearest integer, doubled for impatient guests. |
 | 21. How do chains work? | From shift 2, repeating a scored task increases its multiplier to a maximum of 4×. Changing scored tasks resets it to 1×. Station visits and seating preserve it. Plan repeated actions to build a chain. |
 | 22. When does time run? | Seat the first party to start. The closing clock counts down in real seconds until the final scheduled arrival. Service continues after closing. Help, pause, portrait orientation and a hidden tab suspend play. Returning from a hidden tab requires resuming. |
 | 23. How does a shift end? | Finish all arrivals, resolve every party and wash the last dishes. Meet or exceed the goal to advance. The summary shows score, tips, served parties, walkouts and turned-away groups. Retry freely. After a win, visit the upgrade shop. Shift 8 can be replayed. Reloading restores the shop or the current shift from local storage. |
@@ -45,18 +45,18 @@ These are editable defaults for the first playtest. Numbers continue from the in
 
 ### Shift tuning
 
-| Shift | Tables | Parties | Arrival spacing in real seconds | Goal | Purchase available after shift |
+| Shift | Suggested tables | Parties | Arrival gaps in seconds (early → late) | Goal | Purchase available after shift |
 | --- | ---: | ---: | ---: | ---: | --- |
-| 1 · Opening Day | 1 | 2 | 23.3 | 140 | Table 2 · 35 coins |
-| 2 · Early Birds | 2 | 4 | 20.3 | 300 | Save toward table 3 |
-| 3 · Family Brunch | 2 | 5 | 17.6 | 425 | Table 3 · 70 coins |
-| 4 · Market Day | 3 | 6 | 15.3 | 550 | Coffee machine · 60 coins |
-| 5 · Coffee Break | 3 | 7 | 13.2 | 680 | Makeover · 90 coins, +5 tips per party |
-| 6 · Lunch Rush | 3 | 8 | 11.3 | 800 | Table 4 · 70 coins, stove · 120 coins |
-| 7 · Full House | 4 | 10 | 9.5 | 1,000 | Remaining upgrades |
-| 8 · Tea Time | 4 | 12 | 6.8 | 1,250 | Replay the final shift |
+| 1 · Opening Day | 1 | 3 | 23.3 → 11.7 | 215 | Table 2 · 35 coins |
+| 2 · Early Birds | 2 | 4 | 12.5 → 8.8 | 365 | Repairs and furnishings |
+| 3 · Family Brunch | 2 | 5 | 11.0 → 7.7 | 530 | Table 3 · 70 coins, reader · 65 coins |
+| 4 · Market Day | 3 | 6 | 9.7 → 6.8 | 550 | Coffee machine · 60 coins |
+| 5 · Coffee Break | 3 | 7 | 8.9 → 6.3 | 680 | Makeover · 90 coins, +5 tips per party |
+| 6 · Lunch Rush | 3 | 8 | 8.6 → 6.0 | 800 | Table 4 · 70 coins, stove · 120 coins |
+| 7 · Full House | 4 | 10 | 7.9 → 5.5 | 1,000 | Remaining upgrades |
+| 8 · Tea Time | 4 | 12 | 7.2 → 5.0 | 1,250 | Replay the final shift |
 
-Each win earns 35 coins plus one per ten tip points, with coffee expenses deducted from tip coins only. Extra tables are required for the next shift. Optional purchases leave enough money for the next table assuming zero future tips. The stove cuts cooking time by 20%.
+Each win earns 35 coins plus one per ten tip points, with coffee expenses deducted from tip coins only. Table counts are recommendations. With one table, parties are capped at two. Players can spend freely and earn coins on replays without losing progress. The stove cuts cooking time by 20%.
 
 ## Stage 2 — Strategic depth
 
