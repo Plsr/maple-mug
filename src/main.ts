@@ -27,6 +27,7 @@ import {
   table,
   person,
   server,
+  chef,
   serviceIcon,
   type ServiceIcon,
   ink,
@@ -385,13 +386,7 @@ function dining(t: Table, i: number, time: number, planned: Game) {
   const { x, y, party: p, phase } = t;
   if (!g.open(i)) return;
   const paid = phase === "Clear" || phase === "Clearing";
-  table(
-    x,
-    y,
-    t.capacity,
-    p?.id ?? 0,
-    p && !paid && phase !== "Walking" ? p.size : 0,
-  );
+  table(t, time / pace);
   if (g.canSeat(i) || g.target === i) highlight(x - 48, y - 28, 96, 55);
   if (phase === "Empty") {
     badge(x, y + 18, t.capacity + " seats", g.canSeat(i), 38);
@@ -411,7 +406,7 @@ function dining(t: Table, i: number, time: number, planned: Game) {
           12 +
           (aisle - t.from - 12) * Phaser.Math.Clamp((d - 0.2) / 0.2, 0, 1) +
           (seat.y - aisle) * Math.max(0, (d - 0.85) / 0.15);
-        person(px, py, p.id + j, Math.round(Math.sin(time * 14)));
+        person(px, py, p.id + j, Math.round(Math.sin(time * 14)), time / pace);
       }
     }
     const action = planned.action(i);
@@ -525,6 +520,8 @@ function queueBar() {
 }
 function draw(time: number) {
   buttons.length = 0;
+  const seconds = time / pace;
+  chef(seconds);
   g.line.forEach((p, i) => {
     const y = 101 + i * 42;
     if (g.selected ? p === g.selected : !g.started)
@@ -534,6 +531,8 @@ function draw(time: number) {
         34 + (j - (p.size - 1) / 2) * (p.size > 2 ? 9 : 14),
         y + 10 - (j % 2) * 2,
         p.id + j,
+        0,
+        seconds,
       );
     badge(61, y - 4, "×" + p.size, p.fast, 18);
     if (p.fast) text("!", 18, y - 5, 16, gold);
@@ -550,18 +549,19 @@ function draw(time: number) {
       guest.y,
       guest.id,
       Math.round(Math.sin(guest.distance / 6)),
+      seconds,
     );
   }
   const { x, y } = g.server;
-  server(x, y, g.route.length ? Math.round(Math.sin(time * 16)) : 0);
+  server(x, y, g.route.length ? Math.round(Math.sin(time * 16)) : 0, seconds);
   if (g.target !== undefined) arrow(x, y - 39 + Math.sin(time * 4) * 2);
   if (g.hands.length) {
     const w = g.hands.length * 16;
-    box(x - w / 2 - 2, y - 5, w + 4, 4, "#cd8750");
+    box(x - w / 2 - 2, y - 8, w + 4, 4, "#cd8750");
     g.hands.forEach((h, i) =>
       serviceIcon(
         x - w / 2 + 8 + i * 16,
-        y - 10,
+        y - 13,
         h.type === "Meal" ? h.dish : h.type,
       ),
     );

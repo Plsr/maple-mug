@@ -1,5 +1,5 @@
 import type { Equipment } from "./career.ts";
-import type { Dish } from "./game.ts";
+import type { Dish, Table } from "./game.ts";
 import { seatPosition } from "./departures.ts";
 // Artwork uses a 480 × 270 grid. Text gets two physical pixels per grid unit.
 export let c: CanvasRenderingContext2D;
@@ -264,7 +264,7 @@ export function room(shop: Equipment) {
     box(x - 4, 43, 9, 8, "#d88348");
     r(x - 2, 44, 4, 1, cream);
   }
-  person(265, 78, 2, 0, true);
+
   for (const x of [229, 244, 293]) {
     box(x - 6, 63, 12, 6, "#70858d");
     box(x - 7, 61, 14, 4, "#ccd5b9");
@@ -401,61 +401,84 @@ const serverColors: Record<string, string> = {
   u: "#ac5447",
 };
 const serverHairAndFace = [
-  "......XXXXXXXX......",
-  "....XXmmhhmbbmXX....",
-  "...XmhhmmmbbmhmX....",
-  "..XmhmmmbbstbmmmX...",
-  "..XhmmbbtssstbmhX...",
-  ".XmmbbtsssssssbmmX..",
-  ".XhmbssbbsssbbsbmX..",
-  ".XmmbssssssssssbmX..",
-  ".XmbtswXsssswXstbX..",
-  ".XhbsseXsssseXssmX..",
-  ".XmbsppssssssppsmX..",
-  ".XhmstsssuuusssthX..",
-  ".XmhmbtsssssstbmhX..",
-  "XhmhmbbttttttbmhmgX.",
-  "XghhmbX......XmhghX.",
-  ".XghghX......XhggX..",
-  ".XhlgX........XglgX.",
-  "..XglgX.......XlgX..",
-  "...XXgX.......XgX...",
-  ".....X.........X....",
+  ".....XXXXXX.....",
+  "...XXmhhmbmXX...",
+  "..XmhmmmbbmhX...",
+  ".XmhmmmbstbmmX..",
+  ".XhmmbtssssthmX.",
+  ".XmmbsssssssbmX.",
+  ".XmbsbbsssbbsbX.",
+  ".XmbsssssssssbX.",
+  ".XbswXsssswXsmX.",
+  ".XbseXsssseXsmX.",
+  ".XmsppssssppshX.",
+  ".XhbtssuusssbmX.",
+  ".XhmbtsssstbmhX.",
+  "XmghmbXttXbmhgX.",
+  "XhggbX....XbhgX.",
+  ".XghgX....XghlX.",
+  ".XlgX......XglgX",
+  "..XglX.....XlgX.",
+  "...XgX......XX..",
 ];
-export function server(x: number, y: number, step: number) {
-  oval(x, y - 3, 19, 5, "#411d304a");
+
+// Time here is in unscaled seconds. Stagger small movements across characters.
+function breath(time: number, seed: number) {
+  return Math.sin(time * (1.7 + 0.07 * (seed % 5)) + seed * 2.3) > 0.2 ? 1 : 0;
+}
+function blink(time: number, seed: number) {
+  return (time + seed * 1.71 + 0.8) % (3.4 + (seed % 4) * 0.43) < 0.14;
+}
+export function server(x: number, y: number, step: number, time: number) {
+  const rise = step ? 1 : breath(time, 3);
+  const closed = blink(time, 3);
+  oval(x, y - 2, 15, 4, "#411d304a");
   for (const d of [-1, 1]) {
-    const foot = x + (d < 0 ? -6 : 1);
-    box(foot, y - 7 + step * d, 5, 7, "#394055");
-    r(foot + 1, y - 2 + step * d, 3, 1, "#987774");
+    const foot = x + (d < 0 ? -4 : 1);
+    const lift = Math.max(0, d * step) * 2;
+    r(foot, y - 9 - lift, 4, 8, ink);
+    r(foot + 1, y - 7 - lift, 2, 4, serverColors.s);
+    box(foot - 1, y - 4 - lift, 5, 4, "#424258");
+    r(foot, y - 2 - lift, 3, 1, "#a8958b");
   }
-  box(x - 8, y - 15, 16, 12, "#fffaf0");
-  box(x - 7, y - 9, 14, 6, "#42658a");
-  r(x - 5, y - 8, 10, 1, "#87afc2");
-  r(x - 1, y - 8, 2, 1, gold);
+  // Tucked tee, indigo shorts and a narrow waistband.
+  box(x - 6, y - 19 - rise, 12, 6, "#fffaf0");
+  box(x - 5, y - 17 - rise, 10, 8 + rise, "#fffaf0");
+  r(x - 4, y - 13, 2, 2, "#e5d7c3");
+  box(x - 5, y - 11, 10, 6, "#42658a");
+  r(x - 4, y - 10, 8, 1, "#87afc2");
+  r(x - 1, y - 10, 2, 1, gold);
+  r(x - 1, y - 7, 2, 2, ink);
   for (const d of [-1, 1]) {
-    const arm = x + (d < 0 ? -10 : 6),
-      top = y - 13 + step * d;
-    box(arm, top, 5, 9, "#ffd1aa");
-    r(arm + 1, top + 1, 3, 3, "#fffaf0");
+    const arm = x + (d < 0 ? -8 : 5);
+    const top = y - 16 - rise + step * d;
+    box(arm, top, 4, 9, serverColors.s);
+    r(arm + 1, top + 1, 2, 3, "#fffaf0");
     if (d === 1) {
-      r(arm + 1, top + 5, 3, 2, "#cc822d");
-      r(arm + 2, top + 5, 2, 2, gold);
+      r(arm, top + 5, 4, 2, "#b7762f");
+      r(arm + 1, top + 5, 2, 2, gold);
     }
   }
-  const top = y - 28 - Math.abs(step);
+  const top = y - 32 - rise;
   serverHairAndFace.forEach((row, j) => {
     for (let i = 0; i < row.length; i++) {
       const color = serverColors[row[i]];
-      if (color) r(x - 10 + i, top + j, 1, 1, color);
+      if (color) r(x - 8 + i, top + j, 1, 1, color);
     }
   });
+  if (closed)
+    for (const offset of [-4, 2]) {
+      r(x + offset, top + 8, 2, 1, serverColors.s);
+      r(x + offset, top + 9, 2, 1, ink);
+    }
 }
+
 export function person(
   x: number,
   y: number,
   k: number,
-  step = 0,
+  step: number,
+  time: number,
   chef = false,
 ) {
   const [hair, light, skin, shirt] = palettes[k % 6];
@@ -464,6 +487,7 @@ export function person(
     const a = x + (d < 0 ? -6 : 1);
     box(a, y - 7 + step * d, 5, 7, d < 0 ? "#512f37" : "#663741");
   }
+  y -= step ? 0 : breath(time, k);
   box(x - 7, y - 14, 14, 11, shirt);
   for (const d of [-1, 1])
     box(x + (d < 0 ? -9 : 5), y - 12 + step * d, 4, 7, skin);
@@ -484,7 +508,8 @@ export function person(
   r(x + 4, y - 20, 2, 3, hair);
   r(x - 4, y - 23, 4, 1, "#fff9c55c");
   for (const d of [-1, 1]) {
-    r(x + (d < 0 ? -4 : 2), y - 17, 2, 3, ink);
+    const closed = blink(time, k);
+    r(x + (d < 0 ? -4 : 2), y - (closed ? 16 : 17), 2, closed ? 1 : 3, ink);
     r(x + (d < 0 ? -6 : 4), y - 14, 2, 1, "#ea7957");
   }
   r(x - 1, y - 13, 2, 1, "#994640");
@@ -499,13 +524,133 @@ export function person(
     r(x - 5, y - 25, 6, 1, cream);
   }
 }
-export function table(
-  x: number,
-  y: number,
-  n: number,
-  id: number,
-  count: number,
-) {
+export function chef(time: number) {
+  // The counter hides the chef's lower body.
+  c.save();
+  c.beginPath();
+  c.rect(252, 43, 26, 25);
+  c.clip();
+  person(265, 78, 2, 0, time, true);
+  c.restore();
+}
+
+function seatedGuest(t: Table, seat: number, time: number) {
+  const { x, y } = seatPosition(t.x, t.y, t.capacity, seat);
+  const party = t.party!;
+  const k = party.id + seat;
+  const [hair, light, skin, shirt] = palettes[k % palettes.length];
+  const eating = t.phase === "Eating";
+  const reading = t.phase === "Reading";
+  const pair = seat >> 1;
+  const right = seat % 2 === 1;
+  const partner = party.size > pair * 2 + 1;
+  // A pair shares a conversation clock but takes alternating turns.
+  const turn = (time + party.id * 0.83 + pair * 1.25) % 4.8;
+  const beat = turn % 2.4;
+  const myTurn = right ? turn >= 2.4 : turn < 2.4;
+  const speaking = partner && !reading && !eating && myTurn && beat < 1.8;
+  const nod =
+    beat > 1.3 && beat < 1.8 && !speaking && partner && !eating && !reading;
+  const bite = (time + 0.76 * k + pair * 0.35) % (2.8 + 0.12 * (k % 4));
+  const lift = eating
+    ? Math.max(0, Math.min(1, (bite - 0.2) / 0.58, (1.75 - bite) / 0.55))
+    : 0;
+  const chewing = eating && bite > 1 && bite < 2.5;
+  const gesture = speaking ? Math.sin((beat * Math.PI) / 1.8) ** 2 : 0;
+  const lean = reading ? 1 : Math.round(lift + gesture);
+  const rise = breath(time, k + 1);
+  const head = -19 - rise + (nod || reading ? 1 : 0);
+  const mouth = speaking
+    ? Math.sin(time * 16) > 0
+    : chewing && Math.sin(time * 12) > 0;
+  c.save();
+  c.translate(x, y + (t.capacity === 2 ? 2 : pair ? 3 : 5));
+  if (right) c.scale(-1, 1);
+  // Bent knees and a short seated torso. The feet stay planted.
+  box(-4, -5, 12, 6, "#483348");
+  box(4, -4, 5, 7, "#583742");
+  box(4, 0, 7, 4, "#423343");
+  box(-6, -11 - rise, 12, 10 + rise, shirt);
+  r(-5, -5, 3, 3, "#531c383b");
+  // Draw one profile and mirror it for the opposite side.
+  const hx = lean;
+  box(hx - 7, head, 14, 12, hair);
+  box(hx - 8, head + 2, 16, 8, hair);
+  r(hx, head + 3, 7, 7, skin);
+  r(hx + 1, head + 10, 5, 1, skin);
+  r(hx + 7, head + 6, 2, 2, ink);
+  r(hx + 6, head + 6, 2, 1, skin);
+  r(hx - 6, head + 2, 9, 2, light);
+  r(hx - 4, head + 1, 7, 1, light);
+  r(hx - 2, head + 3, 4, 3, hair);
+  r(hx - 3, head + 6, 3, 3, skin);
+  r(hx - 2, head + 7, 1, 1, "#ba6953");
+  const closed = blink(time, k + 1) || nod;
+  r(hx + 4, head + (closed ? 6 : 5), 2, closed ? 1 : 2, ink);
+  r(hx + 2, head + 7, 2, 1, "#e77b64");
+  r(hx + 5, head + 8, 2, mouth ? 2 : 1, mouth ? ink : "#a14c40");
+  if (k % 2) {
+    box(hx - 6, head - 1, 12, 5, shirt);
+    box(hx - 8, head + 2, 17, 3, shirt);
+    r(hx - 4, head, 4, 1, cream);
+  }
+  // Raise the forearm from the plate to the mouth, or gesture while talking.
+  const handX = Math.round(
+    reading ? 9 : eating ? 10 - 4 * lift : 6 + 4 * gesture,
+  );
+  const handY = Math.round(
+    reading
+      ? -6
+      : eating
+        ? -6 - lift - 3 * Math.sin(lift * Math.PI)
+        : -5 - 4 * gesture,
+  );
+  const elbow = -4 - rise;
+  for (const edge of [true, false]) {
+    const size = edge ? 5 : 3;
+    for (let i = 0; i <= handX; i++)
+      r(
+        i - (edge ? 2 : 1),
+        elbow + ((handY - elbow) * i) / handX - (edge ? 2 : 1),
+        size,
+        size,
+        edge ? ink : skin,
+      );
+  }
+  box(-4, -9 - rise, 6, 7, shirt);
+  r(-2, -8 - rise, 2, 2, "#ffffff55");
+  if (eating) {
+    // The spoon angles up as the diner brings a bite to their lips.
+    const tipX = Math.round(15 - 6 * lift);
+    const tipY = Math.round(
+      -12 - lift * (rise - 1) - 3 * Math.sin(lift * Math.PI),
+    );
+    for (let i = 0; i < 6; i++) {
+      const u = i / 5;
+      const sx = handX + (tipX - handX) * u,
+        sy = handY - 1 + (tipY - handY + 1) * u;
+      r(sx, sy, 2, 2, ink);
+      r(sx, sy, 1, 1, "#e1faff");
+    }
+    if (bite < 1.05) {
+      const color =
+        t.dish === "Salad" ? "#8ccc50" : t.dish === "Cake" ? "#ff86ae" : gold;
+      box(tipX - 1, tipY - 2, 4, 4, color);
+    }
+  } else if (reading) {
+    box(9, -13, 6, 10, pine);
+    r(10, -11, 4, 1, cream);
+    r(10, -9, 3, 1, gold);
+    r(8, -7, 3, 3, skin);
+  } else if (gesture > 0.5) {
+    r(handX, handY - 3, 2, 3, skin);
+  }
+  c.restore();
+}
+
+export function table(t: Table, time: number) {
+  const { x, y, capacity: n, party, phase } = t;
+  const seated = party && !["Walking", "Clear", "Clearing"].includes(phase);
   const w = n === 2 ? 52 : 68;
   oval(x, y + 11, w + 25, 14, "#71323855");
   for (let i = 0; i < n; i++) {
@@ -527,17 +672,16 @@ export function table(
   for (let i = 0; i < 7; i++) r(x - 10, y - 12 + i * 4, 20, 2, "#ffdf9a65");
   for (let i = 0; i < n; i++) {
     const a = x + (i % 2 ? 1 : -1) * (w / 2 - 9),
-      b = y + (n === 2 ? -2 : i < 2 ? -7 : 4);
+      b = y + (n === 2 ? -2 : i < 2 ? -7 : 8);
     oval(a, b - 3, 12, 8, "#a05c42");
     oval(a, b - 4, 12, 8, "#fffee0");
     oval(a, b - 3, 8, 5, "#efbb7f");
     oval(a, b - 3, 6, 4, cream);
   }
-  for (let i = 0; i < count; i++) {
-    const seat = seatPosition(x, y, n, i);
-    person(seat.x, seat.y, id + i);
+  if (seated) {
+    for (let i = 0; i < party.size; i++) seatedGuest(t, i, time);
   }
-  if (!count) {
+  if (phase === "Empty" || phase === "Walking") {
     box(x - 4, y - 5, 8, 8, "#5ca9a0");
     r(x - 2, y - 5, 2, 6, "#a4e0b0");
     for (const d of [-1, 1]) {
