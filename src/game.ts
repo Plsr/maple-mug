@@ -28,7 +28,8 @@ type Phase =
   | "Serve"
   | "Eating"
   | "Pay"
-  | "Clear";
+  | "Clear"
+  | "Clearing";
 export type Table = Point & {
   capacity: number;
   phase: Phase;
@@ -134,6 +135,9 @@ export class Game {
     const action = this.action(i);
     return !this.free && (action === "Order" || action === "Clear");
   }
+  get clearing() {
+    return this.tables.findIndex((t) => t.phase === "Clearing");
+  }
   get free() {
     return 2 - this.hands.length;
   }
@@ -145,7 +149,7 @@ export class Game {
     if (
       this.has("Coffee") &&
       t.party &&
-      !["Walking", "Clear", "Eating", "Serve"].includes(t.phase)
+      !["Walking", "Clear", "Clearing", "Eating", "Serve"].includes(t.phase)
     )
       return "Coffee";
     return tasks.includes(t.phase) ? t.phase : "";
@@ -168,6 +172,11 @@ export class Game {
   }
   send(dest: Target) {
     this.ttl = 0;
+    if (
+      this.clearing !== -1 &&
+      !(typeof dest === "number" && this.canSeat(dest))
+    )
+      return;
     if (typeof dest === "number") {
       const t = this.tables[dest];
       if (this.selected) {
@@ -253,6 +262,15 @@ export class Game {
       this.feedback("+38 ♥", t.x, t.y);
       return;
     }
+    if (a === "Clear") {
+      this.set(t, "Clearing", 1.25);
+      return;
+    }
+    this.completeService(dest, a);
+  }
+  private completeService(dest: number, a: string) {
+    const t = this.tables[dest],
+      p = t.party!;
     if (this.level > 0) {
       this.chain = this.last === a ? Math.min(4, this.chain + 1) : 1;
       this.best = Math.max(this.best, this.chain);
@@ -318,7 +336,8 @@ export class Game {
             this.set(t, "Reading", 1 + t.party.size * 0.5);
           else if (t.phase === "Reading") this.set(t, "Order");
           else if (t.phase === "Eating") this.set(t, "Pay");
-          else this.set(t, "Ready");
+          else if (t.phase === "Clearing") this.completeService(i, "Clear");
+          else if (t.phase === "Cooking") this.set(t, "Ready");
         }
       } else if (t.phase !== "Clear" && this.decay(t.party, dt)) {
         this.drop("Ticket", i);

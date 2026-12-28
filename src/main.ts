@@ -261,6 +261,8 @@ function hint() {
     return g.tables.some((_, i) => g.canSeat(i))
       ? "Tap a highlighted table for " + g.selected.size
       : "No free table fits • Tap the selected party to cancel";
+  if (g.clearing !== -1)
+    return "Collecting dishes from table " + (g.clearing + 1) + "…";
   if (g.target !== undefined)
     return (
       "Walking to " +
@@ -310,6 +312,7 @@ const requests: Record<
   Eating: ["Meal", "Eating"],
   Pay: ["Coins", "Collect bill"],
   Clear: ["Dishes", "Clear table"],
+  Clearing: ["Dishes", "Clearing"],
   Coffee: ["Coffee", "Coffee"],
 };
 
@@ -339,12 +342,13 @@ function sign(
 }
 function dining(t: Table, i: number, time: number) {
   const { x, y, party: p, phase } = t;
+  const paid = phase === "Clear" || phase === "Clearing";
   table(
     x,
     y,
     t.capacity,
     p?.id ?? 0,
-    p && phase !== "Clear" && phase !== "Walking" ? p.size : 0,
+    p && !paid && phase !== "Walking" ? p.size : 0,
   );
   if (!g.open(i)) {
     badge(x, y, "Closed", false, 37);
@@ -380,15 +384,23 @@ function dining(t: Table, i: number, time: number) {
       y - 26,
       icon,
       blocked ? "Hands full" : label,
-      !!action && !blocked && !g.selected,
+      !!action && !blocked && !g.selected && g.clearing === -1,
       i + 1,
     );
-    if (phase !== "Clear") {
+    if (!paid) {
       patience(x, y + 16, p.patience);
       if (p.fast) badge(x + 50, y - 26, "!", true, 12);
     }
     if (t.time > 0) bar(x - 20, y - 16, 40, 1 - t.time / t.duration, "#91cd65");
-    if (
+    if (phase === "Clearing") {
+      const progress = 1 - t.time / t.duration;
+      const lift = Math.max(0, (progress - 0.4) / 0.6);
+      serviceIcon(
+        x + (g.server.x - x) * lift,
+        y - 2 + 5 * lift - 8 * Math.sin(lift * Math.PI),
+        "Dishes",
+      );
+    } else if (
       phase === "Eating" ||
       phase === "Clear" ||
       phase === "Pay" ||
@@ -416,7 +428,7 @@ function counters() {
     }
     if (station === "Sink" && g.has("Dishes"))
       request = ["Dishes", "Drop dishes"];
-    if (request) {
+    if (request && g.clearing === -1) {
       sign(x, 49, request[0], station + " • " + request[1], true);
       hit(x - 62, 39, 124, 57, () => g.send(station));
     } else {
@@ -426,7 +438,11 @@ function counters() {
         x,
         y,
         station,
-        station === "Coffee" && g.level === 2 && !!g.free && !g.has("Coffee"),
+        g.clearing === -1 &&
+          station === "Coffee" &&
+          g.level === 2 &&
+          !!g.free &&
+          !g.has("Coffee"),
         54,
       );
       if (station === "Coffee" && g.level < 2) {
@@ -485,7 +501,11 @@ function draw(time: number) {
   panel(3, 248, 474, 20, pine, "#183b3b");
   box(6, 250, 42, 16, g.ttl > 0 ? "#ff9865" : gold);
   text(
-    g.ttl > 0 ? "TIP" : g.target !== undefined ? "NOW" : "NEXT",
+    g.ttl > 0
+      ? "TIP"
+      : g.target !== undefined || g.clearing !== -1
+        ? "NOW"
+        : "NEXT",
     27,
     258,
     12,

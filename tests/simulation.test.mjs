@@ -116,7 +116,7 @@ for (const level of [0, 1, 2])
     });
   });
 
-test("paid guests keep walking after immediate cleanup and reseating", () => {
+test("paid guests keep walking during cleanup and after reseating", () => {
   const g = new Game(1);
   const exits = new Departures();
   g.onPayment = (t) => exits.leave(t);
@@ -125,8 +125,22 @@ test("paid guests keep walking after immediate cleanup and reseating", () => {
   g.set(g.tables[1], "Pay");
   g.interact(1);
   assert.equal(exits.walkers.length, 4);
-  g.interact(1);
-  seat(g, 1);
+  const paidScore = g.score;
+  g.send(1);
+  tick(g, 0.5);
+  assert.equal(g.tables[1].phase, "Clearing");
+  assert.equal(g.score, paidScore);
+  assert.equal(g.has("Dishes"), false);
+  g.send(1);
+  g.send("Sink");
+  assert.equal(g.target, undefined);
+  g.select(0);
+  assert.equal(g.canSeat(1), false);
+  tick(g, 1.25);
+  assert.equal(g.canSeat(1), true);
+  assert.deepEqual(g.hands, [{ type: "Dishes", table: 1 }]);
+  assert.equal(g.score, paidScore + 10);
+  g.send(1);
   exits.update(0.5);
   assert.equal(exits.walkers.length, 4);
   assert.ok(exits.walkers.every((w) => w.y >= 177));

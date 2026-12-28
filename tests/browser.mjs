@@ -89,6 +89,10 @@ try {
   await tap(174, 135);
   await see("Clear table");
   await tap(174, 135);
+  await see("Clearing");
+  await see("Collecting dishes from table 1…");
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: "/tmp/mm-clearing.png" });
   await see("Dishes");
   await see("Sink • Drop dishes");
   await page.waitForTimeout(720);
