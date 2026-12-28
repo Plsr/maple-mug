@@ -700,7 +700,10 @@ function draw(time: number) {
     return;
   }
   const seconds = time / g.pace;
-  chef(seconds, g.cookingDish);
+  chef(
+    seconds,
+    g.tables.find((t) => t.phase === "Cooking"),
+  );
   if (career.bar) drawBar(seconds);
   g.line.forEach((p, i) => {
     const y = 101 + i * 42;
