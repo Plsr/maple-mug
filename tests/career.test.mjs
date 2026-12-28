@@ -1,0 +1,146 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { Game } from "../src/game.ts";
+import { newCareer, purchase, earnings, shifts, pace } from "../src/career.ts";
+import { fresh, encode, decode, LocalSave } from "../src/save.ts";
+
+test("half speed and guaranteed wages support all eight shifts even without tips", () => {
+  assert.equal(pace, 0.5);
+  const c = newCareer();
+  assert.equal(purchase(c, "tables"), false);
+  for (const [level, shift] of shifts.entries()) {
+    assert.equal(c.tables, shift.tables);
+    const game = new Game(level, c);
+    assert.equal(game.tables.filter((_, i) => game.open(i)).length, c.tables);
+    assert.equal(game.equipment.coffee, level >= 4);
+    c.completed++;
+    c.coins += earnings(0);
+    for (const id of ["coffee", "stove", "decor", "tables"]) purchase(c, id);
+    assert.ok(c.coins >= 0);
+  }
+  assert.equal(c.tables, 4);
+  assert.equal(c.coffee, true);
+});
+
+test("buying optional upgrades cannot strand the next shift", () => {
+  const c = { ...newCareer(), tables: 3, completed: 5, coins: 90 };
+  assert.equal(purchase(c, "decor"), false);
+  c.coins = 150;
+  assert.equal(purchase(c, "decor"), true);
+  assert.equal(purchase(c, "decor"), false);
+  c.completed++;
+  c.coins += earnings(0);
+  assert.ok(purchase(c, "tables"));
+});
+
+test("coffee is unavailable until purchased and the stove reduces cooking time", () => {
+  const c = { ...newCareer(), tables: 4, completed: 6, coins: 500 };
+  const game = new Game(6, c);
+  game.send("Coffee");
+  assert.equal(game.target, undefined);
+  assert.ok(purchase(c, "coffee"));
+  game.send("Coffee");
+  assert.equal(game.target, "Coffee");
+  game.undo();
+  assert.ok(purchase(c, "stove"));
+  game.select(0);
+  game.send(0);
+  game.update(2);
+  game.update(3);
+  game.interact(0);
+  game.interact("Kitchen");
+  assert.equal(game.tables[0].duration, 3.4 * 0.8);
+});
+
+test("restore selection, queue, kitchen, tray and cleanup without losing object references", () => {
+  let session = fresh();
+  session.career = { ...newCareer(), tables: 2, completed: 2 };
+  let g = (session.game = new Game(2, session.career));
+  const reload = () => {
+    session = decode(encode(session));
+    g = session.game;
+    g.onPayment = (t) => session.departures.leave(t);
+  };
+  const tick = (seconds) => {
+    for (let i = 0; i < seconds * 40; i++) g.update(0.025);
+  };
+  g.arrive();
+  g.select(0);
+  reload();
+  assert.equal(g.selected, g.line[0]);
+  g.send(0);
+  g.select(0);
+  g.send(1);
+  tick(6);
+  g.send(1);
+  g.send(0);
+  g.send("Kitchen");
+  tick(0.1);
+  reload();
+  assert.equal(g.stops.length, 3);
+  tick(2);
+  reload();
+  assert.equal(g.tables[1].phase, "Cooking");
+  assert.equal(g.tables[0].phase, "Queued");
+  tick(10);
+  reload();
+  g.interact("Kitchen");
+  g.selectMeal(g.hands[1]);
+  reload();
+  assert.equal(g.activeMeal, g.hands[1]);
+  g.send(0);
+  g.send(1);
+  tick(10);
+  g.send(0);
+  g.send(0);
+  g.send("Sink");
+  tick(0.6);
+  reload();
+  assert.equal(g.clearing, 0);
+  assert.equal(session.departures.walkers.length, 2);
+  tick(4);
+  assert.equal(g.stops.length, 0);
+  assert.equal(g.tables[0].phase, "Empty");
+  assert.equal(g.hands.length, 0);
+});
+
+test("version 1 progress migrates to the current format", () => {
+  const s = decode(
+    JSON.stringify({
+      version: 1,
+      coins: 50,
+      completed: 2,
+      tables: 2,
+      coffee: false,
+    }),
+  );
+  assert.equal(s.game.level, 2);
+  assert.equal(s.career.decor, false);
+  assert.equal(JSON.parse(encode(s)).version, 2);
+  assert.equal(decode(encode(s)).career.coins, 50);
+});
+
+test("unreadable and future saves are protected from automatic writes", () => {
+  for (const raw of ["{", '{"version":100}', '{"version":2}']) {
+    let stored = raw;
+    Object.defineProperty(globalThis, "localStorage", {
+      configurable: true,
+      value: {
+        getItem: () => stored,
+        setItem: (_, s) => (stored = s),
+        removeItem: () => (stored = null),
+      },
+    });
+    try {
+      const storage = new LocalSave();
+      const session = storage.load();
+      assert.equal(storage.problem, "Incompatible save");
+      storage.write(session);
+      assert.equal(stored, raw);
+      assert.ok(storage.clear());
+      assert.equal(stored, null);
+    } finally {
+      delete globalThis.localStorage;
+    }
+  }
+});

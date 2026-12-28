@@ -1,0 +1,249 @@
+import { z } from "zod";
+import { newCareer, nextLevel, shifts, type Career } from "./career.ts";
+import { Game, menu, maxStops } from "./game.ts";
+import { Departures } from "./departures.ts";
+
+export const saveKey = "maple-mug.save";
+const version = 2;
+const count = z.int().nonnegative();
+const index = count.max(3);
+const dish = z.enum(menu);
+const point = z.object({ x: z.number(), y: z.number() });
+const party = z.object({
+  id: count,
+  size: z.int().min(1).max(4),
+  fast: z.boolean(),
+  patience: z.number(),
+});
+const table = point.extend({
+  capacity: z.union([z.literal(2), z.literal(4)]),
+  phase: z.enum([
+    "Empty",
+    "Walking",
+    "Reading",
+    "Order",
+    "Ticket",
+    "Queued",
+    "Cooking",
+    "Ready",
+    "Serve",
+    "Eating",
+    "Pay",
+    "Clear",
+    "Clearing",
+  ]),
+  time: z.number(),
+  duration: z.number(),
+  from: z.number(),
+  party: party.optional(),
+  dish: dish.optional(),
+});
+const meal = z.object({ type: z.literal("Meal"), table: index, dish });
+const item = z.union([
+  meal,
+  meal.extend({ type: z.literal("Ticket") }),
+  z.object({ type: z.enum(["Dishes", "Coffee"]), table: z.int() }),
+]);
+const station = z.enum(["Kitchen", "Coffee", "Sink"]);
+const stop = z.union([
+  z.object({
+    dest: station,
+    action: z.enum(["Send", "Pickup", "Sink", "Coffee"]),
+  }),
+  z.object({
+    dest: index,
+    party: count,
+    action: z.enum(["Order", "Pay", "Clear", "Serve", "Coffee"]),
+    dish: dish.optional(),
+  }),
+]);
+// Only these fields may be restored onto a fresh simulation. Rebuild callbacks,
+// equipment, rules and object references from the current release.
+const run = z.object({
+  level: count.max(shifts.length - 1),
+  line: z.array(party).max(4),
+  tables: z.array(table).length(4),
+  selected: party.optional(),
+  hands: z.array(item).max(2),
+  selectedMeal: meal.optional(),
+  kitchen: z.array(index).max(4),
+  ready: z.array(index).max(4),
+  choices: z.array(dish).max(4),
+  server: point,
+  target: z.union([index, station]).optional(),
+  stops: z.array(stop).max(maxStops),
+  route: z.array(point).max(3),
+  elapsed: z.number().nonnegative(),
+  arrivals: count,
+  served: count,
+  lost: count,
+  missed: count,
+  score: count,
+  tips: count,
+  started: z.boolean(),
+  done: z.boolean(),
+  chain: count,
+  best: count,
+  last: z.string(),
+});
+const walker = point.extend({
+  id: count,
+  aisle: z.number(),
+  exit: z.number(),
+  distance: z.number(),
+});
+const careerSchema = z.object({
+  completed: count.max(shifts.length),
+  coins: count,
+  tables: z.int().min(1).max(4),
+  coffee: z.boolean(),
+  decor: z.boolean(),
+  stove: z.boolean(),
+});
+const schema = z.object({
+  version: z.literal(version),
+  career: careerSchema,
+  receipt: z
+    .object({ score: count, tips: count, earned: count, served: count })
+    .nullable(),
+  music: z.boolean(),
+  muted: z.boolean(),
+  run: run.nullable(),
+  walkers: z.array(walker),
+});
+
+export type Receipt = z.infer<typeof schema>["receipt"];
+export type Session = {
+  career: Career;
+  receipt: Receipt;
+  music: boolean;
+  muted: boolean;
+  game: Game;
+  departures: Departures;
+};
+export function fresh(): Session {
+  const career = newCareer();
+  return {
+    career,
+    receipt: null,
+    music: true,
+    muted: false,
+    game: new Game(0, career),
+    departures: new Departures(),
+  };
+}
+
+export function encode(s: Session) {
+  return JSON.stringify({
+    version,
+    career: s.career,
+    receipt: s.receipt,
+    music: s.music,
+    muted: s.muted,
+    run: s.receipt ? null : run.parse(s.game),
+    walkers: s.receipt ? [] : s.departures.walkers,
+  });
+}
+
+// Migrations move one version at a time. Version 1 is the progress-only
+// format. Unknown versions must never be treated as an empty café.
+function migrate(data: unknown) {
+  if (
+    data &&
+    typeof data === "object" &&
+    "version" in data &&
+    data.version === 1
+  ) {
+    const legacy = careerSchema
+      .pick({ completed: true, coins: true, tables: true, coffee: true })
+      .parse(data);
+    return {
+      version: 2,
+      career: { ...newCareer(), ...legacy },
+      receipt: null,
+      music: true,
+      muted: false,
+      run: null,
+      walkers: [],
+    };
+  }
+  return data;
+}
+
+export function decode(raw: string): Session {
+  const {
+    career,
+    receipt,
+    music,
+    muted,
+    run: saved,
+    walkers,
+  } = schema.parse(migrate(JSON.parse(raw)));
+  const level = nextLevel(career);
+  if (receipt && (!career.completed || saved)) throw Error("Invalid shop save");
+  if (!receipt && career.tables < shifts[level].tables)
+    throw Error("Missing required table");
+  const game = new Game(level, career);
+  const departures = new Departures();
+  if (saved) {
+    if (
+      saved.level !== level ||
+      saved.arrivals > game.shift.sizes.length ||
+      saved.tables.some(
+        (t, i) =>
+          (t.phase === "Empty") !== !t.party || (t.party && !game.open(i)),
+      ) ||
+      saved.kitchen.some((i) => !saved.tables[i].party) ||
+      saved.ready.some((i) => saved.tables[i].phase !== "Ready") ||
+      (saved.target !== saved.stops[0]?.dest && saved.route.length > 0)
+    )
+      throw Error("Incompatible shift");
+    const { selected, selectedMeal, ...fields } = saved;
+    Object.assign(game, fields);
+    game.selected = game.line.find((p) => p.id === selected?.id);
+    const active = game.hands.find(
+      (h) => h.type === "Meal" && h.table === selectedMeal?.table,
+    );
+    if (active?.type === "Meal") game.selectMeal(active);
+    departures.walkers = walkers;
+  }
+  return { career, receipt, music, muted, game, departures };
+}
+
+export class LocalSave {
+  problem = "";
+  load() {
+    let raw: string | null;
+    try {
+      raw = localStorage.getItem(saveKey);
+    } catch {
+      this.problem = "Storage unavailable";
+      return fresh();
+    }
+    if (raw === null) return fresh();
+    try {
+      return decode(raw);
+    } catch {
+      this.problem = "Incompatible save";
+      return fresh();
+    }
+  }
+  write(s: Session) {
+    if (this.problem) return;
+    try {
+      localStorage.setItem(saveKey, encode(s));
+    } catch {
+      this.problem = "Save failed";
+    }
+  }
+  clear() {
+    try {
+      localStorage.removeItem(saveKey);
+      this.problem = "";
+      return true;
+    } catch {
+      this.problem = "Cannot delete save";
+      return false;
+    }
+  }
+}

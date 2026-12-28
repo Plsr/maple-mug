@@ -1,6 +1,7 @@
 import { Departures } from "../src/departures.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { shifts } from "../src/career.ts";
 import { Game } from "../src/game.ts";
 function tick(g, seconds) {
   for (let i = 0; i < Math.round(seconds * 40); i++) g.update(0.025);
@@ -10,7 +11,7 @@ function seat(g, index, line = 0) {
   g.send(index);
 }
 test("assignments respect capacity, no sharing, and do not redirect the server", () => {
-  const g = new Game(1);
+  const g = new Game(6);
   g.arrive();
   seat(g, 0, 1);
   assert.equal(g.tables[0].phase, "Empty");
@@ -26,7 +27,7 @@ test("assignments respect capacity, no sharing, and do not redirect the server",
   assert.equal(g.tables[0].phase, "Walking");
 });
 test("two orders and a kitchen visit run in tap order and preserve the chain", () => {
-  const g = new Game(1);
+  const g = new Game(6);
   g.arrive();
   seat(g, 0);
   seat(g, 1);
@@ -57,7 +58,7 @@ test("two orders and a kitchen visit run in tap order and preserve the chain", (
   );
 });
 test("free selection, full entrance, and walkouts have distinct effects", () => {
-  const g = new Game(1);
+  const g = new Game(6);
   g.score = 90;
   for (let i = 0; i < 4; i++) g.arrive();
   assert.equal(g.missed, 1);
@@ -70,7 +71,12 @@ test("free selection, full entrance, and walkouts have distinct effects", () => 
   assert.equal(g.score, 60);
 });
 test("coffee restores patience; expired orders release hands", () => {
-  const g = new Game(2);
+  const g = new Game(7, {
+    tables: 4,
+    coffee: true,
+    decor: false,
+    stove: false,
+  });
   seat(g, 1);
   tick(g, 6);
   const p = g.tables[1].party;
@@ -87,7 +93,7 @@ test("coffee restores patience; expired orders release hands", () => {
   tick(g, 1);
   assert.equal(g.free, 2);
 });
-for (const level of [0, 1, 2])
+for (const level of shifts.keys())
   test("shift " + (level + 1) + " can be won through normal actions", () => {
     const g = new Game(level);
     for (let i = 0; i < 1200 && !g.done; i++) {
@@ -125,7 +131,7 @@ for (const level of [0, 1, 2])
   });
 
 test("paid guests keep walking during cleanup and after reseating", () => {
-  const g = new Game(1);
+  const g = new Game(6);
   const exits = new Departures();
   g.onPayment = (t) => exits.leave(t);
   g.arrive();
@@ -161,7 +167,7 @@ test("paid guests keep walking during cleanup and after reseating", () => {
 });
 
 test("full hands point to a usable destination before taking another order or meal", () => {
-  const g = new Game(1);
+  const g = new Game(6);
   g.arrive();
   g.arrive();
   seat(g, 0);
@@ -192,7 +198,7 @@ test("full hands point to a usable destination before taking another order or me
 });
 
 function twoOrders() {
-  const g = new Game(1);
+  const g = new Game(6);
   g.arrive();
   seat(g, 0);
   seat(g, 1);
@@ -296,7 +302,7 @@ test("one free slot takes only the earliest plate and leaves the next ready", ()
 });
 
 test("four simultaneous orders show four distinct dishes", () => {
-  const g = new Game(1);
+  const g = new Game(6);
   for (let i = 0; i < 4; i++) {
     if (i > 0) g.arrive();
     seat(g, i);
@@ -369,7 +375,7 @@ test("undo removes one stop at a time without committing its effects", () => {
 });
 
 test("walkouts skip a queued table and leave valid kitchen work intact", () => {
-  const g = new Game(1);
+  const g = new Game(6);
   g.arrive();
   seat(g, 0);
   seat(g, 1);
@@ -385,7 +391,7 @@ test("walkouts skip a queued table and leave valid kitchen work intact", () => {
 });
 
 test("five-stop limit and future capacity prevent overbooking the tray", () => {
-  const g = new Game(1);
+  const g = new Game(6);
   for (let i = 0; i < 4; i++) {
     if (i) g.arrive();
     seat(g, i);

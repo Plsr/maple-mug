@@ -1,8 +1,10 @@
 {
   "name": "maple-mug",
   "version": "1.0.0",
-  "description": "A three-shift pixel-art café game",
-  "engines": { "node": "22.x" },
+  "description": "A pixel-art café game with eight shifts and persistent upgrades",
+  "engines": {
+    "node": "22.x"
+  },
   "directories": {
     "doc": "docs"
   },
@@ -16,7 +18,8 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "phaser": "^3.90.0"
+    "phaser": "^3.90.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@fontsource/jersey-10": "^6.0.0",

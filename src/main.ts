@@ -1,14 +1,16 @@
+import { LocalSave, fresh } from "./save.ts";
+import {
+  shifts,
+  pace,
+  earnings,
+  offers,
+  purchase,
+  nextLevel,
+} from "./career.ts";
 import { Departures, seatPosition } from "./departures.ts";
 import Phaser from "phaser";
 import "@fontsource/jersey-10/latin-400.css";
-import {
-  Game,
-  stations,
-  shifts,
-  type Table,
-  type Item,
-  type Stop,
-} from "./game.ts";
+import { Game, stations, type Table, type Item, type Stop } from "./game.ts";
 import {
   c,
   use,
@@ -21,6 +23,7 @@ import {
   coin,
   cup,
   room,
+  plant,
   table,
   person,
   server,
@@ -32,13 +35,30 @@ import {
   pine,
 } from "./art.ts";
 
-let departures = new Departures();
-let g = new Game(),
-  paused = false,
-  muted = false,
-  help = false;
+const storage = new LocalSave();
+let {
+  career,
+  receipt,
+  game: g,
+  departures,
+  muted,
+  music: musicEnabled,
+} = storage.load();
+let paused = (g.started && !g.done) || !!storage.problem,
+  help = false,
+  deleting = false;
+let backgroundDirty = true;
 let audio: AudioContext | undefined;
-let musicEnabled = true;
+function save() {
+  storage.write({
+    career,
+    receipt,
+    game: g,
+    departures,
+    muted,
+    music: musicEnabled,
+  });
+}
 let musicVolume: GainNode | undefined;
 let loadingMusic = false;
 
@@ -115,11 +135,17 @@ function beep(hz: number) {
   o.stop(audio.currentTime + 0.13);
 }
 let floats: { s: string; x: number; y: number; life: number }[] = [];
-function start(level: number) {
-  g = new Game(level);
+function start() {
+  receipt = null;
+  g = new Game(nextLevel(career), career);
   departures = new Departures();
+  paused = help = deleting = false;
+  backgroundDirty = true;
+  connectGame();
+}
+function connectGame() {
   g.onPayment = (t) => departures.leave(t);
-  paused = help = false;
+
   floats = [];
   g.feedback = (s, x, y) => {
     floats.push({ s, x, y, life: 1 });
@@ -219,7 +245,7 @@ function hud() {
   cup(15, 18);
   text("Maple & Mug", 62, 15, 16, cream);
   panel(110, 3, 65, 24);
-  text("SHIFT " + (g.level + 1) + " / 3", 142, 15, 13);
+  text("SHIFT " + (g.level + 1) + " / " + shifts.length, 142, 15, 13);
   panel(178, 3, 98, 24);
   coin(189, 14);
   text(g.score + " / " + g.shift.goal, 232, 11, 12);
@@ -357,6 +383,7 @@ function sign(
 }
 function dining(t: Table, i: number, time: number, planned: Game) {
   const { x, y, party: p, phase } = t;
+  if (!g.open(i)) return;
   const paid = phase === "Clear" || phase === "Clearing";
   table(
     x,
@@ -365,10 +392,6 @@ function dining(t: Table, i: number, time: number, planned: Game) {
     p?.id ?? 0,
     p && !paid && phase !== "Walking" ? p.size : 0,
   );
-  if (!g.open(i)) {
-    badge(x, y, "Closed", false, 37);
-    return;
-  }
   if (g.canSeat(i) || g.target === i) highlight(x - 48, y - 28, 96, 55);
   if (phase === "Empty") {
     badge(x, y + 18, t.capacity + " seats", g.canSeat(i), 38);
@@ -430,6 +453,7 @@ function dining(t: Table, i: number, time: number, planned: Game) {
 }
 function counters(planned: Game) {
   for (const station of ["Kitchen", "Coffee", "Sink"] as const) {
+    if (station === "Coffee" && !career.coffee) continue;
     const x = stations[station];
     let request: [ServiceIcon, string] | undefined;
     if (station === "Kitchen") {
@@ -460,15 +484,11 @@ function counters(planned: Game) {
         y,
         station,
         station === "Coffee" &&
-          g.level === 2 &&
+          career.coffee &&
           !!planned.free &&
           !planned.has("Coffee"),
         54,
       );
-      if (station === "Coffee" && g.level < 2) {
-        box(x + 16, y - 2, 7, 6, "#a45741");
-        box(x + 17, y - 5, 5, 5, "#e39757");
-      }
       hit(x - 34, 39, 68, 57, () => g.send(station));
     }
     if (g.target === station) highlight(x - 31, 60, 62, 33);
@@ -569,27 +589,45 @@ function draw(time: number) {
       "right",
     );
   }
-  if (paused || help || (g.done && !departures.walkers.length)) overlay();
+  if (
+    paused ||
+    help ||
+    deleting ||
+    receipt ||
+    (g.done && !departures.walkers.length)
+  )
+    overlay();
   else if (g.done) buttons.length = 0;
 }
 function overlay() {
   buttons.length = 0;
   r(0, 0, 480, 270, "#221126ac");
+  if (deleting) {
+    panel(93, 61, 294, 145);
+    text("Delete saved café?", 240, 86, 22, "#a1332d");
+    text("This removes all shifts, coins and upgrades", 240, 114, 13);
+    text("from this device. You cannot undo it.", 240, 131, 13);
+    button(248, 161, 108, "Keep save", () => (deleting = false), true);
+    button(122, 161, 108, "Delete save", () => {
+      if (!storage.clear()) {
+        deleting = false;
+        return;
+      }
+      ({ career, muted, music: musicEnabled } = fresh());
+      start();
+    });
+    return;
+  }
+  if (receipt) {
+    shop();
+    return;
+  }
   panel(94, 39, 292, 192);
-  const pass = g.score >= g.shift.goal;
   text(
-    help
-      ? "How to play"
-      : paused
-        ? "Shift paused"
-        : pass
-          ? g.level === 2
-            ? "Café complete!"
-            : "Shift complete!"
-          : "Try again",
+    help ? "How to play" : paused ? "Shift paused" : "Try again",
     240,
-    61,
-    23,
+    60,
+    22,
     pine,
   );
   if (help) {
@@ -600,72 +638,165 @@ function overlay() {
       "Match the gold tray dish to its picture at a table.",
       "Tap a meal to switch. Collect bills, clear, then Sink.",
       "Shift 2: repeat a task for bonus points.",
-      "Shift 3: tap Coffee, then a waiting seated guest.",
+      "Buy tables and equipment after a successful shift.",
     ];
     rows.forEach((s, i) => text(s.replaceAll("→", ">"), 240, 86 + i * 15, 11));
     button(190, 198, 100, "Got it", () => (help = false), true);
   } else {
-    text("Shift " + (g.level + 1) + "   •   " + g.shift.name, 240, 88, 15);
+    text("Shift " + (g.level + 1) + "   •   " + g.shift.name, 240, 83, 15);
     text(
-      "Score  " + g.score + " / " + g.shift.goal + "     Tips  " + g.tips,
-      240,
-      112,
-      14,
-    );
-    text(
-      "Served  " +
+      "Score  " +
+        g.score +
+        " / " +
+        g.shift.goal +
+        "    •    Served  " +
         g.served +
-        "     Walkouts  " +
-        g.lost +
-        "     Turned away  " +
-        g.missed,
+        "/" +
+        g.shift.sizes.length,
       240,
-      134,
-      12,
+      104,
+      13,
     );
+    coin(199, 124);
+    text(career.coins + " coins", 246, 124, 14, pine);
     text(
-      g.level
-        ? "Best chain  ×" + g.best
-        : "Serve each party and wash the last dishes",
+      storage.problem
+        ? storage.problem + " • Saving off"
+        : "Autosave on this device",
       240,
-      155,
+      146,
       12,
+      storage.problem ? "#a1332d" : pine,
     );
-    if (paused)
-      button(190, 166, 100, musicEnabled ? "Music on" : "Music off", () => {
-        musicEnabled = !musicEnabled;
-      });
-    if (paused || pass)
-      button(128, 191, 99, "Restart shift", () => start(g.level));
     button(
-      paused || pass ? 238 : 183,
-      191,
-      114,
-      paused
-        ? "Resume"
-        : pass
-          ? g.level === 2
-            ? "Play again"
-            : "Next shift"
-          : "Retry",
-      () => {
-        if (paused) paused = false;
-        else start(pass ? (g.level + 1) % shifts.length : g.level);
-      },
+      128,
+      166,
+      99,
+      musicEnabled ? "Music on" : "Music off",
+      () => (musicEnabled = !musicEnabled),
+    );
+    button(238, 166, 114, "Delete save", () => (deleting = true));
+    if (paused) {
+      button(128, 191, 99, "Restart shift", start);
+      button(238, 191, 114, "Resume", () => (paused = false), true);
+    } else button(183, 191, 114, "Retry", start, true);
+  }
+}
+
+function shop() {
+  if (!receipt) return;
+  panel(49, 10, 382, 248);
+  panel(55, 16, 370, 38, pine, "#14383a");
+  text(
+    career.completed === shifts.length
+      ? "Café complete!"
+      : "Shift " + career.completed + " complete!",
+    68,
+    29,
+    18,
+    cream,
+    "left",
+  );
+  text(
+    "Score " +
+      receipt.score +
+      "   •   Tips " +
+      receipt.tips +
+      "   •   Earned " +
+      receipt.earned,
+    68,
+    44,
+    11,
+    cream,
+    "left",
+  );
+  coin(342, 34);
+  text(career.coins + " coins", 383, 35, 15, gold);
+  text("Café upgrades", 68, 69, 16, pine, "left");
+  text(
+    storage.problem || "Saved on this device",
+    409,
+    69,
+    11,
+    storage.problem ? "#a1332d" : pine,
+    "right",
+  );
+  offers(career).forEach((item, i) => {
+    const y = 80 + i * 32;
+    box(62, y, 356, 30, item.owned ? "#dce8b3" : "#ffdc9b", "#bc8052");
+    box(67, y + 3, 25, 24, pine);
+    if (i === 0) {
+      box(70, y + 11, 19, 6, "#d7803c");
+      for (const x of [72, 84]) r(x, y + 17, 3, 6, "#eeae68");
+      r(75, y + 7, 9, 4, cream);
+    } else if (item.id === "decor") plant(79, y + 25, 1);
+    else serviceIcon(79, y + 15, item.id === "coffee" ? "Coffee" : "Pot");
+    text(item.name, 99, y + 9, 13, ink, "left");
+    text(
+      item.owned ? "Installed" : item.description,
+      99,
+      y + 21,
+      10,
+      pine,
+      "left",
+    );
+    if (item.available)
+      button(
+        314,
+        y + 4,
+        98,
+        "Buy  " + item.cost,
+        () => {
+          if (purchase(career, item.id)) backgroundDirty = true;
+        },
+        true,
+      );
+    else
+      text(
+        item.owned
+          ? "Owned"
+          : career.completed < item.after
+            ? "After shift " + item.after
+            : career.coins < item.cost
+              ? item.cost + " coins"
+              : "Saving for table",
+        363,
+        y + 15,
+        12,
+        item.owned ? pine : "#883d35",
+      );
+  });
+  const required = shifts[nextLevel(career)].tables;
+  button(63, 222, 91, "Delete save", () => (deleting = true));
+  if (career.tables < required)
+    text(
+      "Buy table " + required + " to open the next shift",
+      289,
+      232,
+      13,
+      pine,
+    );
+  else
+    button(
+      234,
+      222,
+      182,
+      career.completed === shifts.length
+        ? "Replay final shift"
+        : "Start shift " + (career.completed + 1),
+      start,
       true,
     );
-  }
 }
 class Cafe extends Phaser.Scene {
   create() {
-    start(0);
+    connectGame();
     const scene = this.textures.createCanvas("cafe", 960, 540)!;
     const bg = document.createElement("canvas");
     bg.width = 960;
     bg.height = 540;
-    use(bg.getContext("2d")!);
-    room();
-    use(scene.context);
+    let sinceSave = 0;
+    let animationTime = 0;
     this.add.image(0, 0, "cafe").setOrigin(0);
     // Phaser handles touchstart as pointerdown. WebKit may only unlock
     // audio at touchend, so retry synchronously inside the native gesture.
@@ -677,30 +808,55 @@ class Cafe extends Phaser.Scene {
       startAudio();
       const b = at(p.x / 2, p.y / 2);
       if (b) {
+        const reset = deleting;
         b.fn();
+        if (!reset) save();
         beep(490);
       }
       void syncMusic();
     });
-    this.events.on("update", (ms: number, delta: number) => {
-      const dt = Math.min(0.05, delta / 1000);
-      if (!paused && !help && !portrait.matches) {
+    this.events.on("update", (_ms: number, delta: number) => {
+      const dt = Math.min(0.05, delta / 1000) * pace;
+      if (!paused && !help && !receipt && !portrait.matches) {
+        animationTime += dt;
+        const wasDone = g.done;
         departures.update(dt);
         g.update(dt);
         floats = floats.filter((f) => (f.life -= dt) > 0);
+        sinceSave += delta;
+        if (g.done && !departures.walkers.length && g.score >= g.shift.goal) {
+          const earned = earnings(g.tips);
+          receipt = { earned, tips: g.tips, score: g.score, served: g.served };
+          career.coins += earned;
+          career.completed = Math.min(g.level + 1, shifts.length);
+          save();
+        } else if (g.started && !wasDone && (g.done || sinceSave >= 500)) {
+          sinceSave = 0;
+          save();
+        }
+      }
+      if (backgroundDirty) {
+        use(bg.getContext("2d")!);
+        room(career);
+        use(scene.context);
+        backgroundDirty = false;
       }
       c.drawImage(bg, 0, 0, 480, 270);
-      draw(ms / 1000);
+      draw(animationTime);
       scene.refresh();
       const p = this.input.activePointer;
       this.game.canvas.style.cursor = at(p.x / 2, p.y / 2)
         ? "pointer"
         : "default";
     });
+    window.addEventListener("pagehide", () => {
+      if (g.started || receipt) save();
+    });
     document.addEventListener("visibilitychange", () => {
       if (!document.hidden) resumeAudio();
       void syncMusic();
       if (document.hidden && g.started && !g.done) paused = true;
+      if (document.hidden && (g.started || receipt)) save();
     });
   }
 }

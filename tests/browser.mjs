@@ -29,7 +29,7 @@ try {
   const see = async (label) => {
     try {
       await page.waitForFunction((s) => window.labels.includes(s), label, {
-        timeout: 10000,
+        timeout: 18000,
       });
     } catch (e) {
       console.error(await page.evaluate(() => window.labels));
@@ -51,9 +51,9 @@ try {
   await page.waitForFunction(() => window.musicDuration > 95);
   await tap(461, 13);
   await see("Music on");
-  await tap(240, 175);
+  await tap(170, 175);
   await see("Music off");
-  await tap(240, 175);
+  await tap(170, 175);
   await tap(290, 202);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator("aside").waitFor();
@@ -85,6 +85,11 @@ try {
   await see("Tap Kitchen to send the ticket");
   await tap(260, 80);
   await see("Cooking");
+  await page.reload();
+  await see("Shift paused");
+  await page.screenshot({ path: "/tmp/mm-paused.png" });
+  await tap(290, 202);
+  await see("Cooking");
   await see("Kitchen • Pick up " + dish);
   await see("At kitchen");
   await page.screenshot({ path: "/tmp/mm-kitchen.png" });
@@ -111,21 +116,64 @@ try {
   await page.waitForTimeout(720);
   await page.screenshot({ path: "/tmp/guests-leaving.png" });
   await tap(410, 49);
-  await see("Served 1/4");
-  await page.waitForTimeout(1750);
+  await see("Served 1/2");
+  await page.waitForTimeout(3400);
   assert.equal(
     await page.evaluate(() => window.labels.includes("Dishes")),
     false,
   );
+  await tap(34, 100);
+  await tap(174, 135);
+  await see("Take order");
+  await tap(174, 135);
+  await tap(264, 80);
+  await see("At kitchen");
+  await tap(264, 49);
+  await page.waitForFunction(() =>
+    window.labels.some((l) => l.startsWith("Match ") && l.includes("picture")),
+  );
+  await tap(174, 135);
+  await see("Collect bill");
+  await tap(174, 135);
+  await tap(174, 135);
+  await tap(410, 80);
+  await see("Café upgrades");
+  await page.screenshot({ path: "/tmp/mm-shop.png" });
+  const progress = () =>
+    page.evaluate(() => JSON.parse(localStorage.getItem("maple-mug.save")));
+  const earned = (await progress()).career.coins;
+  assert.ok(earned >= 60);
+  await page.reload();
+  await see("Café upgrades");
+  assert.equal((await progress()).career.coins, earned);
+  await tap(366, 94);
+  await see("Start shift 2");
+  await page.reload();
+  await see("Start shift 2");
+  assert.equal((await progress()).career.coins, earned - 60);
+  await tap(325, 231);
+  await see("SHIFT 2 / 8");
+  await page.screenshot({ path: "/tmp/mm-second.png" });
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.waitForTimeout(500);
   await tap(461, 13);
   await see("Shift paused");
   await tap(177, 202);
   await see("Served 0/4");
+  await tap(461, 13);
+  await tap(295, 176);
+  await see("Delete saved café?");
+  await tap(295, 170);
+  assert.equal((await progress()).career.tables, 2);
+  await tap(295, 176);
+  await tap(166, 170);
+  await see("SHIFT 1 / 8");
+  assert.equal(await progress(), null);
+  await page.reload();
+  await see("SHIFT 1 / 8");
   assert.deepEqual(errors, []);
   console.log(
-    "Desktop help, portrait guard, phone touch service, tablet pause and restart passed",
+    "Gameplay, hard reload, shop payment, purchase, restart and save deletion passed",
   );
 } finally {
   await browser.close();

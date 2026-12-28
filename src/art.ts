@@ -1,3 +1,4 @@
+import type { Equipment } from "./career.ts";
 import type { Dish } from "./game.ts";
 import { seatPosition } from "./departures.ts";
 // Artwork uses a 480 × 270 grid. Text gets two physical pixels per grid unit.
@@ -102,7 +103,7 @@ function leaf(x: number, y: number, k: number) {
   r(x + 1, y + 1, 3, 2, k % 2 ? "#b8cd55" : "#83b94a");
   r(x + 2, y, 2, 2, "#9ccf55");
 }
-function plant(x: number, y: number, n = 1) {
+export function plant(x: number, y: number, n = 1) {
   oval(x, y - 1, 18, 4, "#50253254");
   box(x - 6, y - 9, 12, 10, "#b34c37");
   r(x - 4, y - 6, 5, 6, "#ed8750");
@@ -173,7 +174,7 @@ function lamp(x: number) {
   box(x - 4, 50, 8, 4, "#ffef95", "#b95426");
   r(x - 2, 50, 4, 3, "#fffede");
 }
-export function room() {
+export function room(shop: Equipment) {
   let seed = 5;
   const rand = (n: number) => {
     seed = (seed * 16807) % 2147483647;
@@ -195,6 +196,19 @@ export function room() {
       r(x + 2, y + 4, 1, 1, "#ad5d41");
     }
   }
+  if (!shop.decor) {
+    // Worn floorboards, old nail holes and patched planks.
+    for (let i = 0; i < 36; i++) {
+      const x = 94 + rand(348),
+        y = 91 + 10 * rand(15);
+      r(x, y, 18, 8, "#72343039");
+      r(x + 2, y + 2, 1, 1, ink);
+      r(x + 15, y + 2, 1, 1, ink);
+      r(x + 4, y + 4, 10, 1, "#783e33");
+      r(x + 8, y + 5, 4, 1, "#783e33");
+    }
+    r(0, 82, 480, 166, "#50293625");
+  }
   for (const x of [49, 176, 348, 459])
     for (let i = 0; i < 87; i++) r(x - i * 0.58, 84 + i, 46, 1, "#fff28d26");
   // Back wall, windows and kitchen pass
@@ -210,20 +224,29 @@ export function room() {
     box(x, 29, 8, 55, "#693534");
     r(x + 1, 30, 2, 51, "#aa5c39");
   }
-  for (const x of [90, 376]) {
+  for (const x of shop.coffee ? [90, 376] : [376]) {
     for (let j = 0; j < 2; j++) {
       box(x, 46 + j * 14, 49, 4, "#ffb65f");
       for (let k = 0; k < 6; k++) jar(x + 2 + 8 * k, 37 + j * 14, k + j);
     }
   }
-  cabinet(88, 72, 61);
+
   cabinet(377, 72, 59);
-  box(93, 56, 24, 17, "#ad3335");
-  box(95, 58, 20, 6, "#f55a3c");
-  r(98, 64, 14, 7, ink);
-  cup(104, 71);
-  cup(130, 72);
-  cup(139, 72);
+  if (shop.coffee) {
+    cabinet(88, 72, 61);
+    box(93, 56, 24, 17, "#ad3335");
+    box(95, 58, 20, 6, "#f55a3c");
+    r(98, 64, 14, 7, ink);
+    cup(104, 71);
+    cup(130, 72);
+    cup(139, 72);
+  } else {
+    box(99, 42, 30, 27, "#935139");
+    box(101, 44, 26, 23, pine);
+    cup(114, 58);
+    r(105, 62, 18, 1, cream);
+    r(108, 64, 11, 1, cream);
+  }
   box(384, 65, 45, 8, "#65999b");
   box(400, 55, 12, 13, "#cfe6d9");
   r(403, 58, 10, 9, "#bb6943");
@@ -252,8 +275,25 @@ export function room() {
     box(x, 29, 16, 10, x % 2 ? cream : "#db4d39");
     r(x + 1, 32, 14, 2, x % 2 ? "#fffadf" : "#fd8450");
   }
-  for (const x of [78, 199, 331, 453]) lamp(x);
-  for (const x of [153, 192, 365, 442]) plant(x, 84, 2);
+  if (shop.stove) {
+    for (const x of [227, 241, 291, 305]) {
+      box(x - 6, 70, 12, 8, ink);
+      r(x - 4, 73, 8, 3, "#f76022");
+      r(x - 2, 72, 4, 4, gold);
+    }
+  }
+  if (shop.decor) {
+    for (const x of [78, 199, 331, 453]) lamp(x);
+    for (const x of [153, 192, 365, 442]) plant(x, 84, 2);
+  } else {
+    lamp(199);
+    for (const x of [147, 332]) {
+      box(x, 47, 38, 7, "#754133");
+      r(x + 2, 49, 34, 1, "#b77644");
+      r(x + 3, 50, 2, 2, ink);
+      r(x + 33, 50, 2, 2, ink);
+    }
+  }
   // Exit mat at the foot of the central aisle
   box(239, 230, 50, 22, pine);
   box(241, 232, 46, 18, pine, "#bcad64");
@@ -283,6 +323,25 @@ export function room() {
   // Woven mats edged with small diamond motifs
   for (const x of [174, 354])
     for (const y of [137, 211]) {
+      const index = (y === 137 ? 0 : 2) + (x === 174 ? 0 : 1);
+      if (index >= shop.tables) {
+        // Leftover packing crates disappear as the floor is furnished.
+        for (let j = 0; j < (index === 1 ? 2 : 1); j++) {
+          const a = x - 17 + j * 24,
+            b = y - 8 - j * 7;
+          oval(a + 14, b + 16, 34, 7, "#461f3444");
+          box(a, b, 25, 20, "#8a4c31");
+          box(a + 2, b + 2, 21, 16, "#ad6c40");
+          for (let k = 0; k < 8; k++) {
+            r(a + 3 + k * 2, b + 2 + k * 2, 4, 2, "#e09a57");
+            r(a + 17 - k * 2, b + 2 + k * 2, 4, 2, "#d28b4d");
+          }
+          r(a + 1, b + 1, 23, 2, "#f6ba72");
+          r(a + 1, b + 17, 23, 2, "#61352f");
+        }
+        continue;
+      }
+      if (!shop.decor) continue;
       const w = x === 174 ? 86 : 102;
       const a = x - w / 2;
       for (let i = 0; i < 42; i += 3) r(a - 3, y - 17 + i, w + 6, 2, "#fcc474");
@@ -294,24 +353,25 @@ export function room() {
           r(a + 6 + i, y - 15 + j * 33, 1, 5, "#ffb65c");
         }
     }
-  for (const x of [96, 462]) {
-    plant(x, 127, 2);
-    plant(x, 245, 4);
-    for (let i = 0; i < 4; i++)
-      box(
-        x - 8 + i * 4,
-        218 + (i % 2) * 4,
-        5,
-        5,
-        i % 2 ? gold : cream,
-        "#b95939",
-      );
+  if (shop.decor) {
+    for (const x of [96, 462]) {
+      plant(x, 127, 2);
+      plant(x, 245, 4);
+      for (let i = 0; i < 4; i++)
+        box(
+          x - 8 + i * 4,
+          218 + (i % 2) * 4,
+          5,
+          5,
+          i % 2 ? gold : cream,
+          "#b95939",
+        );
+    }
+    for (let i = 0; i < 9; i++) {
+      leaf(459 + (i % 2) * 5, 84 + i * 5, i);
+      if (i % 3 === 0) box(462 + (i % 2) * 5, 86 + i * 5, 5, 5, "#fa7848");
+    }
   }
-  for (let i = 0; i < 9; i++) {
-    leaf(459 + (i % 2) * 5, 84 + i * 5, i);
-    if (i % 3 === 0) box(462 + (i % 2) * 5, 86 + i * 5, 5, 5, "#fa7848");
-  }
-
   for (const x of [1, 474]) {
     r(x, 83, 5, 167, "#663037");
     r(x + 1, 84, 2, 165, "#bc6740");

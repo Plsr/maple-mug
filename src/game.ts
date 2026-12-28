@@ -1,18 +1,4 @@
-export const shifts = [
-  { name: "Early Birds", goal: 360, interval: 15, sizes: [2, 1, 2, 2] },
-  {
-    name: "Lunch Rush",
-    goal: 850,
-    interval: 9,
-    sizes: [2, 4, 1, 3, 2, 2, 4, 1],
-  },
-  {
-    name: "Tea Time",
-    goal: 1250,
-    interval: 6,
-    sizes: [3, 2, 1, 4, 2, 3, 2, 1, 4, 2, 1, 3],
-  },
-];
+import { shifts, type Equipment } from "./career.ts";
 export const stations = { Kitchen: 264, Sink: 409, Coffee: 124 };
 type Station = keyof typeof stations;
 type Point = { x: number; y: number };
@@ -98,7 +84,17 @@ export class Game {
   ttl = 0;
   onPayment = (table: Table) => {};
   feedback = (text: string, x: number, y: number) => {};
-  constructor(level = 0) {
+  equipment: Equipment;
+  constructor(
+    level = 0,
+    equipment: Equipment = {
+      tables: shifts[level].tables,
+      coffee: false,
+      decor: false,
+      stove: false,
+    },
+  ) {
+    this.equipment = equipment;
     this.level = level;
     this.shift = shifts[level];
     this.arrive();
@@ -125,7 +121,11 @@ export class Game {
   private startCooking() {
     if (!this.kitchen.length) return;
     const t = this.tables[this.kitchen[0]];
-    this.set(t, "Cooking", 2 + t.party!.size * 0.7);
+    this.set(
+      t,
+      "Cooking",
+      (2 + t.party!.size * 0.7) * (this.equipment.stove ? 0.8 : 1),
+    );
   }
   private cancelOrder(i: number) {
     this.kitchen = this.kitchen.filter((index) => index !== i);
@@ -143,7 +143,7 @@ export class Game {
     this.line.push({
       id,
       size: this.shift.sizes[id],
-      fast: this.level === 2 && id % 3 === 1,
+      fast: this.level >= 4 && id % 3 === 1,
       patience: 100,
     });
   }
@@ -156,7 +156,7 @@ export class Game {
     this.ttl = 0;
   }
   open(i: number) {
-    return i < 2 || this.level > 0;
+    return i < this.equipment.tables;
   }
   set(t: Table, phase: Phase, time = 0) {
     if (phase === "Order") t.dish ??= this.chooseDish();
@@ -253,7 +253,7 @@ export class Game {
       return this.has("Dishes")
         ? { dest, action: "Sink" }
         : "Bring dirty dishes here";
-    if (this.level < 2) return "Coffee opens in shift 3";
+    if (!this.equipment.coffee) return "Buy a coffee machine between shifts";
     if (!this.free || this.has("Coffee"))
       return "Carry one coffee in a free hand";
     return { dest, action: "Coffee" };
@@ -283,7 +283,7 @@ export class Game {
   // real game, or triggering visual callbacks. This reserves future tray slots.
   forecast(): Game {
     if (!this.stops.length && this.clearing === -1) return this;
-    const future = new Game(this.level);
+    const future = new Game(this.level, this.equipment);
     future.tables = this.tables.map((t) => ({
       ...t,
       party: t.party && { ...t.party },
@@ -428,7 +428,9 @@ export class Game {
       this.set(t, "Eating", 3 + p.size);
     }
     if (a === "Pay") {
-      const tip = Math.round(p.patience * 0.3) * (p.fast ? 2 : 1);
+      const tip =
+        Math.round(p.patience * 0.3) * (p.fast ? 2 : 1) +
+        (this.equipment.decor ? 5 : 0);
       points += p.size * 35 + tip;
       this.tips += tip;
       this.served++;

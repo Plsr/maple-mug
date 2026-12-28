@@ -2,7 +2,11 @@
 
 [Play Maple & Mug](https://maple-mug.vercel.app)
 
-A three-shift pixel-art café game for landscape browsers. See the [decision log and roadmap](docs/game-scope.md).
+An eight-shift pixel-art café game for landscape browsers. See the [decision log and roadmap](docs/game-scope.md).
+
+Start with one two-seat table. A successful shift pays 60 coins plus one coin per five tip points. Buy tables after shifts 1, 3 and 6. The shop also sells coffee equipment, a café makeover and a faster stove. The last shift can be replayed. The game runs at half speed.
+
+The pause menu lets you resume, restart the current shift, toggle music or delete this browser’s save after confirmation. A restored active shift starts paused. Saves are local to the current browser or installed web app.
 
 Use Node 22.20 or newer. Run `npm ci`, then `npm run dev -- --host 127.0.0.1` and open the URL Vite prints.
 
@@ -30,3 +34,9 @@ The original instrumental “Maple Morning” starts on the first tap. Use the s
 Open [Maple & Mug](https://maple-mug.vercel.app) in Safari on iPhone or iPad and choose Share → Add to Home Screen. Enable **Open as Web App** if shown. In Chrome on Android, choose Add to Home screen → Install from the menu.
 
 Launch from the mug icon and rotate to landscape if needed. The game requests fullscreen mode. Some devices still show system controls. An internet connection is required.
+
+## Save compatibility
+
+The game uses the localStorage key `maple-mug.save`. The current schema is version 2. Version 1 is a progress-only migration fixture with `completed`, `coins`, `tables` and `coffee`. The original three-shift release had no saves to import.
+
+When changing saved fields or shift rules, bump the version in [save.ts](src/save.ts), add a migration from the preceding version and extend [the compatibility tests](tests/career.test.mjs). Restore current rules and callbacks from code. If a change makes a running shift impossible to restore, migrate the career and start that shift again. Test shop saves separately so a completed shift cannot pay twice. An incompatible save blocks automatic writes until the user explicitly deletes it or a compatible version loads it.
