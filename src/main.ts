@@ -33,6 +33,34 @@ let musicEnabled = true;
 let musicVolume: GainNode | undefined;
 let loadingMusic = false;
 
+function resumeAudio() {
+  // iOS can report "interrupted" after the app returns to the foreground.
+  if (audio && audio.state !== "running" && audio.state !== "closed") {
+    void audio.resume().catch(() => {
+      // If the browser requires a gesture, retry on the next tap.
+    });
+  }
+}
+
+function startAudio() {
+  if (!window.AudioContext) return;
+  if (!audio) {
+    // Request media playback routing for the soundtrack on iOS.
+    const { audioSession } = navigator as Navigator & {
+      audioSession?: { type: string };
+    };
+    if (audioSession) {
+      try {
+        audioSession.type = "playback";
+      } catch {
+        // Some browsers expose the session but restrict changing its type.
+      }
+    }
+    audio = new AudioContext();
+  }
+  resumeAudio();
+}
+
 async function syncMusic() {
   const ctx = audio;
   if (!ctx || loadingMusic) return;
@@ -494,10 +522,14 @@ class Cafe extends Phaser.Scene {
     room();
     use(scene.context);
     this.add.image(0, 0, "cafe").setOrigin(0);
+    // Phaser handles touchstart as pointerdown. WebKit may only unlock
+    // audio at touchend, so retry synchronously inside the native gesture.
+    this.game.canvas.addEventListener("touchend", resumeAudio, {
+      passive: true,
+    });
     this.input.on("pointerdown", (p: Phaser.Input.Pointer) => {
       if (portrait.matches) return;
-      if (window.AudioContext) audio ??= new AudioContext();
-      if (audio?.state === "suspended") void audio.resume();
+      startAudio();
       const b = at(p.x / 2, p.y / 2);
       if (b) {
         b.fn();
@@ -521,6 +553,7 @@ class Cafe extends Phaser.Scene {
         : "default";
     });
     document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) resumeAudio();
       void syncMusic();
       if (document.hidden && g.started && !g.done) paused = true;
     });

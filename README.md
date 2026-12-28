@@ -11,6 +11,7 @@ Click or tap a party, then a highlighted table. Follow the prompts to take order
 - `npm test` exercises the simulation and plays all three shifts with a scripted strategy.
 - `npm run build` type-checks and writes the production site to `dist/`.
 - `npm run check` uses headless Chromium against the running dev server at http://127.0.0.1:5173/. Install the browser with `npx playwright install chromium` if needed.
+- `node tests/mobile-audio.mjs` checks music after a touch and an interruption with the dev server running. Install WebKit with `npx playwright install webkit` first.
 
 ## Deployment
 
