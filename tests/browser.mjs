@@ -36,13 +36,45 @@ try {
       throw e;
     }
   };
-  const tap = async (x, y, mouse = false) => {
+  const point = async (x, y) => {
     const b = await canvas.boundingBox();
-    const args = [b.x + (b.width * x) / 480, b.y + (b.height * y) / 270];
+    return [b.x + (b.width * x) / 480, b.y + (b.height * y) / 270];
+  };
+  const tap = async (x, y, mouse = false) => {
+    const args = await point(x, y);
     if (mouse) await page.mouse.click(...args);
     else await page.touchscreen.tap(...args);
     await page.waitForTimeout(140);
   };
+  const cdp = await page.context().newCDPSession(page);
+  const touch = (type, [x, y] = []) =>
+    cdp.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: x === undefined ? [] : [{ x, y }],
+    });
+  const drag = async (from, to, input, outcome = "seat") => {
+    const start = await point(...from);
+    const end = await point(...to);
+    if (input === "mouse") {
+      await page.mouse.move(...start);
+      await page.mouse.down();
+      await page.mouse.move(...end, { steps: 6 });
+    } else {
+      await touch("touchStart", start);
+      await touch("touchMove", end);
+    }
+    if (outcome !== "invalid") await see("Seat here");
+    assert.equal(
+      await page.evaluate(() => window.labels.includes("Selected")),
+      false,
+    );
+    if (input === "mouse") await page.mouse.up();
+    else await touch(outcome === "cancel" ? "touchCancel" : "touchEnd");
+    await page.waitForFunction(() => !window.labels.includes("Seat here"));
+  };
+  const queue = [34, 100],
+    table = [174, 135],
+    bar = [441, 135];
   await see("Maple & Mug");
   await see("Closes 0:35");
   await page.screenshot({ path: "/tmp/maple.png" });
@@ -60,10 +92,9 @@ try {
   await page.locator("aside").waitFor();
   await page.setViewportSize({ width: 844, height: 390 });
   await page.waitForTimeout(500);
-  await tap(34, 100);
-  await see("Selected");
-  await see("Seat here");
-  await tap(174, 135);
+  await drag(queue, [250, 190], "mouse", "invalid");
+  await drag(queue, table, "touch", "cancel");
+  await drag(queue, table, "touch");
   await see("Reading");
   await see("Take order");
   await see("Tap table 1 to take the order");
@@ -135,8 +166,7 @@ try {
     false,
   );
   for (let party = 2; party <= 3; party++) {
-    await tap(34, 100);
-    await tap(174, 135);
+    await drag(queue, table, "mouse");
     await see("Take order");
     await tap(174, 135);
     await tap(264, 80);
@@ -168,6 +198,13 @@ try {
   await page.reload();
   await see("Café upgrades");
   assert.equal((await progress()).career.coins, earned);
+  await see("Shift 2 needs 2 tables • You have 1");
+  await tap(343, 232);
+  await see("Requires 2 tables");
+  await tap(300, 75);
+  assert.equal((await progress()).run, null);
+  await tap(103, 232);
+  await see("Café upgrades");
   await tap(366, 94);
   await see("Start shift 2");
   await page.reload();
@@ -209,17 +246,15 @@ try {
   ]);
   assert.equal((await progress()).career.coins, 50);
   await tap(430, 25);
-  await tap(325, 231);
+  await tap(367, 231);
   await see("SHIFT 2 / 8");
   await page.screenshot({ path: "/tmp/mm-second.png" });
-  await tap(36, 101);
-  await tap(441, 140);
+  await drag(queue, bar, "touch");
   await see("Serve drink");
   await tap(440, 172);
   await see("Sipping");
   await page.screenshot({ path: "/tmp/mm-bar.png" });
-  await tap(441, 135);
-  await tap(174, 135);
+  await drag(bar, table, "mouse");
   assert.equal((await progress()).run.tables[0].fromBar, true);
   await page.setViewportSize({ width: 1024, height: 768 });
   await page.waitForTimeout(500);

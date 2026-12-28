@@ -295,7 +295,7 @@ export class Game {
   private waitHint(phase: Phase) {
     switch (phase) {
       case "Empty":
-        return "Select a waiting party first";
+        return "Drag a waiting party here";
       case "Ticket":
         return "Tap Kitchen to send the ticket";
       case "Ready":
@@ -390,9 +390,7 @@ export class Game {
     if (typeof dest === "number" && this.selected) {
       const t = this.tables[dest];
       if (!this.canSeat(dest))
-        return this.message(
-          "Choose a free table or tap the selected party to cancel",
-        );
+        return this.message("Drag guests to a free table that fits");
       t.fromBar = this.selected === this.atBar;
       t.from = t.fromBar ? 128 : 92 + this.line.indexOf(this.selected) * 42;
       t.party = this.selected;

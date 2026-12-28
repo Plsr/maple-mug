@@ -4,11 +4,11 @@ import {
   prices,
   spots,
   styles,
-  replayLevel,
+  canStartShift,
   type Accent,
   shifts,
   coffeeRefillSeconds,
-  earnings,
+  completeShift,
   wage,
   repairs,
   offers,
@@ -57,6 +57,12 @@ let {
 let paused = (g.started && !g.done) || !!storage.problem,
   help = false,
   deleting = false;
+// Older saves may be between shifts without enough tables. Let active runs finish.
+let shopping =
+  !!receipt ||
+  (!canStartShift(career, g.level) &&
+    (!g.started || (g.done && g.score < g.shift.goal)));
+let choosingShift = false;
 let backgroundDirty = true;
 let audio: AudioContext | undefined;
 function save() {
@@ -176,6 +182,8 @@ function patiencePopup({ s, x, y, life }: FloatLabel) {
 }
 
 function start(level = nextLevel(career)) {
+  if (!canStartShift(career, level)) return;
+  shopping = choosingShift = false;
   renovating = false;
   receipt = null;
   g = new Game(level, career);
@@ -185,6 +193,9 @@ function start(level = nextLevel(career)) {
   connectGame();
 }
 function connectGame() {
+  // A selection from an older save has no live pointer to release it.
+  g.selected = undefined;
+  drag = undefined;
   g.onPayment = (t) => departures.leave(t);
 
   floats = [];
@@ -194,21 +205,132 @@ function connectGame() {
   };
 }
 const portrait = matchMedia("(orientation:portrait)");
+type Party = Game["line"][number];
+type Seat = number | "bar";
+let drag: { party: Party; pointer: number; x: number; y: number } | undefined;
 const buttons: {
   x: number;
   y: number;
   w: number;
   h: number;
-  fn: () => void;
+  action: (() => void) | Party;
+  seat?: Seat;
 }[] = [];
-function hit(x: number, y: number, w: number, h: number, fn: () => void) {
-  buttons.push({ x, y, w, h, fn });
+function hit(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  action: (() => void) | Party,
+  seat?: Seat,
+) {
+  buttons.push({ x, y, w, h, action, seat });
 }
 function at(x: number, y: number) {
   return buttons.findLast(
     (b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h,
   );
 }
+function dropTarget(x: number, y: number, party: Party) {
+  const seat = at(x, y)?.seat;
+  if (seat === "bar") return career.bar && !g.atBar ? seat : undefined;
+  return seat !== undefined && g.fits(seat, party) ? seat : undefined;
+}
+
+function bindInput(canvas: HTMLCanvasElement) {
+  function position(e: PointerEvent) {
+    const rect = canvas.getBoundingClientRect();
+    return {
+      x: ((e.clientX - rect.left) * 480) / rect.width,
+      y: ((e.clientY - rect.top) * 270) / rect.height,
+    };
+  }
+  canvas.addEventListener("pointerdown", (e) => {
+    if (portrait.matches || drag || !e.isPrimary || e.button !== 0) return;
+    startAudio();
+    const { x, y } = position(e);
+    const b = at(x, y);
+    if (b) {
+      if (typeof b.action === "function") {
+        const reset = deleting;
+        b.action();
+        if (!reset) save();
+      } else {
+        canvas.setPointerCapture(e.pointerId);
+        drag = { party: b.action, pointer: e.pointerId, x, y };
+        g.ttl = 0;
+      }
+      beep(490);
+    }
+    void syncMusic();
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (drag?.pointer === e.pointerId) Object.assign(drag, position(e));
+  });
+  canvas.addEventListener("pointerup", (e) => {
+    if (!drag || drag.pointer !== e.pointerId) return;
+    const { party } = drag;
+    drag = undefined;
+    if (
+      paused ||
+      portrait.matches ||
+      (!g.line.includes(party) && g.atBar !== party)
+    )
+      return;
+    const { x, y } = position(e);
+    const seat = dropTarget(x, y, party);
+    if (seat === undefined) {
+      g.message(
+        g.tables.some((_, i) => g.fits(i, party)) || (career.bar && !g.atBar)
+          ? "Drag guests to a highlighted spot"
+          : "No free table fits this party yet",
+      );
+      return;
+    }
+    g.selected = party;
+    if (seat === "bar") g.seatAtBar();
+    else g.send(seat);
+    save();
+    beep(490);
+  });
+  function cancel(e: PointerEvent) {
+    if (drag?.pointer === e.pointerId) drag = undefined;
+  }
+  canvas.addEventListener("pointercancel", cancel);
+  canvas.addEventListener("lostpointercapture", cancel);
+  window.addEventListener("blur", () => (drag = undefined));
+  portrait.addEventListener("change", () => (drag = undefined));
+}
+
+function drawDrag(time: number) {
+  if (!drag) return;
+  const { party, x, y } = drag;
+  const target = dropTarget(x, y, party);
+  const valid = target !== undefined;
+  const cx = Math.round(Phaser.Math.Clamp(x, 35, 445));
+  const cy = Math.round(
+    Math.max(
+      32,
+      typeof target === "number"
+        ? Math.min(y - 25, g.tables[target].y - 54)
+        : y - 25,
+    ),
+  );
+  const w = party.size * 12 + 25;
+  panel(
+    cx - w / 2,
+    cy - 14,
+    w,
+    26,
+    valid ? "#c8f594" : cream,
+    valid ? "#85c862" : "#dda567",
+  );
+  for (let i = 0; i < party.size; i++)
+    person(cx - w / 2 + 10 + i * 12, cy + 8, party.id + i, 0, time);
+  text("×" + party.size, cx + w / 2 - 11, cy, 13);
+  arrow(cx, cy + 14);
+}
+
 function button(
   x: number,
   y: number,
@@ -323,11 +445,7 @@ function hud() {
     if (h) {
       hit(x - 1, 0, 66, 33, () => {
         if (h.type === "Meal") g.selectMeal(h);
-        g.message(
-          g.selected
-            ? "Tap the selected party again to cancel seating"
-            : itemHint(h),
-        );
+        g.message(itemHint(h));
       });
       const dish =
         h.type === "Meal" || h.type === "Ticket" ? h.dish : undefined;
@@ -367,13 +485,15 @@ function hud() {
   hit(447, 1, 32, 30, () => (paused = true));
 }
 function hint() {
+  if (drag) {
+    const party = drag.party;
+    if (career.bar && !g.atBar)
+      return "Drop at a highlighted table or the juice bar";
+    return g.tables.some((_, i) => g.fits(i, party))
+      ? "Drop at a highlighted table for " + party.size
+      : "No free table fits • Release to cancel";
+  }
   if (g.ttl > 0) return g.notice;
-  if (g.selected && career.bar && !g.atBar)
-    return "Tap a fitting table or send this party to the bar";
-  if (g.selected)
-    return g.tables.some((_, i) => g.canSeat(i))
-      ? "Tap a highlighted table for " + g.selected.size
-      : "No free table fits • Tap the selected party to cancel";
   if (g.busyTable !== -1) {
     const action =
       g.tables[g.busyTable].phase === "Paying"
@@ -409,7 +529,7 @@ function hint() {
     if (i >= 0) return "Tap table " + (i + 1) + " to " + verb;
   }
   if (g.atBar && g.tables.some((_, i) => g.fits(i, g.atBar!)))
-    return "Tap the bar guests, then a fitting table";
+    return "Drag the bar guests to a fitting table";
   if (g.atBar && !g.lemonade)
     return "Serve lemonade at the bar to slow patience loss";
   if (
@@ -418,9 +538,9 @@ function hint() {
     g.line.length &&
     !g.line.some((p) => g.tables.some((_, i) => g.fits(i, p)))
   )
-    return "Select a waiting party, then tap the bar";
+    return "Drag a waiting party to the juice bar";
   const party = g.line.find((p) => g.tables.some((_, i) => g.fits(i, p)));
-  if (party) return "Tap the waiting party of " + party.size + " to seat them";
+  if (party) return "Drag the party of " + party.size + " to a free table";
   if (g.tables.some((t) => t.phase === "Cooking"))
     return "Chef is cooking • Pick up at Kitchen when ready";
   if (g.tables.some((t) => t.phase === "Eating"))
@@ -486,9 +606,10 @@ function dining(t: Table, i: number, time: number, planned: Game) {
   if (!g.open(i)) return;
   const paid = phase === "Clear" || phase === "Clearing";
   table(t, time / g.pace);
-  if (g.canSeat(i) || g.target === i) highlight(x - 48, y - 28, 96, 55);
+  const fits = drag && g.fits(i, drag.party);
+  if (drag ? fits : g.target === i) highlight(x - 48, y - 28, 96, 55);
   if (phase === "Empty") {
-    if (g.canSeat(i)) sign(x, y - 26, "Menu", "Seat here", true, i + 1);
+    if (fits) sign(x, y - 26, "Menu", "Seat here", true, i + 1);
     else badge(x, y + 18, t.capacity + " seats", false, 42);
   } else if (p) {
     if (phase === "Walking") {
@@ -528,7 +649,7 @@ function dining(t: Table, i: number, time: number, planned: Game) {
     const actionable =
       !!action &&
       !blocked &&
-      !g.selected &&
+      !drag &&
       !queued &&
       phase !== "Paying" &&
       (action !== "Serve" || phase === "Serve");
@@ -549,7 +670,7 @@ function dining(t: Table, i: number, time: number, planned: Game) {
       i + 1,
     );
     if (queued) badge(x, y + 3, "On route", false, 42);
-    else if (blocked && !g.selected) badge(x, y + 3, "Tray full", false, 42);
+    else if (blocked && !drag) badge(x, y + 3, "Tray full", false, 42);
     if (!paid) {
       patience(x, y + 16, p.patience);
       if (p.fast) badge(x + 54, y - 26, "!", true, 12);
@@ -571,7 +692,7 @@ function dining(t: Table, i: number, time: number, planned: Game) {
     )
       serviceIcon(x, y - 2, icon);
   }
-  hit(x - 55, y - 37, 110, 70, () => g.send(i));
+  hit(x - 55, y - 37, 110, 70, () => g.send(i), i);
 }
 function counters(planned: Game) {
   for (const station of ["Coffee", "Kitchen", "Sink"] as const) {
@@ -653,9 +774,9 @@ function queueBar() {
     text(stopLabel(stop), x + (dish ? 51 : 43), 258, 12);
   });
   // Leave the route and Undo visible even after an invalid tap.
-  if (g.ttl > 0 || g.selected || g.activeMeal || g.stops.length > 1) {
+  if (g.ttl > 0 || drag || g.activeMeal || g.stops.length > 1) {
     const message =
-      g.ttl > 0 || g.selected
+      g.ttl > 0 || drag
         ? hint()
         : g.stops.length === 5
           ? "Route full • Undo or wait for a stop to finish"
@@ -670,7 +791,7 @@ function queueBar() {
 }
 function drawBar(time: number) {
   const party = g.atBar;
-  const active = party ? party === g.selected : !!g.selected;
+  const active = !!drag && !party;
   if (party) {
     for (let i = 0; i < party.size; i++)
       person(443 + (i - (party.size - 1) / 2) * 13, 142, party.id + i, 0, time);
@@ -685,18 +806,21 @@ function drawBar(time: number) {
     54,
   );
   if (active) highlight(412, 106, 62, 54);
-  hit(411, 103, 66, 57, () => {
-    if (party) g.selectBar();
-    else if (g.selected) g.seatAtBar();
-    else g.message("Select a party in line, then tap the bar");
-  });
+  hit(
+    411,
+    103,
+    66,
+    57,
+    party ?? (() => g.message("Drag guests here from the line")),
+    "bar",
+  );
   if (party && !g.lemonade)
     button(409, 162, 68, "Serve drink", () => g.serveDrink(), true);
   else if (party) badge(443, 172, "Sipping", false, 48);
 }
 function draw(time: number) {
   buttons.length = 0;
-  if (receipt && designing) {
+  if (shopping && designing) {
     design();
     return;
   }
@@ -708,8 +832,7 @@ function draw(time: number) {
   if (career.bar) drawBar(seconds);
   g.line.forEach((p, i) => {
     const y = 101 + i * 42;
-    if (g.selected ? p === g.selected : !g.started)
-      highlight(10, y - 20, 65, 39);
+    if (drag ? p === drag.party : !g.started) highlight(10, y - 20, 65, 39);
     for (let j = 0; j < p.size; j++)
       person(
         34 + (j - (p.size - 1) / 2) * (p.size > 2 ? 9 : 14),
@@ -718,14 +841,14 @@ function draw(time: number) {
         0,
         seconds,
       );
-    const selected = g.selected === p;
+    const selected = drag?.party === p;
     badge(61, y - 4, "×" + p.size, p.fast || selected, 22);
-    if (selected) badge(41, y + 11, "Selected", true, 48);
+
     if (p.fast) text("!", 18, y - 5, 16, gold);
-    if (!selected) patience(40, y + 11, p.patience);
-    hit(5, y - 21, 75, 42, () => g.select(i));
+    patience(40, y + 11, p.patience);
+    hit(5, y - 21, 75, 42, p);
   });
-  if (!g.started) arrow(36, 77 + Math.sin(time * 4) * 2);
+  if (!g.started && !drag) arrow(36, 77 + Math.sin(time * 4) * 2);
   const planned = g.forecast();
   counters(planned);
   g.tables.forEach((t, i) => dining(t, i, time, planned));
@@ -779,11 +902,12 @@ function draw(time: number) {
       "right",
     );
   }
+  drawDrag(seconds);
   if (
     paused ||
     help ||
     deleting ||
-    receipt ||
+    shopping ||
     (g.done && !departures.walkers.length)
   )
     overlay();
@@ -808,7 +932,11 @@ function overlay() {
     });
     return;
   }
-  if (receipt) {
+  if (choosingShift) {
+    shiftPicker();
+    return;
+  }
+  if (shopping) {
     shop();
     return;
   }
@@ -822,7 +950,7 @@ function overlay() {
   );
   if (help) {
     const rows = [
-      "Tap a party, then a fitting table. Guests walk alone.",
+      "Drag a party to a fitting table. Release elsewhere to cancel.",
       "Tap up to five stops. Undo removes the last one.",
       "Send tickets at Kitchen. Pick up meals there too.",
       "Match the gold tray dish to its picture at a table.",
@@ -831,7 +959,7 @@ function overlay() {
         ? "Coffee is free. Refilling takes " + coffeeRefillSeconds + " seconds."
         : "At closing, finish serving the guests already here.",
       career.bar
-        ? "Tap party, bar, Serve drink. Tap guests to reseat."
+        ? "Drag guests to the bar. Tap Serve drink, then drag to a table."
         : "Use Furnish between shifts for décor and a juice bar.",
     ];
     rows.forEach((s, i) => text(s.replaceAll("→", ">"), 240, 86 + i * 15, 11));
@@ -853,36 +981,6 @@ function overlay() {
     );
     coin(199, 124);
     text(career.coins + " coins", 246, 124, 14, pine);
-    if (!paused && !storage.problem && career.tables < g.shift.tables) {
-      const table = offers(career).find((item) => item.id === "tables")!;
-      text(
-        "Win shift 1 for " +
-          wage +
-          "+ coins. Shift " +
-          (g.level + 1) +
-          " stays unlocked.",
-        240,
-        145,
-        12,
-        pine,
-      );
-      if (table.available) {
-        button(
-          128,
-          163,
-          224,
-          "Buy " + table.name + " & retry • " + table.cost + " coins",
-          () => {
-            if (purchase(career, "tables")) start(g.level);
-          },
-        );
-      } else {
-        text(table.name + " costs " + table.cost + " coins", 240, 173, 13);
-      }
-      button(128, 191, 99, "Replay shift 1", () => start(0));
-      button(238, 191, 114, "Retry", () => start(g.level), true);
-      return;
-    }
     text(
       storage.problem
         ? storage.problem + " • Saving off"
@@ -901,12 +999,19 @@ function overlay() {
     );
     button(238, 166, 114, "Delete save", () => (deleting = true));
     if (paused) {
-      button(128, 191, 99, "Restart shift", () => start(g.level));
+      if (canStartShift(career, g.level))
+        button(128, 191, 99, "Restart shift", () => start(g.level));
+      else button(128, 191, 99, "Quit to shop", openShop);
       button(238, 191, 114, "Resume", () => (paused = false), true);
     } else {
-      if (g.level > 0) button(128, 191, 99, "Replay shift 1", () => start(0));
+      if (!canStartShift(career, g.level)) {
+        button(128, 191, 224, "Café upgrades", openShop, true);
+        return;
+      }
+      if (career.completed)
+        button(128, 191, 99, "Choose shift", () => (choosingShift = true));
       button(
-        g.level > 0 ? 238 : 183,
+        career.completed ? 238 : 183,
         191,
         114,
         "Retry",
@@ -1000,34 +1105,91 @@ function design() {
   }
 }
 let renovating = false;
+function openShop() {
+  paused = choosingShift = false;
+  shopping = true;
+  g = new Game(nextLevel(career), career);
+  departures = new Departures();
+  connectGame();
+}
+function shiftPicker() {
+  panel(48, 10, 384, 249);
+  panel(55, 17, 370, 38, pine, "#14383a");
+  text("Choose a shift", 68, 30, 18, cream, "left");
+  text(
+    "Win a replay for " + wage + "+ coins. Keep your progress.",
+    68,
+    45,
+    12,
+    cream,
+    "left",
+  );
+  coin(340, 34);
+  text(career.coins + " coins", 383, 35, 15, gold);
+  shifts.forEach((shift, level) => {
+    const x = 59 + (level % 2) * 184;
+    const y = 61 + Math.floor(level / 2) * 39;
+    const available = canStartShift(career, level);
+    const replay = level < career.completed;
+    panel(
+      x,
+      y,
+      178,
+      34,
+      available ? (replay ? "#ffdc9b" : "#c8f594") : "#d4c3a9",
+      available ? "#d99a63" : "#b39a82",
+    );
+    box(x + 5, y + 5, 23, 23, available ? pine : "#79665c");
+    text(String(level + 1), x + 16, y + 16, 16, cream);
+    text(shift.name, x + 35, y + 10, 14, ink, "left");
+    const detail = replay
+      ? "Replay"
+      : available
+        ? "Start shift"
+        : level === career.completed
+          ? "Requires " + shift.tables + " tables"
+          : "Finish shift " + level;
+    text(detail, x + 35, y + 23, 11, available ? pine : "#773833", "left");
+    if (available) hit(x, y, 178, 35, () => start(level));
+  });
+  button(59, 223, 86, "Back", () => (choosingShift = false));
+  if (!shopping) button(152, 223, 112, "Café upgrades", openShop);
+  else text("Tap an unlocked shift to play", 415, 233, 12, pine, "right");
+}
 function shop() {
-  if (!receipt) return;
   panel(49, 10, 382, 248);
   panel(55, 16, 370, 38, pine, "#14383a");
-  text(
-    (receipt.level ?? career.completed - 1) === shifts.length - 1
-      ? "Final shift complete!"
-      : "Shift " + ((receipt.level ?? career.completed - 1) + 1) + " complete!",
-    68,
-    29,
-    18,
-    cream,
-    "left",
-  );
-  text(
-    "Score " +
-      receipt.score +
-      "   •   Tips " +
-      receipt.tips +
-      (receipt.cups ? "   •   Cups " + receipt.cups : "") +
-      "   •   Earned " +
-      receipt.earned,
-    68,
-    44,
-    11,
-    cream,
-    "left",
-  );
+  if (receipt) {
+    text(
+      (receipt.level ?? career.completed - 1) === shifts.length - 1
+        ? "Final shift complete!"
+        : "Shift " +
+            ((receipt.level ?? career.completed - 1) + 1) +
+            " complete!",
+      68,
+      29,
+      18,
+      cream,
+      "left",
+    );
+    text(
+      "Score " +
+        receipt.score +
+        "   •   Tips " +
+        receipt.tips +
+        (receipt.cups ? "   •   Cups " + receipt.cups : "") +
+        "   •   Earned " +
+        receipt.earned,
+      68,
+      44,
+      11,
+      cream,
+      "left",
+    );
+  } else {
+    text("Café upgrades", 68, 29, 18, cream, "left");
+    text(career.completed + " shifts complete", 68, 44, 12, cream, "left");
+  }
   coin(342, 34);
   text(career.coins + " coins", 383, 35, 15, gold);
   button(62, 55, 103, "Café upgrades", () => (renovating = false), !renovating);
@@ -1127,7 +1289,7 @@ function shop() {
           item.owned ? pine : "#883d35",
         );
     });
-  const recommended = shifts[nextLevel(career)].tables;
+  const next = nextLevel(career);
   button(63, 222, 91, "Delete save", () => (deleting = true));
   button(
     158,
@@ -1140,21 +1302,41 @@ function shop() {
     },
     true,
   );
-  const short = career.tables < recommended;
-  if (short) {
-    const replay = replayLevel(career);
-    button(234, 222, 86, "Replay " + (replay + 1), () => start(replay));
+  const locked = !canStartShift(career, next);
+  if (locked) {
+    button(
+      234,
+      222,
+      182,
+      "Choose a shift to replay",
+      () => (choosingShift = true),
+      true,
+    );
+    text(
+      "Shift " +
+        (next + 1) +
+        " needs " +
+        shifts[next].tables +
+        " tables • You have " +
+        career.tables,
+      240,
+      251,
+      11,
+      "#773833",
+    );
+  } else {
+    button(234, 222, 84, "Shifts", () => (choosingShift = true));
+    button(
+      322,
+      222,
+      94,
+      career.completed === shifts.length
+        ? "Replay final"
+        : "Start shift " + (next + 1),
+      () => start(),
+      true,
+    );
   }
-  button(
-    short ? 324 : 234,
-    222,
-    short ? 92 : 182,
-    career.completed === shifts.length
-      ? "Replay final"
-      : "Start shift " + (career.completed + 1),
-    () => start(),
-    true,
-  );
 }
 class Cafe extends Phaser.Scene {
   create() {
@@ -1166,34 +1348,25 @@ class Cafe extends Phaser.Scene {
     let sinceSave = 0;
     let animationTime = 0;
     this.add.image(0, 0, "cafe").setOrigin(0);
-    // Phaser handles touchstart as pointerdown. WebKit may only unlock
-    // audio at touchend, so retry synchronously inside the native gesture.
+    // WebKit may only unlock audio at touchend.
     this.game.canvas.addEventListener("touchend", resumeAudio, {
       passive: true,
     });
-    this.input.on("pointerdown", (p: Phaser.Input.Pointer) => {
-      if (portrait.matches) return;
-      startAudio();
-      const b = at(p.x / 2, p.y / 2);
-      if (b) {
-        const reset = deleting;
-        b.fn();
-        if (!reset) save();
-        beep(490);
-      }
-      void syncMusic();
-    });
+    bindInput(this.game.canvas);
     this.events.on("update", (_ms: number, delta: number) => {
       const dt = Math.min(0.05, delta / 1000) * g.pace;
-      if (!paused && !help && !receipt && !portrait.matches) {
+      if (!paused && !help && !shopping && !portrait.matches) {
         animationTime += dt / g.pace;
         const wasDone = g.done;
         departures.update(dt);
         g.update(dt);
+        if (drag && !g.line.includes(drag.party) && g.atBar !== drag.party)
+          drag = undefined;
         floats = floats.filter((f) => (f.life -= dt) > 0);
         sinceSave += delta;
         if (g.done && !departures.walkers.length && g.score >= g.shift.goal) {
-          const earned = earnings(g.tips);
+          const earned = completeShift(career, g.level, g.tips);
+          shopping = true;
           receipt = {
             level: g.level,
             earned,
@@ -1202,8 +1375,6 @@ class Cafe extends Phaser.Scene {
             score: g.score,
             served: g.served,
           };
-          career.coins += earned;
-          career.completed = Math.max(career.completed, g.level + 1);
           save();
         } else if (g.started && !wasDone && (g.done || sinceSave >= 500)) {
           sinceSave = 0;
@@ -1220,15 +1391,21 @@ class Cafe extends Phaser.Scene {
       draw(animationTime * g.pace);
       scene.refresh();
       const p = this.input.activePointer;
-      this.game.canvas.style.cursor = at(p.x / 2, p.y / 2)
-        ? "pointer"
-        : "default";
+      const hover = at(p.x / 2, p.y / 2);
+      this.game.canvas.style.cursor = drag
+        ? "grabbing"
+        : !hover
+          ? "default"
+          : typeof hover.action === "function"
+            ? "pointer"
+            : "grab";
     });
     window.addEventListener("pagehide", () => {
       if (g.started || receipt) save();
     });
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) resumeAudio();
+      if (document.hidden) drag = undefined;
+      else resumeAudio();
       void syncMusic();
       if (document.hidden && g.started && !g.done) paused = true;
       if (document.hidden && (g.started || receipt)) save();
