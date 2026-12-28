@@ -392,6 +392,7 @@ export class Game {
       t.fromBar = this.selected === this.atBar;
       t.from = t.fromBar ? 128 : 92 + this.line.indexOf(this.selected) * 42;
       t.party = this.selected;
+      t.party.patience = Math.min(100, t.party.patience + 15);
       if (t.fromBar) {
         this.atBar = undefined;
         this.lemonade = false;
