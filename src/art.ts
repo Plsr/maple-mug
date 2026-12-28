@@ -203,8 +203,8 @@ function brokenBoard(x: number, y: number) {
 }
 
 export function room(shop: Equipment) {
-  const opening = shop.tables === 1;
-  const boarded = shop.tables < 3;
+  const opening = !shop.roof && !shop.windows;
+  const boarded = !shop.windows;
 
   let seed = 5;
   const rand = (n: number) => {
@@ -227,9 +227,9 @@ export function room(shop: Equipment) {
       r(x + 2, y + 4, 1, 1, "#ad5d41");
     }
   }
-  if (!shop.decor) {
+  if (!shop.floor) {
     // Worn floorboards, old nail holes and patched planks.
-    for (let i = 0; i < (opening ? 55 : boarded ? 24 : 9); i++) {
+    for (let i = 0; i < 55; i++) {
       const x = 94 + rand(348),
         y = 91 + 10 * rand(15);
       r(x, y, 18, 8, "#72343039");
@@ -238,43 +238,43 @@ export function room(shop: Equipment) {
       r(x + 4, y + 4, 10, 1, "#783e33");
       r(x + 8, y + 5, 4, 1, "#783e33");
     }
-    r(
-      0,
-      82,
-      480,
-      166,
-      opening ? "#3b344a66" : boarded ? "#50293635" : "#50293619",
-    );
-    if (opening) {
-      for (const [x, y] of [
-        [121, 100],
-        [304, 110],
-        [425, 150],
-        [127, 180],
-        [365, 180],
-        [204, 220],
-        [442, 230],
-      ])
-        brokenBoard(x, y);
-      // A leaking pipe and a dented pail beside the packing crates.
-      oval(409, 201, 45, 11, "#4f756e");
-      oval(419, 206, 29, 6, "#659292");
-      r(395, 204, 8, 1, "#bbe1cf");
-      r(420, 208, 6, 1, "#bbe1cf");
-      box(399, 188, 16, 17, "#667172");
-      box(397, 187, 20, 5, "#b2aa8a");
-      r(402, 192, 3, 10, "#989782");
-      r(407, 174, 2, 6, "#99e3ea");
-      r(406, 177, 4, 3, "#99e3ea");
-    }
+    for (const [x, y] of [
+      [121, 100],
+      [304, 110],
+      [425, 150],
+      [127, 180],
+      [365, 180],
+      [204, 220],
+      [442, 230],
+    ])
+      brokenBoard(x, y);
+  }
+  r(
+    0,
+    82,
+    480,
+    166,
+    opening ? "#3b344a66" : boarded ? "#50293635" : "#50293610",
+  );
+  if (!shop.roof) {
+    // A leaking pipe and a dented pail beside the packing crates.
+    oval(409, 201, 45, 11, "#4f756e");
+    oval(419, 206, 29, 6, "#659292");
+    r(395, 204, 8, 1, "#bbe1cf");
+    r(420, 208, 6, 1, "#bbe1cf");
+    box(399, 188, 16, 17, "#667172");
+    box(397, 187, 20, 5, "#b2aa8a");
+    r(402, 192, 3, 10, "#989782");
+    r(407, 174, 2, 6, "#99e3ea");
+    r(406, 177, 4, 3, "#99e3ea");
   }
   for (const x of opening ? [] : boarded ? [49, 459] : [49, 176, 348, 459])
     for (let i = 0; i < 87; i++) r(x - i * 0.58, 84 + i, 46, 1, "#fff28d26");
   // Back wall, windows and kitchen pass
   r(0, 28, 480, 54, "#854638");
   for (let x = 0; x < 480; x += 9) {
-    r(x, 29, 8, 48, "#bb6943");
-    r(x, 31, 2, 43, "#d98448");
+    r(x, 29, 8, 48, shop.decor ? "#419081" : "#bb6943");
+    r(x, 31, 2, 43, shop.decor ? "#77b79a" : "#d98448");
   }
   box(0, 75, 480, 8, "#894535");
   r(0, 76, 480, 2, "#ffae5d");
@@ -407,7 +407,7 @@ export function room(shop: Equipment) {
         }
         continue;
       }
-      if (shop.tables < 4 && !shop.decor) continue;
+      if (!shop.rugs) continue;
       const w = x === 174 ? 86 : 102;
       const a = x - w / 2;
       for (let i = 0; i < 42; i += 3) r(a - 3, y - 17 + i, w + 6, 2, "#fcc474");
@@ -648,7 +648,7 @@ export function juiceCounter(occupied: boolean, served: boolean) {
       box(x + 2, 124, 5, 5, "#fff181");
     }
 }
-export function chef(time: number, cooking = false) {
+export function chef(time: number, cooking?: Dish) {
   const phase = time * 6;
   const sway = cooking ? Math.round(3 * Math.sin(phase)) : 0;
   // The counter hides the chef's lower body.
@@ -666,41 +666,73 @@ export function chef(time: number, cooking = false) {
   );
   c.restore();
   if (!cooking) return;
-  // Stir above the pass, with a flickering burner and rising steam.
-  for (let i = 0; i < 3; i++) {
-    const f = (time * 1.3 + i / 3) % 1;
-    const x = 281 + i * 6 + Math.round(Math.sin(7 * f + i) * 2);
-    r(x, 60 - 18 * f, 3, 4, f < 0.7 ? "#ffffe8da" : "#ffffe875");
+  const beat = (Math.sin(phase) + 1) / 2;
+  const lift = Math.round(beat * 7);
+  const x = 288;
+  // Each recipe has its own station and hand motion within the pass.
+  let handX = 274 + sway,
+    handY = 61 - lift;
+  if (cooking === "Burger") {
+    box(275, 65, 28, 8, ink);
+    for (let i = 0; i < 6; i++) r(277 + i * 4, 68, 2, 2 + (i % 2), "#ff862b");
+    const toss = Math.max(0, Math.sin(phase));
+    const h = Math.round(toss * 12);
+    r(273, 63 - Math.round(toss * 3), 17, 3, ink);
+    box(281, 62 - Math.round(toss * 3), 16, 5, "#b5d3d5");
+    oval(x, 57 - h, 17, 7, ink);
+    oval(x, 58 - h, 15, 5, "#a64527");
+    for (const i of [-4, 0, 4]) r(x + i, 59 - h, 2, 3, "#6a2823");
+    if (toss < 0.25) r(x - 7, 57 - h, 14, 3, gold);
+    serviceIcon(307, 60, "Burger");
+    handY = 61 - Math.round(toss * 5);
+  } else if (cooking === "Pizza") {
+    const h = Math.round(13 * beat);
+    box(274, 63, 29, 6, "#d07b37");
+    r(270, 64, 9, 3, "#eeb05b");
+    oval(x, 55 - h, 25, 11, ink);
+    oval(x, 56 - h, 23, 9, "#f6a540");
+    oval(x, 57 - h, 19, 7, "#ffdf64");
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2 + phase;
+      r(x - 1 + Math.cos(a) * 7, 59 - h + Math.sin(a) * 2, 3, 3, "#ce3525");
+    }
+    handX = 278 + sway;
+  } else if (cooking === "Salad") {
+    for (let i = 0; i < 7; i++) {
+      const f = (time * 1.1 + i / 7) % 1;
+      const a = 279 + f * 19,
+        b = 60 - 4 * f * (1 - f) * (10 + (i % 3) * 3);
+      if (i % 3 === 0) box(a, b, 5, 5, "#ff5a37");
+      else leaf(a, b, i);
+    }
+    box(275, 62, 27, 5, cream);
+    box(278, 65, 21, 7, "#65acc4");
+    r(280, 66, 17, 2, "#aceadb");
+    for (let i = 0; i < 10; i++)
+      r(handX + i, handY + ((63 - handY) * i) / 10, 3, 3, "#ed9f4c");
+  } else {
+    oval(x, 65, 30, 6, cream);
+    box(277, 55, 23, 13, "#af375a");
+    r(278, 61, 21, 2, "#ffd3c2");
+    r(278, 57, 21, 3, "#ff85aa");
+    const icing = 278 + Math.round(18 * beat);
+    for (let i = 278; i <= icing; i += 3) box(i, 53, 5, 6, cream, "#f68bb1");
+    handX = icing - 6;
+    handY = 47;
+    for (let i = 0; i < 10; i++)
+      r(icing - 9 + i, 45 + i, 11 - i, 2, i < 3 ? "#ff82a4" : cream);
+    if (beat > 0.8) box(x - 2, 49, 6, 6, "#ed364c");
   }
-  for (let i = 0; i < 5; i++) {
-    const h = 3 + Math.round(2 * Math.sin(phase * 3 + i * 2));
-    r(277 + i * 4, 74 - h, 4, h, "#fd6633");
-    r(278 + i * 4, 72, 2, 2, gold);
-  }
-  box(275, 61, 23, 10, "#53849a");
-  r(277, 63, 4, 6, "#95d4cd");
-  box(272, 60, 29, 5, "#c6e4d7");
-  r(277, 61, 19, 2, "#ff883d");
-  const grip = 273 + sway,
-    height = 54 + Math.round(Math.cos(phase) * 2);
-  for (let i = 0; i <= 14; i++) {
-    r(
-      grip + ((286 + sway - grip) * i) / 14,
-      height + ((62 - height) * i) / 14,
-      3,
-      2,
-      "#653137",
+  for (let i = 0; i < 10; i++)
+    box(
+      267 + ((handX - 267) * i) / 10,
+      62 + ((handY - 62) * i) / 10,
+      6,
+      6,
+      cream,
+      "#e5ba8e",
     );
-    r(
-      grip + ((286 + sway - grip) * i) / 14,
-      height + ((62 - height) * i) / 14,
-      2,
-      1,
-      gold,
-    );
-  }
-  box(265 + sway, 60, 9, 8, cream);
-  box(grip - 2, height + 1, 7, 8, "#ffcb94");
+  box(handX, handY, 7, 7, "#ffcb94");
 }
 
 function seatedGuest(t: Table, seat: number, time: number) {

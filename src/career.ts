@@ -72,6 +72,10 @@ export function newCareer() {
     decor: false,
     stove: false,
     bar: false,
+    floor: false,
+    roof: false,
+    windows: false,
+    rugs: false,
     layout: spots.map((): Accent | null => null),
   };
 }
@@ -79,13 +83,17 @@ export type Career = ReturnType<typeof newCareer>;
 export type Equipment = Omit<Career, "coins" | "completed">;
 export const nextLevel = (career: Career) =>
   Math.min(career.completed, shifts.length - 1);
-export const earnings = (tips: number) => 60 + Math.floor(tips / 5);
+export const wage = 35;
+export const coffeeCost = 2;
+export const earnings = (tips: number, cups = 0) =>
+  wage + Math.max(0, Math.floor(tips / 10) - cups * coffeeCost);
+export const patienceRates = [1.2, 1.9, 1.9, 3.2, 3.6, 4, 4.5, 5];
 
 const equipment = [
   {
     id: "coffee",
     name: "Coffee machine",
-    description: "Restore guest patience",
+    description: "Restore patience • " + coffeeCost + " coins per cup",
     after: 4,
     cost: 60,
   },
@@ -104,17 +112,43 @@ const equipment = [
     cost: 120,
   },
 ] as const;
+export const repairs = [
+  {
+    id: "roof",
+    name: "Patch the roof",
+    description: "Stop the leak and clear the puddle",
+    cost: 55,
+  },
+  {
+    id: "windows",
+    name: "Replace windows",
+    description: "Remove boards and let the sun in",
+    cost: 75,
+  },
+  {
+    id: "floor",
+    name: "Lay oak flooring",
+    description: "Replace the broken planks",
+    cost: 100,
+  },
+  {
+    id: "rugs",
+    name: "Woven rugs",
+    description: "Add a rug beneath each table",
+    cost: 45,
+  },
+] as const;
 const tables = [
-  { after: 1, cost: 60 },
-  { after: 3, cost: 120 },
-  { after: 6, cost: 120 },
+  { after: 1, cost: 35 },
+  { after: 3, cost: 70 },
+  { after: 6, cost: 70 },
 ];
 
 export function spendingMoney(c: Career) {
   const next = tables[c.tables - 1];
   // Leave enough for the mandatory table, counting only guaranteed future wages.
   const reserve = next
-    ? Math.max(0, next.cost - 60 * Math.max(0, next.after - c.completed))
+    ? Math.max(0, next.cost - wage * Math.max(0, next.after - c.completed))
     : 0;
   return c.coins - reserve;
 }
@@ -158,15 +192,12 @@ export function offers(c: Career) {
     {
       id: "tables" as const,
       name: next ? "Table " + (c.tables + 1) : "All four tables",
-      description: [
-        "Four seats and floor repairs",
-        "Two seats and new windows",
-        "Four seats and woven rugs",
-      ][c.tables - 1],
+      description: ["Four seats", "Two seats", "Four seats"][c.tables - 1],
       after: next?.after ?? 0,
       cost: next?.cost ?? 0,
       owned: !next,
     },
+    ...repairs.map((item) => ({ ...item, owned: c[item.id], after: 1 })),
     ...equipment.map((item) => ({ ...item, owned: c[item.id] })),
   ].map((item) => ({
     ...item,

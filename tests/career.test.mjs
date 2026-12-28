@@ -18,7 +18,7 @@ test("guaranteed wages support all eight shifts even without tips", () => {
     assert.equal(c.tables, shift.tables);
     const game = new Game(level, c);
     assert.equal(game.tables.filter((_, i) => game.open(i)).length, c.tables);
-    assert.equal(game.equipment.coffee, level >= 4);
+    assert.equal(game.equipment.coffee, level >= 7);
     c.completed++;
     c.coins += earnings(0);
     for (const id of ["coffee", "stove", "decor", "tables"]) purchase(c, id);
@@ -122,7 +122,7 @@ test("version 1 progress migrates to the current format", () => {
   );
   assert.equal(s.game.level, 2);
   assert.equal(s.career.decor, false);
-  assert.equal(JSON.parse(encode(s)).version, 3);
+  assert.equal(JSON.parse(encode(s)).version, 4);
   assert.equal(decode(encode(s)).career.coins, 50);
 });
 
@@ -174,7 +174,7 @@ test("door countdown starts with seating, survives a reload and ends with the fi
 });
 
 test("furnishing protects table funds, supports swaps and refunds", () => {
-  const c = { ...newCareer(), coins: 90, completed: 1 };
+  const c = { ...newCareer(), coins: 65, completed: 1 };
   assert.ok(furnish(c, "Bar"));
   assert.equal(furnish(c, "Fern", 0), false);
   assert.ok(purchase(c, "tables"));
@@ -240,9 +240,79 @@ test("version 2 shifts gain an empty layout and keep progress", () => {
   delete old.career.bar;
   delete old.career.layout;
   delete old.run.lemonade;
+  delete old.run.cups;
   old.run.score = 45;
   const s = decode(JSON.stringify(old));
   assert.equal(s.game.score, 45);
   assert.equal(s.career.bar, false);
   assert.deepEqual(s.career.layout, newCareer().layout);
+});
+
+test("repairs are independent, permanent, and respect table savings", () => {
+  const c = { ...newCareer(), completed: 1, coins: 89 };
+  assert.equal(purchase(c, "roof"), false);
+  assert.ok(purchase(c, "tables"));
+  assert.equal(c.floor, false);
+  assert.equal(c.roof, false);
+  c.coins++;
+  assert.ok(purchase(c, "roof"));
+  assert.equal(c.coins, 0);
+  assert.equal(c.windows, false);
+  c.coins = 220;
+  assert.equal(purchase(c, "roof"), false);
+  for (const id of ["floor", "windows", "rugs"]) assert.ok(purchase(c, id));
+  assert.equal(c.coins, 0);
+});
+
+test("v3 shop keeps old bundled renovations and original payout", () => {
+  const s = fresh();
+  Object.assign(s.career, { tables: 3, completed: 3, coins: 12 });
+  s.receipt = { earned: 82, score: 710, served: 5, tips: 110 };
+  const old = JSON.parse(encode(s));
+  old.version = 3;
+  for (const id of ["floor", "windows", "roof", "rugs"]) delete old.career[id];
+  const restored = decode(JSON.stringify(old));
+  assert.equal(restored.receipt.earned, 82);
+  assert.equal(restored.receipt.cups, 0);
+  assert.equal(restored.career.coins, 12);
+  assert.ok(
+    restored.career.floor && restored.career.roof && restored.career.windows,
+  );
+  assert.equal(restored.career.rugs, false);
+});
+
+test("coffee is charged once on pickup, persists, and cannot inflate a tip", () => {
+  const s = fresh();
+  s.career.coffee = true;
+  const g = s.game;
+  g.select(0);
+  g.send(0);
+  g.send("Coffee");
+  g.forecast();
+  g.undo();
+  assert.equal(g.cups, 0);
+  g.send("Coffee");
+  for (let i = 0; i < 160; i++) g.update(0.025);
+  assert.equal(g.cups, 1);
+  const t = g.tables[0];
+  g.set(t, "Pay");
+  t.party.patience = 30;
+  g.interact(0);
+  assert.equal(t.party.patience, 68);
+  const restored = decode(encode(s)).game;
+  restored.interact(0);
+  assert.equal(restored.tips, 9);
+  assert.equal(restored.cups, 1);
+  assert.equal(earnings(100, restored.cups), 43);
+  assert.equal(earnings(0, 20), 35);
+});
+
+test("patience ramps each shift after the third", () => {
+  const rates = shifts.map((_, i) => {
+    const game = new Game(i);
+    const p = game.line[0];
+    game.decay(p, 10);
+    return 100 - p.patience;
+  });
+  assert.deepEqual(rates, [12, 19, 19, 32, 36, 40, 45, 50]);
 });

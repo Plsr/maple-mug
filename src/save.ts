@@ -11,7 +11,7 @@ import { Game, menu, maxStops } from "./game.ts";
 import { Departures } from "./departures.ts";
 
 export const saveKey = "maple-mug.save";
-const version = 3;
+const version = 4;
 const count = z.int().nonnegative();
 const index = count.max(3);
 const dish = z.enum(menu);
@@ -21,6 +21,7 @@ const party = z.object({
   size: z.int().min(1).max(4),
   fast: z.boolean(),
   patience: z.number(),
+  tipCap: z.number().min(0).max(100).optional(),
 });
 const table = point.extend({
   capacity: z.union([z.literal(2), z.literal(4)]),
@@ -90,6 +91,7 @@ const run = z.object({
   missed: count,
   score: count,
   tips: count,
+  cups: count,
   started: z.boolean(),
   done: z.boolean(),
   chain: count,
@@ -110,13 +112,23 @@ const careerSchema = z.object({
   decor: z.boolean(),
   stove: z.boolean(),
   bar: z.boolean(),
+  floor: z.boolean(),
+  roof: z.boolean(),
+  windows: z.boolean(),
+  rugs: z.boolean(),
   layout: z.array(z.enum(styles).nullable()).length(spots.length),
 });
 const schema = z.object({
   version: z.literal(version),
   career: careerSchema,
   receipt: z
-    .object({ score: count, tips: count, earned: count, served: count })
+    .object({
+      score: count,
+      tips: count,
+      earned: count,
+      served: count,
+      cups: count,
+    })
     .nullable(),
   music: z.boolean(),
   muted: z.boolean(),
@@ -157,9 +169,9 @@ export function encode(s: Session) {
   });
 }
 
-// Migrations move one version at a time. Version 1 is the progress-only
+// Restore repairs bundled with tables before version 4. Version 1 is the progress-only
 // format. Unknown versions must never be treated as an empty café.
-function migrate(data: unknown) {
+function migrate(data: unknown): unknown {
   if (
     data &&
     typeof data === "object" &&
@@ -169,15 +181,15 @@ function migrate(data: unknown) {
     const legacy = careerSchema
       .pick({ completed: true, coins: true, tables: true, coffee: true })
       .parse(data);
-    return {
-      version,
+    return migrate({
+      version: 3,
       career: { ...newCareer(), ...legacy },
       receipt: null,
       music: true,
       muted: false,
       run: null,
       walkers: [],
-    };
+    });
   }
   if (
     data &&
@@ -187,9 +199,55 @@ function migrate(data: unknown) {
     "career" in data
   ) {
     const legacy = careerSchema
-      .omit({ bar: true, layout: true })
+      .omit({
+        bar: true,
+        layout: true,
+        roof: true,
+        windows: true,
+        floor: true,
+        rugs: true,
+      })
       .parse(data.career);
-    return { ...data, version, career: { ...newCareer(), ...legacy } };
+    return migrate({
+      ...data,
+      version: 3,
+      career: { ...newCareer(), ...legacy },
+    });
+  }
+  if (
+    data &&
+    typeof data === "object" &&
+    "version" in data &&
+    data.version === 3
+  ) {
+    const legacy = schema
+      .extend({
+        version: z.literal(3),
+        career: careerSchema.omit({
+          roof: true,
+          windows: true,
+          floor: true,
+          rugs: true,
+        }),
+        run: run.omit({ cups: true }).nullable(),
+        receipt: schema.shape.receipt.unwrap().omit({ cups: true }).nullable(),
+      })
+      .parse(data);
+    const c = legacy.career;
+    const repaired = c.tables >= 2 || c.decor;
+    return {
+      ...legacy,
+      version,
+      career: {
+        ...c,
+        floor: repaired,
+        roof: repaired,
+        windows: c.tables >= 3,
+        rugs: c.tables === 4 || c.decor,
+      },
+      run: legacy.run && { ...legacy.run, cups: 0 },
+      receipt: legacy.receipt && { ...legacy.receipt, cups: 0 },
+    };
   }
   return data;
 }

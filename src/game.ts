@@ -1,8 +1,21 @@
-import { newCareer, shifts, shiftPace, type Equipment } from "./career.ts";
+import {
+  coffeeCost,
+  patienceRates,
+  newCareer,
+  shifts,
+  shiftPace,
+  type Equipment,
+} from "./career.ts";
 export const stations = { Kitchen: 264, Sink: 409, Coffee: 124 };
 type Station = keyof typeof stations;
 type Point = { x: number; y: number };
-type Party = { id: number; size: number; fast: boolean; patience: number };
+type Party = {
+  id: number;
+  size: number;
+  fast: boolean;
+  patience: number;
+  tipCap?: number;
+};
 export const menu = ["Burger", "Pizza", "Salad", "Cake"] as const;
 export type Dish = (typeof menu)[number];
 type Phase =
@@ -78,6 +91,7 @@ export class Game {
   missed = 0;
   score = 0;
   tips = 0;
+  cups = 0;
   started = false;
   done = false;
   chain = 0;
@@ -127,6 +141,9 @@ export class Game {
   }
   selectMeal(meal: Meal) {
     if (this.hands.includes(meal)) this.selectedMeal = meal;
+  }
+  get cookingDish() {
+    return this.tables[this.kitchen[0]]?.dish;
   }
   private startCooking() {
     if (!this.kitchen.length) return;
@@ -409,6 +426,8 @@ export class Game {
       return;
     }
     if (dest === "Coffee") {
+      this.cups++;
+      this.message("Coffee • −" + coffeeCost + " coins from tips");
       this.hands.push({ type: "Coffee", table: -1 });
       return;
     }
@@ -441,8 +460,10 @@ export class Game {
     }
     if (a === "Coffee") {
       this.drop("Coffee");
-      p.patience = Math.min(100, p.patience + 38);
-      this.feedback("+38 ♥", t.x, t.y);
+      p.tipCap = Math.min(p.tipCap ?? 100, p.patience);
+      const gain = Math.min(38, 100 - p.patience);
+      p.patience += gain;
+      this.feedback("+" + Math.round(gain) + " ♥", t.x, t.y);
       return;
     }
     if (a === "Clear") {
@@ -471,7 +492,8 @@ export class Game {
     }
     if (a === "Pay") {
       const tip =
-        Math.round(p.patience * 0.3) * (p.fast ? 2 : 1) +
+        Math.round(Math.min(p.patience, p.tipCap ?? 100) * 0.3) *
+          (p.fast ? 2 : 1) +
         (this.equipment.decor ? 5 : 0);
       points += p.size * 35 + tip;
       this.tips += tip;
@@ -494,7 +516,7 @@ export class Game {
   decay(p: Party, dt: number) {
     p.patience = Math.max(
       0,
-      p.patience - dt * (p.fast ? 3.5 : this.level === 0 ? 1.2 : 1.9),
+      p.patience - dt * patienceRates[this.level] * (p.fast ? 1.45 : 1),
     );
     if (p.patience > 0) return false;
     this.lost++;

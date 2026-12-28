@@ -4,7 +4,7 @@
 
 An eight-shift pixel-art café game for landscape browsers. See the [decision log and roadmap](docs/game-scope.md).
 
-Start with one two-seat table. A successful shift pays 60 coins plus one coin per five tip points. Buy tables after shifts 1, 3 and 6. The shop also sells coffee equipment, a café makeover and a faster stove. The last shift can be replayed. Each new table improves the room, from repaired floorboards to sunny windows and rugs. The game speeds up each shift. The closing clock counts down to the last arrival. You can finish service after the doors close.
+Start with one two-seat table. A successful shift pays 35 coins plus one coin per ten tip points. Buy tables after shifts 1, 3 and 6. The shop also sells coffee equipment, a café makeover and a faster stove. The last shift can be replayed. Open **Repairs** to patch the roof (55), replace the windows (75), lay oak flooring (100) or add rugs (45). These purchases are separate from tables. The game speeds up each shift. Patience falls faster starting with shift 4. Each coffee pickup costs two coins from the shift’s tip payout. Coffee restores up to 38 patience, but the tip cannot exceed what the guests would have paid before the refill. The closing clock counts down to the last arrival. You can finish service after the doors close.
 
 Open **Furnish** between shifts to buy ferns, tulips, lamps and aquariums. Tap a + to place an item. Tap a placed piece to move it, swap it or sell it at full price. The shop sets aside enough coins for the next required table.
 
@@ -20,7 +20,7 @@ Tap up to five stops in order, including the current walk. For example, tap two 
 
 Collect payment, clear each table and take dirty dishes to the sink. Gold signs show available actions. Green signs show what the table is waiting for. The question mark opens help and pauses play.
 
-- `npm test` exercises the simulation and plays all three shifts with a scripted strategy.
+- `npm test` exercises the simulation and plays all eight shifts with a scripted strategy.
 - `npm run build` type-checks and writes the production site to `dist/`.
 - `npm run check` uses headless Chromium against the running dev server at http://127.0.0.1:5173/. Install the browser with `npx playwright install chromium` if needed.
 - `node tests/mobile-audio.mjs` checks music after a touch and an interruption with the dev server running. Install WebKit with `npx playwright install webkit` first.
@@ -41,6 +41,6 @@ Launch from the mug icon and rotate to landscape if needed. The game requests fu
 
 ## Save compatibility
 
-The game uses the localStorage key `maple-mug.save`. The current schema is version 3. Version 2 saves retain the current shift and shop progress and start with empty decoration spots and no juice bar. Version 1 is a progress-only migration fixture with `completed`, `coins`, `tables` and `coffee`. The original three-shift release had no saves to import.
+The game uses the localStorage key `maple-mug.save`. The current schema is version 4. Older saves keep previously bundled repairs and start with no pending coffee charges. Version 2 saves retain the current shift and shop progress and start with empty decoration spots and no juice bar. Version 1 is a progress-only migration fixture with `completed`, `coins`, `tables` and `coffee`. The original three-shift release had no saves to import.
 
 When changing saved fields or shift rules, bump the version in [save.ts](src/save.ts), add a migration from the preceding version and extend [the compatibility tests](tests/career.test.mjs). Restore current rules and callbacks from code. If a change makes a running shift impossible to restore, migrate the career and start that shift again. Test shop saves separately so a completed shift cannot pay twice. An incompatible save blocks automatic writes until the user explicitly deletes it or a compatible version loads it.

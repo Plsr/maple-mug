@@ -147,7 +147,7 @@ try {
   const progress = () =>
     page.evaluate(() => JSON.parse(localStorage.getItem("maple-mug.save")));
   const earned = (await progress()).career.coins;
-  assert.ok(earned >= 60);
+  assert.ok(earned >= 35);
   await page.reload();
   await see("Café upgrades");
   assert.equal((await progress()).career.coins, earned);
@@ -155,18 +155,24 @@ try {
   await see("Start shift 2");
   await page.reload();
   await see("Start shift 2");
-  assert.equal((await progress()).career.coins, earned - 60);
+  assert.equal((await progress()).career.coins, earned - 35);
   // Give the shop enough spare tips to exercise furnishings on this run.
   await page.addInitScript(() => {
     const key = "maple-mug.save";
     if (!localStorage.getItem(key) || sessionStorage.funded) return;
     sessionStorage.funded = "yes";
     const save = JSON.parse(localStorage.getItem(key));
-    save.career.coins = 100;
+    save.career.coins = 155;
     localStorage.setItem(key, JSON.stringify(save));
   });
   await page.reload();
   await see("Café upgrades");
+  await tap(220, 65);
+  await see("Patch the roof");
+  await tap(366, 94);
+  await see("Repairs 1/4");
+  await page.screenshot({ path: "/tmp/mm-repairs.png" });
+  assert.equal((await progress()).career.roof, true);
   await tap(195, 232);
   await see("Aquarium");
   await tap(117, 25);

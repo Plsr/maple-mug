@@ -49,7 +49,11 @@ test("two orders and a kitchen visit run in tap order and preserve the chain", (
   assert.equal(g.tables[0].phase, "Cooking");
   assert.equal(g.tables[1].phase, "Queued");
   assert.equal(g.stops.length, 0);
-  tick(g, 10);
+  assert.equal(g.cookingDish, g.tables[0].dish);
+  tick(g, 4);
+  assert.equal(g.cookingDish, g.tables[1].dish);
+  tick(g, 6);
+  assert.equal(g.cookingDish, undefined);
   g.send("Kitchen");
   tick(g, 1);
   assert.deepEqual(
@@ -85,7 +89,8 @@ test("coffee restores patience; expired orders release hands", () => {
   tick(g, 2);
   g.send(1);
   tick(g, 2);
-  assert.ok(p.patience > 55);
+  assert.equal(g.cups, 1);
+  assert.ok(p.patience > 45 && p.patience <= 68);
   g.send(1);
   tick(g, 1);
   assert.ok(g.has("Ticket"));
