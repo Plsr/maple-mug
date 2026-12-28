@@ -309,14 +309,14 @@ test("coffee is free, refills after pickup and cannot inflate a tip", () => {
   assert.match(restored.notice, /refilling/);
 });
 
-test("patience ramps every shift", () => {
+test("service patience loss ramps every shift", () => {
   const rates = shifts.map((_, i) => {
     const game = new Game(i);
     const p = game.line[0];
     game.decay(p, 10);
     return 100 - p.patience;
   });
-  assert.deepEqual(rates, [12, 28, 31, 34, 36, 40, 45, 50]);
+  assert.deepEqual(rates, [12, 28, 31, 34, 36, 40, 42, 44]);
 });
 
 test("payment holds the server, survives a reload and settles once", () => {

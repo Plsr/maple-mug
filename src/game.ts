@@ -589,8 +589,13 @@ export class Game {
       this.elapsed >= this.arrivalTime(this.arrivals)
     )
       this.arrive();
-    this.line = this.line.filter((p) => !this.decay(p, dt));
-    if (this.atBar && this.decay(this.atBar, dt * (this.lemonade ? 0.5 : 1))) {
+    // The final two rushes add parties faster than a small café can turn tables.
+    const waitingTime = this.level >= 6 ? dt * 0.6 : dt;
+    this.line = this.line.filter((p) => !this.decay(p, waitingTime));
+    if (
+      this.atBar &&
+      this.decay(this.atBar, waitingTime * (this.lemonade ? 0.5 : 1))
+    ) {
       this.atBar = undefined;
       this.lemonade = false;
     }
