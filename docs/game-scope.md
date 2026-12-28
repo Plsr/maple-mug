@@ -1,0 +1,62 @@
+# Game scope and roadmap
+
+This document tracks decisions for our game. The [Diner Dash research](diner-dash-research.md) provides background and examples.
+
+## Stage 1 — First playable
+
+### Your decisions from the interview
+
+| Question | Answer |
+| --- | --- |
+| 1. Art direction | B · Cozy 2D pixel art inspired by Stardew Valley. The later camera decision resolves the initial isometric suggestion. |
+| 2. Technology | Phaser and TypeScript for the browser. |
+| 3. Perspective | A · Three-quarter top-down with a fixed camera. |
+| 4. Devices | C · Desktop, tablet and phone. Mouse and touch offer the same actions. |
+| 5. Orientation | Landscape only. Keep the same restaurant geometry across screens. |
+| 6. Server controls | A · Tap a target to walk there and perform its contextual action. |
+| 7. Action queue | A · No queue. A valid new destination replaces the old one immediately. The interrupted action never fires. Keep queuing as a future option. |
+| 8. Seating | B · Select a party, then select an available table large enough for it. |
+| 9. Escort | A · Guests walk to their assigned table independently. Seating never interrupts the server. |
+| 10. Line order | B · Any waiting party can go first. Others lose patience with time, with no extra penalty for being skipped. |
+| 11. Line capacity | A · Four waiting parties. Additional arrivals leave immediately. The only cost is the missed sale. |
+| 12. Table sizes | B · Two two-seat and two four-seat tables. Parties of one or two can use either size. Three or four require a large table. One party per table, with no sharing. |
+
+### Implementation decisions I made
+
+These are editable defaults for the first playtest. Numbers continue from the interview. Change the [simulation](../src/game.ts) for rules and tuning, the [scene](../src/main.ts) for controls and feedback, or the [artwork](../src/art.ts) for the room and characters.
+
+| Question | Decision and reason |
+| --- | --- |
+| 13. How do groups order? | C · One ticket, tray, bill and cleanup per party. Larger groups take longer and pay more, keeping interactions manageable on touchscreens. |
+| 14. How long do tasks take? | For a party of N, reading takes 1 + 0.5N seconds, cooking 2 + 0.7N and eating 3 + N. The kitchen cooks orders in parallel so the player can focus on the floor. |
+| 15. What can the server carry? | Two slots, one item per slot. Each ticket and meal is tied to a table. A kitchen visit submits all tickets and picks up ready meals in table order until full. Clearing frees the table immediately. One sink visit drops all dishes. |
+| 16. How does routing work? | Use a central aisle with a cross aisle at the counter. Actions resolve on arrival. Invalid requests show a hint and preserve the current route. Assigning a party reserves its table immediately. Tap a selected party again to cancel selection. |
+| 17. How does patience work? | Each party starts at 100. Lose 1.2 per second in shift 1, then 1.9. Only waiting in line or for service costs patience. Walking, reading, cooking and eating are safe. At zero, the group leaves, its items disappear and the score falls by 30 with a floor of zero. |
+| 18. How are guests different? | In shift 3 every third party starting with the second is impatient, marked !. They lose 3.5 per second and tip double. This creates a reason to seat guests out of order. |
+| 19. What is the recovery tool? | Coffee unlocks in shift 3. Carry at most one. Give it to a seated party reading, ordering, awaiting kitchen service or requesting payment for up to 38 patience. Coffee takes priority at eligible tables. |
+| 20. How is service scored? | Taking an order, serving a meal, collecting payment and clearing earn 10 each before chains. Payment adds 35 per guest and a tip of 30% of remaining patience rounded to the nearest integer, doubled for impatient guests. |
+| 21. How do chains work? | From shift 2, repeating a scored task increases its multiplier to a maximum of 4×. Changing scored tasks resets it to 1×. Station visits and seating preserve it. This rewards planning without requiring an action queue. |
+| 22. When does time run? | Seat the first party to start. Fixed arrivals make retries comparable. Help, pause, portrait orientation and a hidden tab suspend play. Returning from a hidden tab requires resuming. |
+| 23. How does a shift end? | Finish all arrivals, resolve every party and wash the last dishes. Meet or exceed the goal to advance. The summary shows score, tips, served parties, walkouts and turned-away groups. Retry freely. Finishing shift 3 offers a new run. Reloading starts over. |
+| 24. How does the room fit? | Maple & Mug uses a single 16:9 room with a left waiting area, top service counter and central tables. Scale uniformly with margins and show a rotation prompt in portrait. |
+| 25. What feedback is available? | Highlight fitting tables, label requests, show hearts and timers, display both carrying slots and provide a contextual hint. Use animated steps, floating point awards, brief synthesized sounds and a mute control. No music for now. |
+| 26. How is it built? | Vite with Phaser 3 and a separate TypeScript simulation. Draw original pixel art and the HUD in the same canvas to keep touch targets aligned. HTML and CSS handle page sizing and the rotation prompt. |
+| 27. What counts as playable? | Complete a full service cycle with either input, play three winnable shifts, retry, pause and inspect results. Test whether a second attempt improves through better scheduling. Human difficulty tuning remains open. |
+
+### Shift tuning
+
+| Shift | Active tables | Parties | Arrival spacing | Goal | New challenge |
+| --- | ---: | ---: | ---: | ---: | --- |
+| 1 · Early Birds | 2 | 4 | 15 s | 360 | Learn the complete service cycle |
+| 2 · Lunch Rush | 4 | 8 | 9 s | 850 | Larger groups and chain bonuses |
+| 3 · Tea Time | 4 | 12 | 6 s | 1,250 | Impatient guests and coffee |
+
+## Stage 2 — Strategic depth
+
+**Deferred feature — action queueing.** Revisit planning several stops ahead after testing single-target controls. Stage 2 is a suggested time to evaluate it. Queue length, numbered indicators, cancellation and handling actions that become invalid are undecided.
+
+Other candidates include seating bonuses, additional customer personalities, critics, special requests, restaurant upgrades, more challenging arrival patterns, expert scores and new layouts.
+
+## Stage 3 — Wider game
+
+Candidates include multiple restaurants, persistent progression, decoration and customization, original characters and story, endless play and new mechanics unique to our game.

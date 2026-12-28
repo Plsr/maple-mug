@@ -1,0 +1,17 @@
+# Maple & Mug
+
+A three-shift pixel-art café game for landscape browsers. See the [decision log and roadmap](docs/game-scope.md) and [research](docs/diner-dash-research.md).
+
+Use Node 22.20 or newer. Run `npm ci`, then `npm run dev -- --host 127.0.0.1` and open the URL Vite prints.
+
+Click or tap a party, then a highlighted table. Follow the prompts to take orders, submit tickets at the kitchen, collect ready trays and serve the numbered tables. Collect payment, clear each table and take dirty dishes to the sink. The question mark opens help and pauses play.
+
+- `npm test` exercises the simulation and plays all three shifts with a scripted strategy.
+- `npm run build` type-checks and writes the production site to `dist/`.
+- `npm run check` uses headless Chromium against the running dev server at http://127.0.0.1:5173/. Install the browser with `npx playwright install chromium` if needed.
+
+## Deployment
+
+Vercel builds the repository root with the Vite preset, Node.js 22.x and `npm run build`, then serves `dist/`. No environment variables are required. Push to `main` for production or use a feature branch for a preview.
+
+To run the browser check against a deployed build, use `GAME_URL=https://your-deployment.vercel.app npm run check`.

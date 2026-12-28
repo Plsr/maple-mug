@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Maple &amp; Mug · Café</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #241727;
+        overflow: hidden;
+        height: 100dvh;
+        display: grid;
+        place-items: center;
+        touch-action: none;
+        user-select: none;
+      }
+      canvas {
+        display: block;
+        width: min(100vw, 177.77778dvh);
+        height: auto;
+        image-rendering: pixelated;
+      }
+      aside {
+        display: none;
+        color: #fff0c1;
+        font:
+          32px "Jersey 10",
+          sans-serif;
+        text-align: center;
+        padding: 24px;
+      }
+      @media (orientation: portrait) {
+        main {
+          display: none;
+        }
+        aside {
+          display: block;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main id="game" aria-label="Maple and Mug café game"></main>
+    <aside>
+      Maple &amp; Mug<br /><br />Rotate your device to landscape to play.
+    </aside>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
