@@ -9,6 +9,11 @@ try {
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.addInitScript(() => {
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      if (this.loop) window.musicDuration = this.buffer.duration;
+      return start.apply(this, args);
+    };
     const proto = CanvasRenderingContext2D.prototype,
       draw = proto.fillText;
     window.labels = [];
@@ -43,6 +48,13 @@ try {
   await tap(400, 14, true);
   await see("How to play");
   await tap(240, 207, true);
+  await page.waitForFunction(() => window.musicDuration > 95);
+  await tap(461, 13);
+  await see("Music on");
+  await tap(240, 175);
+  await see("Music off");
+  await tap(240, 175);
+  await tap(290, 202);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.locator("aside").waitFor();
   await page.setViewportSize({ width: 844, height: 390 });

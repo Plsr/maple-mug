@@ -324,13 +324,78 @@ const palettes = [
   ["#40263a", "#66364b", "#99573e", "#a993d4"],
   ["#916031", "#ffd26a", "#ffcc9a", "#69954d"],
 ];
+// The server has her own silhouette, with a side part and honey-blonde ends.
+const serverColors: Record<string, string> = {
+  X: ink,
+  b: "#704134",
+  m: "#995e40",
+  h: "#c58a53",
+  g: "#efbb73",
+  l: "#ffda91",
+  s: "#ffd1aa",
+  t: "#eaa27d",
+  p: "#f18e78",
+  e: "#52605a",
+  w: "#fffaf0",
+  u: "#ac5447",
+};
+const serverHairAndFace = [
+  "......XXXXXXXX......",
+  "....XXmmhhmbbmXX....",
+  "...XmhhmmmbbmhmX....",
+  "..XmhmmmbbstbmmmX...",
+  "..XhmmbbtssstbmhX...",
+  ".XmmbbtsssssssbmmX..",
+  ".XhmbssbbsssbbsbmX..",
+  ".XmmbssssssssssbmX..",
+  ".XmbtswXsssswXstbX..",
+  ".XhbsseXsssseXssmX..",
+  ".XmbsppssssssppsmX..",
+  ".XhmstsssuuusssthX..",
+  ".XmhmbtsssssstbmhX..",
+  "XhmhmbbttttttbmhmgX.",
+  "XghhmbX......XmhghX.",
+  ".XghghX......XhggX..",
+  ".XhlgX........XglgX.",
+  "..XglgX.......XlgX..",
+  "...XXgX.......XgX...",
+  ".....X.........X....",
+];
+export function server(x: number, y: number, step: number) {
+  oval(x, y - 3, 19, 5, "#411d304a");
+  for (const d of [-1, 1]) {
+    const foot = x + (d < 0 ? -6 : 1);
+    box(foot, y - 7 + step * d, 5, 7, "#394055");
+    r(foot + 1, y - 2 + step * d, 3, 1, "#987774");
+  }
+  box(x - 8, y - 15, 16, 12, "#fffaf0");
+  box(x - 7, y - 9, 14, 6, "#42658a");
+  r(x - 5, y - 8, 10, 1, "#87afc2");
+  r(x - 1, y - 8, 2, 1, gold);
+  for (const d of [-1, 1]) {
+    const arm = x + (d < 0 ? -10 : 6),
+      top = y - 13 + step * d;
+    box(arm, top, 5, 9, "#ffd1aa");
+    r(arm + 1, top + 1, 3, 3, "#fffaf0");
+    if (d === 1) {
+      r(arm + 1, top + 5, 3, 2, "#cc822d");
+      r(arm + 2, top + 5, 2, 2, gold);
+    }
+  }
+  const top = y - 28 - Math.abs(step);
+  serverHairAndFace.forEach((row, j) => {
+    for (let i = 0; i < row.length; i++) {
+      const color = serverColors[row[i]];
+      if (color) r(x - 10 + i, top + j, 1, 1, color);
+    }
+  });
+}
 export function person(
   x: number,
   y: number,
   k: number,
   step = 0,
   chef = false,
-  server = false,
 ) {
   const [hair, light, skin, shirt] = palettes[k % 6];
   oval(x, y - 3, 19, 5, "#411d304a");
@@ -338,10 +403,10 @@ export function person(
     const a = x + (d < 0 ? -6 : 1);
     box(a, y - 7 + step * d, 5, 7, d < 0 ? "#512f37" : "#663741");
   }
-  box(x - 7, y - 14, 14, 11, server ? "#e24631" : shirt);
+  box(x - 7, y - 14, 14, 11, shirt);
   for (const d of [-1, 1])
     box(x + (d < 0 ? -9 : 5), y - 12 + step * d, 4, 7, skin);
-  if (chef || server) {
+  if (chef) {
     r(x - 4, y - 12, 8, 8, cream);
     r(x - 5, y - 6, 10, 2, "#fff8df");
     r(x - 2, y - 8, 4, 2, "#e3926b");
@@ -367,11 +432,6 @@ export function person(
       box(x + i - 5, y - 31 + Math.abs(i) * 0.45, 10, 8, cream);
     r(x - 7, y - 27, 14, 5, "#fffae5");
     r(x - 7, y - 23, 14, 2, "#dbaf8d");
-  } else if (server) {
-    box(x - 6, y - 31, 11, 7, hair);
-    r(x - 5, y - 30, 7, 2, light);
-    r(x - 7, y - 26, 14, 2, "#f6503e");
-    box(x + 4, y - 28, 6, 5, "#ffbc47");
   } else if (k % 2) {
     box(x - 7, y - 26, 14, 6, shirt);
     box(x - 9, y - 22, 18, 4, shirt);

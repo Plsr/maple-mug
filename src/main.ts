@@ -16,6 +16,7 @@ import {
   room,
   table,
   person,
+  server,
   ink,
   cream,
   gold,
@@ -28,6 +29,41 @@ let g = new Game(),
   muted = false,
   help = false;
 let audio: AudioContext | undefined;
+let musicEnabled = true;
+let musicVolume: GainNode | undefined;
+let loadingMusic = false;
+
+async function syncMusic() {
+  const ctx = audio;
+  if (!ctx || loadingMusic) return;
+  const audible = musicEnabled && !muted && !document.hidden;
+  if (musicVolume) {
+    musicVolume.gain.setTargetAtTime(audible ? 0.22 : 0, ctx.currentTime, 0.03);
+    return;
+  }
+  if (!audible) return;
+  loadingMusic = true;
+  try {
+    const response = await fetch("/maple-morning.mp3");
+    if (!response.ok) throw new Error(response.statusText);
+    const buffer = await ctx.decodeAudioData(await response.arrayBuffer());
+    const music = ctx.createBufferSource();
+    music.buffer = buffer;
+    music.loop = true;
+    musicVolume = ctx.createGain();
+    musicVolume.gain.value = 0;
+    music.connect(musicVolume).connect(ctx.destination);
+    music.start();
+  } catch (error) {
+    console.warn("Could not load background music", error);
+    return;
+  } finally {
+    loadingMusic = false;
+  }
+  // The player may have muted the game during the download.
+  void syncMusic();
+}
+
 function beep(hz: number) {
   if (muted || !audio) return;
   const o = audio.createOscillator(),
@@ -326,14 +362,7 @@ function draw(time: number) {
     );
   }
   const { x, y } = g.server;
-  person(
-    x,
-    y,
-    0,
-    g.route.length ? Math.round(Math.sin(time * 16)) : 0,
-    false,
-    true,
-  );
+  server(x, y, g.route.length ? Math.round(Math.sin(time * 16)) : 0);
   if (g.target !== undefined) arrow(x, y - 39 + Math.sin(time * 4) * 2);
   if (g.hands.length) {
     r(x - 10, y - 9, 20, 2, ink);
@@ -429,6 +458,10 @@ function overlay() {
       155,
       12,
     );
+    if (paused)
+      button(190, 166, 100, musicEnabled ? "Music on" : "Music off", () => {
+        musicEnabled = !musicEnabled;
+      });
     if (paused || pass)
       button(128, 191, 99, "Restart shift", () => start(g.level));
     button(
@@ -470,6 +503,7 @@ class Cafe extends Phaser.Scene {
         b.fn();
         beep(490);
       }
+      void syncMusic();
     });
     this.events.on("update", (ms: number, delta: number) => {
       const dt = Math.min(0.05, delta / 1000);
@@ -487,6 +521,7 @@ class Cafe extends Phaser.Scene {
         : "default";
     });
     document.addEventListener("visibilitychange", () => {
+      void syncMusic();
       if (document.hidden && g.started && !g.done) paused = true;
     });
   }

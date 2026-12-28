@@ -17,3 +17,5 @@ Click or tap a party, then a highlighted table. Follow the prompts to take order
 Vercel builds the repository root with the Vite preset, Node.js 22.x and `npm run build`, then serves `dist/`. No environment variables are required. Push to `main` for production or use a feature branch for a preview.
 
 To run the browser check against a deployed build, use `GAME_URL=https://maple-mug.vercel.app npm run check`.
+
+The original instrumental “Maple Morning” starts on the first tap. Use the speaker to mute all audio or pause the game and tap **Music on** to turn off just the soundtrack.
