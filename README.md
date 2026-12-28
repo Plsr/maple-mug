@@ -2,7 +2,7 @@
 
 [Play Maple & Mug](https://maple-mug.vercel.app)
 
-A three-shift pixel-art café game for landscape browsers. See the [decision log and roadmap](docs/game-scope.md) and [research](docs/diner-dash-research.md).
+A three-shift pixel-art café game for landscape browsers. See the [decision log and roadmap](docs/game-scope.md).
 
 Use Node 22.20 or newer. Run `npm ci`, then `npm run dev -- --host 127.0.0.1` and open the URL Vite prints.
 

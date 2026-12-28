@@ -1,6 +1,6 @@
 # Game scope and roadmap
 
-This document tracks decisions for our game. The [Diner Dash research](diner-dash-research.md) provides background and examples.
+This document tracks decisions for our game.
 
 ## Stage 1 — First playable
 
