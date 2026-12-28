@@ -29,11 +29,22 @@ test("assignments respect capacity, no sharing, and do not redirect the server",
 test("only successful dining table assignments restore patience, up to 100", () => {
   const g = new Game(7);
   const party = g.line[0];
+  const cues = [];
+  g.feedback = (...args) => cues.push(args);
   party.patience = 90;
   seat(g, 0); // Three guests cannot fit at a two-seat table.
   assert.equal(party.patience, 90);
+  assert.deepEqual(cues, []);
   g.send(1);
   assert.equal(party.patience, 100);
+  const { x, y } = g.tables[1];
+  assert.deepEqual(cues, [["+10 Patience", x, y, "patience"]]);
+});
+test("seating at full patience shows no gain", () => {
+  const g = new Game();
+  g.feedback = () => assert.fail("unexpected feedback");
+  seat(g, 0);
+  assert.equal(g.tables[0].party.patience, 100);
 });
 test("a long-waiting party gets one boost from either the queue or the bar", () => {
   for (const fromBar of [false, true]) {
@@ -41,6 +52,8 @@ test("a long-waiting party gets one boost from either the queue or the bar", () 
     g.equipment.bar = true;
     g.arrive();
     const party = g.line[1];
+    const cues = [];
+    g.feedback = (...args) => cues.push(args);
     party.patience = 1;
     g.select(1);
     if (fromBar) {
@@ -55,6 +68,7 @@ test("a long-waiting party gets one boost from either the queue or the bar", () 
     g.update(table.time);
     assert.equal(table.phase, "Order");
     assert.equal(party.patience, 16);
+    assert.deepEqual(cues, [["+15 Patience", table.x, table.y, "patience"]]);
     tick(g, 0.75);
     g.send(0);
     tick(g, 1);
