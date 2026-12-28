@@ -657,47 +657,43 @@ export function juiceCounter(occupied: boolean, served: boolean) {
       box(x + 2, 124, 5, 5, "#fff181");
     }
 }
-export function chef(time: number, cooking?: Dish) {
-  const phase = time * 6;
-  const sway = cooking ? Math.round(3 * Math.sin(phase)) : 0;
-  // The counter hides the chef's lower body.
+export function chef(time: number, prep?: Table) {
+  // Start and finish every recipe at the counter, even on a faster stove.
+  const progress = prep?.duration ? 1 - prep.time / prep.duration : 0;
+  const cycles = prep ? Math.max(1, Math.round(prep.duration)) : 1;
+  const phase = progress * cycles * 2 * Math.PI;
+  const beat = (1 - Math.cos(phase)) / 2;
+  const reach = Math.min(1, progress * 12, (1 - progress) * 12);
+  const cx = 265 + Math.round(2 * beat);
+  const cy = 78 - Math.round(2 * reach + beat);
   c.save();
   c.beginPath();
   c.rect(252, 43, 26, 25);
   c.clip();
-  person(
-    265 + sway,
-    cooking ? 75 + Math.round(2 * Math.cos(phase)) : 78,
-    2,
-    0,
-    time,
-    true,
-  );
+  person(cx, cy, 2, 0, time, true);
   c.restore();
+  const cooking = prep?.dish;
   if (!cooking) return;
-  const beat = (Math.sin(phase) + 1) / 2;
-  const lift = Math.round(beat * 7);
+
+  // Anchor the grip to the moving chef. Tools bridge the gap to the food.
   const x = 288;
-  // Each recipe has its own station and hand motion within the pass.
-  let handX = 274 + sway,
-    handY = 61 - lift;
+  const gripX = cx + 9 + Math.round(2 * reach);
+  let gripY = 65 - Math.round(beat * 4);
   if (cooking === "Burger") {
     box(275, 65, 28, 8, ink);
     for (let i = 0; i < 6; i++) r(277 + i * 4, 68, 2, 2 + (i % 2), "#ff862b");
-    const toss = Math.max(0, Math.sin(phase));
-    const h = Math.round(toss * 12);
-    r(273, 63 - Math.round(toss * 3), 17, 3, ink);
-    box(281, 62 - Math.round(toss * 3), 16, 5, "#b5d3d5");
+    const h = Math.round(beat * 12);
+    r(gripX, gripY - 1, 12, 3, ink);
+    box(281, gripY - 2, 16, 5, "#b5d3d5");
     oval(x, 57 - h, 17, 7, ink);
     oval(x, 58 - h, 15, 5, "#a64527");
     for (const i of [-4, 0, 4]) r(x + i, 59 - h, 2, 3, "#6a2823");
-    if (toss < 0.25) r(x - 7, 57 - h, 14, 3, gold);
+    if (beat < 0.25) r(x - 7, 57 - h, 14, 3, gold);
     serviceIcon(307, 60, "Burger");
-    handY = 61 - Math.round(toss * 5);
   } else if (cooking === "Pizza") {
     const h = Math.round(13 * beat);
-    box(274, 63, 29, 6, "#d07b37");
-    r(270, 64, 9, 3, "#eeb05b");
+    box(279, gripY - 1, 24, 5, "#d07b37");
+    r(gripX, gripY, 8, 2, "#eeb05b");
     oval(x, 55 - h, 25, 11, ink);
     oval(x, 56 - h, 23, 9, "#f6a540");
     oval(x, 57 - h, 19, 7, "#ffdf64");
@@ -705,7 +701,6 @@ export function chef(time: number, cooking?: Dish) {
       const a = (i * Math.PI) / 2 + phase;
       r(x - 1 + Math.cos(a) * 7, 59 - h + Math.sin(a) * 2, 3, 3, "#ce3525");
     }
-    handX = 278 + sway;
   } else if (cooking === "Salad") {
     for (let i = 0; i < 7; i++) {
       const f = (time * 1.1 + i / 7) % 1;
@@ -717,31 +712,32 @@ export function chef(time: number, cooking?: Dish) {
     box(275, 62, 27, 5, cream);
     box(278, 65, 21, 7, "#65acc4");
     r(280, 66, 17, 2, "#aceadb");
+    gripY -= Math.round(4 * reach);
     for (let i = 0; i < 10; i++)
-      r(handX + i, handY + ((63 - handY) * i) / 10, 3, 3, "#ed9f4c");
+      r(gripX + i, gripY + ((63 - gripY) * i) / 10, 3, 3, "#ed9f4c");
   } else {
+    // Rotate the cake under the piping bag instead of reaching across it.
     oval(x, 65, 30, 6, cream);
-    box(277, 55, 23, 13, "#af375a");
-    r(278, 61, 21, 2, "#ffd3c2");
-    r(278, 57, 21, 3, "#ff85aa");
-    const icing = 278 + Math.round(18 * beat);
-    for (let i = 278; i <= icing; i += 3) box(i, 53, 5, 6, cream, "#f68bb1");
-    handX = icing - 6;
-    handY = 47;
-    for (let i = 0; i < 10; i++)
-      r(icing - 9 + i, 45 + i, 11 - i, 2, i < 3 ? "#ff82a4" : cream);
-    if (beat > 0.8) box(x - 2, 49, 6, 6, "#ed364c");
+    box(277, 58, 23, 10, "#af375a");
+    r(278, 63, 21, 2, "#ffd3c2");
+    r(278, 59, 21, 3, "#ff85aa");
+    const icing = Math.round(18 * Math.min(1, progress * 1.2));
+    for (let i = 0; i < icing; i += 3)
+      box(278 + icing - i - 1, 56, 5, 5, cream, "#f68bb1");
+    if (progress > 0.85) box(x - 2, 52, 6, 6, "#ed364c");
+    gripY = 65 - Math.round(10 * reach);
+    for (let i = 0; i < 9; i++)
+      r(gripX - 2 + i, gripY - 6 + i, 10 - i, 2, i < 3 ? "#ff82a4" : cream);
   }
-  for (let i = 0; i < 10; i++)
-    box(
-      267 + ((handX - 267) * i) / 10,
-      62 + ((handY - 62) * i) / 10,
-      6,
-      6,
-      cream,
-      "#e5ba8e",
-    );
-  box(handX, handY, 7, 7, "#ffcb94");
+
+  // A short sleeve and cuff keep the elbow below the shoulder.
+  const shoulderY = cy - 10 - breath(time, 2);
+  const cuffY = Math.round((shoulderY + gripY) / 2);
+  box(cx + 4, shoulderY - 3, 7, 7, cream);
+  box(cx + 7, cuffY - 3, 6, 7, cream);
+  r(cx + 8, cuffY, 2, shoulderY - cuffY + 1, cream);
+  r(cx + 8, cuffY + 2, 4, 1, "#e5ba8e");
+  box(gripX - 3, gripY - 3, 7, 7, "#ffcb94");
 }
 
 function seatedGuest(t: Table, seat: number, time: number) {
