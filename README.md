@@ -1,5 +1,7 @@
 # Maple & Mug
 
+[Play Maple & Mug](https://maple-mug.vercel.app)
+
 A three-shift pixel-art café game for landscape browsers. See the [decision log and roadmap](docs/game-scope.md) and [research](docs/diner-dash-research.md).
 
 Use Node 22.20 or newer. Run `npm ci`, then `npm run dev -- --host 127.0.0.1` and open the URL Vite prints.
@@ -14,4 +16,4 @@ Click or tap a party, then a highlighted table. Follow the prompts to take order
 
 Vercel builds the repository root with the Vite preset, Node.js 22.x and `npm run build`, then serves `dist/`. No environment variables are required. Push to `main` for production or use a feature branch for a preview.
 
-To run the browser check against a deployed build, use `GAME_URL=https://your-deployment.vercel.app npm run check`.
+To run the browser check against a deployed build, use `GAME_URL=https://maple-mug.vercel.app npm run check`.
