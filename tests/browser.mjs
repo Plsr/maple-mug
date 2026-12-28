@@ -61,6 +61,8 @@ try {
   await page.setViewportSize({ width: 844, height: 390 });
   await page.waitForTimeout(500);
   await tap(34, 100);
+  await see("Selected");
+  await see("Seat here");
   await tap(174, 135);
   await see("Reading");
   await see("Take order");
@@ -100,6 +102,8 @@ try {
   await see("Tap Kitchen to pick up the meal");
   await tap(264, 49);
   await see(dish);
+  await see("ACTIVE");
+  await see("Serve " + dish);
   await see("Match " + dish + " to its picture at a table");
   await page.screenshot({ path: "/tmp/mm-match.png" });
   await tap(174, 135);

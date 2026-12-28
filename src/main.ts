@@ -273,18 +273,24 @@ function hud() {
       1 - g.elapsed / g.closingTime,
       remaining <= 10 ? "#f27844" : "#85bf4b",
     );
-  panel(178, 3, 98, 24);
-  coin(189, 14);
-  text(g.score + " / " + g.shift.goal, 232, 11, 12);
-  bar(200, 17, 68, g.score / g.shift.goal, "#85bf4b");
-  panel(279, 3, 108, 24, "#854232", "#602c2b");
+  panel(178, 3, 77, 24);
+  coin(187, 14);
+  text(g.score + " / " + g.shift.goal, 222, 11, 12);
+  bar(195, 17, 54, g.score / g.shift.goal, "#85bf4b");
   for (let i = 0; i < 2; i++) {
     const h = g.hands[i],
-      x = 282 + i * 51;
-    box(x, 6, 49, 17, h ? cream : "#5e3030");
+      x = 258 + i * 66;
+    const selected = h?.type === "Meal" && h === g.activeMeal;
+    panel(
+      x,
+      2,
+      63,
+      25,
+      selected ? gold : h ? cream : "#5e3030",
+      selected ? "#df792e" : h ? "#d99a63" : "#492732",
+    );
     if (h) {
-      if (h.type === "Meal" && h === g.activeMeal) box(x, 6, 49, 17, gold);
-      hit(x, 2, 50, 27, () => {
+      hit(x - 1, 0, 66, 33, () => {
         if (h.type === "Meal") g.selectMeal(h);
         g.message(
           g.selected
@@ -292,19 +298,30 @@ function hud() {
             : itemHint(h),
         );
       });
-      serviceIcon(x + 10, 14, h.type === "Meal" ? h.dish : h.type);
-      if (h.type === "Ticket") {
-        serviceIcon(x + 33, 14, h.dish);
-      } else text(h.type === "Meal" ? h.dish : h.type, x + 33, 14, 11);
+      const dish =
+        h.type === "Meal" || h.type === "Ticket" ? h.dish : undefined;
+      serviceIcon(x + 12, 14, "dish" in h ? h.dish : h.type);
+      if (dish) {
+        if (selected) box(x + 22, 4, 38, 10, pine);
+        text(
+          h.type === "Ticket" ? "TICKET" : selected ? "ACTIVE" : "TAP",
+          x + 41,
+          9,
+          10,
+          selected ? cream : ink,
+        );
+        text(dish, x + 41, 19, 13);
+      } else text(h.type, x + 40, 14, 13);
     } else {
       // empty carrying slot
-      oval(x + 24, 14, 18, 4, "#c18055");
-      oval(x + 24, 14, 14, 2, "#733731");
-      r(x + 23, 9, 2, 4, "#cb885c");
-      r(x + 21, 10, 6, 2, "#cb885c");
+      oval(x + 31, 14, 18, 4, "#c18055");
+      oval(x + 31, 14, 14, 2, "#733731");
+      r(x + 30, 9, 2, 4, "#cb885c");
+      r(x + 28, 10, 6, 2, "#cb885c");
     }
   }
   button(391, 5, 25, "?", () => (help = true));
+  hit(390, 0, 28, 32, () => (help = true));
   panel(420, 5, 25, 20);
   r(425, 13, 4, 5, ink);
   for (let i = 0; i < 4; i++) r(428 + i, 13 - i, 1, 5 + 2 * i, ink);
@@ -410,7 +427,7 @@ function sign(
   active: boolean,
   number?: number,
 ) {
-  const w = number ? 88 : 124;
+  const w = number ? 96 : 124;
   panel(
     x - w / 2,
     y - 9,
@@ -420,11 +437,18 @@ function sign(
     active ? "#df792e" : "#14353b",
   );
   if (number) {
-    box(x - w / 2 + 2, y - 7, 14, 14, cream);
-    text(String(number), x - w / 2 + 9, y, 12);
+    box(x - 46, y - 7, 15, 14, active ? ink : cream);
+    text(String(number), x - 39, y, 14, active ? cream : ink);
+    if (active) arrow(x, y + 9);
   }
-  serviceIcon(x - (number ? 19 : 50), y, icon);
-  text(label, x + (number ? 15 : 10), y, 12, active ? ink : cream);
+  serviceIcon(x - (number ? 21 : 50), y, icon);
+  text(
+    label,
+    x + (number ? 17 : 10),
+    y,
+    number && label.length < 11 ? 13 : 12,
+    active ? ink : cream,
+  );
 }
 function dining(t: Table, i: number, time: number, planned: Game) {
   const { x, y, party: p, phase } = t;
@@ -433,7 +457,8 @@ function dining(t: Table, i: number, time: number, planned: Game) {
   table(t, time / g.pace);
   if (g.canSeat(i) || g.target === i) highlight(x - 48, y - 28, 96, 55);
   if (phase === "Empty") {
-    badge(x, y + 18, t.capacity + " seats", g.canSeat(i), 38);
+    if (g.canSeat(i)) sign(x, y - 26, "Menu", "Seat here", true, i + 1);
+    else badge(x, y + 18, t.capacity + " seats", false, 42);
   } else if (p) {
     if (phase === "Walking") {
       const f = 1 - t.time / t.duration;
@@ -461,34 +486,47 @@ function dining(t: Table, i: number, time: number, planned: Game) {
       }
     }
     const action = planned.action(i);
-    const billing = phase === "Bill" || phase === "Print" || phase === "Pay";
-    const projected = planned.tables[i].phase;
-    const labelPhase = billing && projected !== "Empty" ? projected : phase;
+    // Keep the visible request tied to the table. The route forecasts
+    // what can be queued next, which can be several steps ahead of it.
+    const queued = g.stops.some((stop) => stop.dest === i);
     const [icon, label] =
-      action === "Coffee"
+      action === "Coffee" && !queued
         ? requests.Coffee
-        : labelPhase === "Pay" && career.reader
+        : phase === "Pay" && career.reader
           ? ["Coins" as const, "Take card"]
-          : requests[labelPhase];
-    const matching =
-      action === "Serve" ||
-      g.stops.some((s) => s.dest === i && s.action === "Serve");
+          : requests[phase];
     const dish = t.dish;
+    const serving = phase === "Serve" && dish;
     const blocked = planned.needsSpace(i);
+    const actionable =
+      !!action &&
+      !blocked &&
+      !g.selected &&
+      !queued &&
+      (action !== "Serve" || phase === "Serve");
+    const foodPhase =
+      phase === "Order" ||
+      phase === "Ticket" ||
+      phase === "Cooking" ||
+      phase === "Queued" ||
+      phase === "Ready" ||
+      phase === "Eating" ||
+      phase === "Serve";
     sign(
       x,
       y - 26,
-      billing ? icon : (dish ?? icon),
-      matching ? dish! : blocked ? "Hands full" : label,
-      !!action && !blocked && !g.selected,
+      foodPhase && dish && action !== "Coffee" ? dish : icon,
+      serving ? "Serve " + dish : label,
+      actionable,
       i + 1,
     );
+    if (queued) badge(x, y + 3, "On route", false, 42);
+    else if (blocked && !g.selected) badge(x, y + 3, "Tray full", false, 42);
     if (!paid) {
       patience(x, y + 16, p.patience);
-      if (p.fast) badge(x + 50, y - 26, "!", true, 12);
+      if (p.fast) badge(x + 54, y - 26, "!", true, 12);
     }
-    if (t.time > 0 && !matching)
-      bar(x - 20, y - 16, 40, 1 - t.time / t.duration, "#91cd65");
+    if (t.time > 0) bar(x - 20, y - 16, 40, 1 - t.time / t.duration, "#91cd65");
     if (phase === "Clearing") {
       const progress = 1 - t.time / t.duration;
       const lift = Math.max(0, (progress - 0.4) / 0.6);
@@ -498,10 +536,14 @@ function dining(t: Table, i: number, time: number, planned: Game) {
         "Dishes",
       );
     } else if (phase === "Eating" && dish) serviceIcon(x, y - 2, dish);
-    else if (["Clear", "Bill", "Print", "Pay", "Reading"].includes(phase))
+    else if (
+      !queued &&
+      !blocked &&
+      ["Clear", "Bill", "Print", "Pay", "Reading"].includes(phase)
+    )
       serviceIcon(x, y - 2, icon);
   }
-  hit(x - 51, y - 35, 102, 66, () => g.send(i));
+  hit(x - 55, y - 37, 110, 70, () => g.send(i));
 }
 function counters(planned: Game) {
   if (!career.reader) {
@@ -510,7 +552,7 @@ function counters(planned: Game) {
     const y = Math.abs(g.server.x - x) < 31 && g.server.y < 117 ? 54 : 82;
     badge(x, y, active ? "Print bills" : "Cashier", active, 51);
     if (g.target === "Cashier") highlight(x - 26, 56, 52, 36);
-    hit(x - 26, 42, 52, 54, () => g.send("Cashier"));
+    hit(x - 26, 35, 52, 62, () => g.send("Cashier"));
   }
   for (const station of ["Coffee", "Kitchen", "Sink"] as const) {
     if (station === "Coffee" && !career.coffee) continue;
@@ -544,7 +586,7 @@ function counters(planned: Game) {
         station + " • " + request[1],
         true,
       );
-      hit(x - 62, 39, 124, 57, () => g.send(station));
+      hit(x - 58, 33, 118, 64, () => g.send(station));
       if (cooking) hit(labelX - 62, 39, 124, 20, () => g.send(station));
     } else {
       const covered = Math.abs(g.server.x - x) < 37 && g.server.y < 117;
@@ -569,7 +611,7 @@ function counters(planned: Game) {
           1 - g.coffeeRemaining / coffeeRefillSeconds,
           "#91cd65",
         );
-      hit(x - 34, 39, 68, 57, () => g.send(station));
+      hit(x - 34, 33, 68, 64, () => g.send(station));
       if (labelX !== x) hit(labelX - 27, y - 9, 54, 18, () => g.send(station));
     }
     if (g.target === station) highlight(x - 31, 60, 62, 33);
@@ -583,26 +625,34 @@ function stopLabel(stop: Stop) {
 
 function queueBar() {
   const busy = g.clearing !== -1;
-  if (g.ttl > 0 || g.selected) {
-    text(hint(), 12, 258, 12, cream, "left");
-  } else {
-    text(busy ? "Clearing" : "Queue", 29, 258, 12, cream);
-    g.stops.forEach((stop, i) => {
-      const x = 58 + i * 72;
-      const active = !busy && i === 0;
-      box(x, 250, 70, 16, active ? gold : cream);
-      box(x + 2, 252, 13, 12, pine);
-      text(String(i + 1), x + 8, 258, 10, cream);
-      const dish = "dish" in stop && stop.dish;
-      if (dish) serviceIcon(x + 25, 258, dish);
-      text(stopLabel(stop), x + (dish ? 50 : 42), 258, 11);
-    });
-    if (g.stops.length === 1)
-      text("Tap another stop to add it", 140, 258, 11, cream, "left");
-  }
-  box(420, 250, 54, 16, "#ffab79");
+  text(busy ? "Clearing" : "Auto", 27, 258, 13, cream);
+  g.stops.forEach((stop, i) => {
+    const x = 52 + i * 73;
+    const active = !busy && i === 0;
+    box(x, 248, 71, 20, active ? gold : cream);
+    box(x + 2, 251, 13, 14, pine);
+    if (active) {
+      for (let j = 0; j < 5; j++) r(x + 6 + j, 253 + j, 1, 10 - 2 * j, cream);
+    } else text(String(i + 1), x + 8, 258, 12, cream);
+    const dish = "dish" in stop && stop.dish;
+    if (dish) serviceIcon(x + 25, 258, dish);
+    text(stopLabel(stop), x + (dish ? 51 : 43), 258, 12);
+  });
+  // Leave the route and Undo visible even after an invalid tap.
+  if (g.ttl > 0 || g.selected || g.activeMeal || g.stops.length > 1) {
+    const message =
+      g.ttl > 0 || g.selected
+        ? hint()
+        : g.stops.length === 5
+          ? "Route full • Undo or wait for a stop to finish"
+          : "Next tap adds a stop after " + stopLabel(g.stops.at(-1)!);
+    box(86, 234, 320, 13, pine);
+    text(message, 246, 240, 12, cream);
+  } else if (g.stops.length === 1)
+    text("Tap to add a stop", 138, 258, 12, cream, "left");
+  box(420, 248, 56, 20, "#ffab79");
   text("Undo", 447, 258, 12);
-  hit(417, 245, 63, 25, () => g.undo());
+  hit(417, 239, 63, 31, () => g.undo());
 }
 function drawBar(time: number) {
   const party = g.atBar;
@@ -651,9 +701,11 @@ function draw(time: number) {
         0,
         seconds,
       );
-    badge(61, y - 4, "×" + p.size, p.fast, 18);
+    const selected = g.selected === p;
+    badge(61, y - 4, "×" + p.size, p.fast || selected, 22);
+    if (selected) badge(41, y + 11, "Selected", true, 48);
     if (p.fast) text("!", 18, y - 5, 16, gold);
-    patience(40, y + 11, p.patience);
+    if (!selected) patience(40, y + 11, p.patience);
     hit(5, y - 21, 75, 42, () => g.select(i));
   });
   if (!g.started) arrow(36, 77 + Math.sin(time * 4) * 2);
