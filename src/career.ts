@@ -84,9 +84,23 @@ export type Career = ReturnType<typeof newCareer>;
 export type Equipment = Omit<Career, "coins" | "completed">;
 export const nextLevel = (career: Career) =>
   Math.min(career.completed, shifts.length - 1);
+export function canStartShift(c: Career, level: number) {
+  const shift = shifts[level];
+  if (!shift) return false;
+  // Completed shifts stay available even if an old save has fewer tables.
+  return (
+    level < c.completed || (level === c.completed && c.tables >= shift.tables)
+  );
+}
 export const wage = 35;
 export const coffeeRefillSeconds = 30;
 export const earnings = (tips: number) => wage + Math.floor(tips / 10);
+export function completeShift(c: Career, level: number, tips: number) {
+  const earned = earnings(tips);
+  c.coins += earned;
+  c.completed = Math.max(c.completed, level + 1);
+  return earned;
+}
 export const patienceRates = [1.2, 2.8, 3.1, 3.4, 3.6, 4, 4.2, 4.4];
 
 const equipment = [
@@ -151,12 +165,6 @@ const tables = [
   { after: 6, cost: 70 },
 ];
 
-// A paid fallback when upgrades leave the next shift short on seating.
-export function replayLevel(c: Career) {
-  return shifts.findLastIndex(
-    (s, i) => i < c.completed && s.tables <= c.tables,
-  );
-}
 export function furnish(
   c: Career,
   choice: Accent | "Bar" | number,

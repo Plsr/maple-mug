@@ -3,6 +3,9 @@ import assert from "node:assert/strict";
 import { Game } from "../src/game.ts";
 import {
   newCareer,
+  canStartShift,
+  completeShift,
+  nextLevel,
   furnish,
   purchase,
   earnings,
@@ -16,15 +19,65 @@ test("guaranteed wages support all eight shifts even without tips", () => {
   assert.equal(purchase(c, "tables"), false);
   for (const [level, shift] of shifts.entries()) {
     assert.equal(c.tables, shift.tables);
+    assert.ok(canStartShift(c, level));
     const game = new Game(level, c);
     assert.equal(game.tables.filter((_, i) => game.open(i)).length, c.tables);
 
-    c.completed++;
-    c.coins += earnings(0);
-    for (const id of ["tables"]) purchase(c, id);
+    completeShift(c, level, 0);
+    purchase(c, "tables");
     assert.ok(c.coins >= 0);
   }
   assert.equal(c.tables, 4);
+});
+
+test("new shifts require their tables and cannot be skipped", () => {
+  const c = newCareer();
+  for (const [level, required] of [1, 2, 2, 3, 3, 3, 4, 4].entries()) {
+    c.completed = level;
+    for (const tables of [1, 2, 3, 4]) {
+      c.tables = tables;
+      assert.equal(canStartShift(c, level), c.tables >= required);
+      assert.equal(canStartShift(c, level + 1), false);
+    }
+  }
+  for (const invalid of [-1, 1.5, shifts.length])
+    assert.equal(canStartShift(c, invalid), false);
+});
+
+test("every completed shift pays wages and tips without changing progress", () => {
+  for (let completed = 1; completed <= shifts.length; completed++) {
+    const c = { ...newCareer(), completed, tables: 4, coins: 5 };
+    const next = nextLevel(c);
+    for (let level = 0; level < completed; level++) {
+      assert.ok(canStartShift(c, level));
+      const before = c.coins;
+      assert.equal(completeShift(c, level, 49), 39);
+      assert.equal(c.coins, before + 39);
+      assert.equal(c.completed, completed);
+      assert.equal(nextLevel(c), next);
+    }
+  }
+});
+
+test("paid replays can fund the required table after spending all coins", () => {
+  for (const [completed, tables] of [
+    [1, 1],
+    [3, 2],
+    [6, 3],
+  ]) {
+    const c = { ...newCareer(), completed, tables };
+    assert.equal(canStartShift(c, completed), false);
+    assert.equal(purchase(c, "tables"), false);
+    const replays = tables === 1 ? 1 : 2;
+    for (let i = 0; i < replays; i++) {
+      assert.ok(canStartShift(c, 0));
+      completeShift(c, 0, 0);
+    }
+    assert.equal(canStartShift(c, completed), false);
+    assert.ok(purchase(c, "tables"));
+    assert.ok(canStartShift(c, completed));
+    assert.equal(c.coins, 0);
+  }
 });
 
 test("upgrades can spend the entire balance without a table reservation", () => {
@@ -410,7 +463,7 @@ test("reader halves payment to half a second and stays purchased after reload", 
   assert.equal(g.served, 1);
 });
 
-test("v4 players can spend everything and play short-handed or replay", () => {
+test("v4 players keep every replay even with too few tables for a new shift", () => {
   const s = fresh();
   const old = JSON.parse(encode(s));
   old.version = 4;
@@ -422,14 +475,16 @@ test("v4 players can spend everything and play short-handed or replay", () => {
   assert.equal(migrated.career.reader, false);
   assert.ok(purchase(migrated.career, "roof"));
   assert.equal(migrated.career.coins, 0);
-  const g = decode(encode(migrated)).game;
-  assert.equal(g.level, 3);
-  g.arrive();
-  assert.ok(g.fits(0, g.line[1]));
-  migrated.game = new Game(0, migrated.career);
+  assert.equal(canStartShift(migrated.career, 3), false);
+  for (const level of [0, 1, 2])
+    assert.ok(canStartShift(migrated.career, level));
+  migrated.game = new Game(2, migrated.career);
   const replay = decode(encode(migrated));
-  assert.equal(replay.game.level, 0);
+  assert.equal(replay.game.level, 2);
+  completeShift(replay.career, replay.game.level, 0);
+  assert.equal(replay.career.coins, 35);
   assert.equal(replay.career.completed, 3);
+  assert.equal(canStartShift(replay.career, 3), false);
 });
 
 test("queued service cannot reserve a second coffee during refill", () => {
