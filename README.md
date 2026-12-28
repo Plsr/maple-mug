@@ -19,3 +19,9 @@ Vercel builds the repository root with the Vite preset, Node.js 22.x and `npm ru
 To run the browser check against a deployed build, use `GAME_URL=https://maple-mug.vercel.app npm run check`.
 
 The original instrumental “Maple Morning” starts on the first tap. Use the speaker to mute all audio or pause the game and tap **Music on** to turn off just the soundtrack.
+
+## Play from your home screen
+
+Open [Maple & Mug](https://maple-mug.vercel.app) in Safari on iPhone or iPad and choose Share → Add to Home Screen. Enable **Open as Web App** if shown. In Chrome on Android, choose Add to Home screen → Install from the menu.
+
+Launch from the mug icon and rotate to landscape if needed. The game requests fullscreen mode. Some devices still show system controls. An internet connection is required.

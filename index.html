@@ -6,6 +6,13 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
+    <link rel="icon" href="/favicon.ico" sizes="16x16 32x32" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <meta name="theme-color" content="#20534c" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Maple &amp; Mug" />
     <title>Maple &amp; Mug · Café</title>
     <style>
       * {
@@ -13,6 +20,9 @@
       }
       body {
         margin: 0;
+        --side: max(env(safe-area-inset-left), env(safe-area-inset-right));
+        --height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+        padding: env(safe-area-inset-top) var(--side) env(safe-area-inset-bottom);
         background: #241727;
         overflow: hidden;
         height: 100dvh;
@@ -23,7 +33,7 @@
       }
       canvas {
         display: block;
-        width: min(100vw, 177.77778dvh);
+        width: min(100vw - 2 * var(--side), var(--height) * 16 / 9);
         height: auto;
         image-rendering: pixelated;
       }
