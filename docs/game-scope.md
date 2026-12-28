@@ -27,13 +27,13 @@ These are editable defaults for the first playtest. Numbers continue from the in
 
 | Question | Decision and reason |
 | --- | --- |
-| 13. How do groups order? | C · One ticket, tray, bill and cleanup per party. Larger groups take longer and pay more, keeping interactions manageable on touchscreens. |
-| 14. How long do tasks take? | For a party of N, reading takes 1 + 0.5N seconds, cooking 2 + 0.7N and eating 3 + N. The kitchen cooks orders in parallel so the player can focus on the floor. |
-| 15. What can the server carry? | Two slots, one item per slot. Each ticket and meal is tied to a table. A kitchen visit submits all tickets and picks up ready meals in table order until full. Clearing frees the table immediately. One sink visit drops all dishes. |
+| 13. How do groups order? | C · One dish, ticket, bill and cleanup per party. Each party chooses a burger, pizza, salad or cake. Active orders have distinct pictures. Larger groups take longer and pay more, keeping interactions manageable on touchscreens. |
+| 14. How long do tasks take? | For a party of N, reading takes 1 + 0.5N seconds, cooking 2 + 0.7N and eating 3 + N. The chef cooks one dish at a time in ticket submission order. |
+| 15. What can the server carry? | Two slots, one item per slot. A kitchen visit submits all tickets and collects the oldest ready meals first until full. Match the highlighted meal to the table picture or tap another meal to select it. Wrong deliveries keep the meal and earn no points. Clearing takes 1.25 seconds. One sink visit drops all dishes. |
 | 16. How does routing work? | Use a central aisle with a cross aisle at the counter. Actions resolve on arrival. Invalid requests show a hint and preserve the current route. Assigning a party reserves its table immediately. Tap a selected party again to cancel selection. |
 | 17. How does patience work? | Each party starts at 100. Lose 1.2 per second in shift 1, then 1.9. Only waiting in line or for service costs patience. Walking, reading, cooking and eating are safe. At zero, the group leaves, its items disappear and the score falls by 30 with a floor of zero. |
 | 18. How are guests different? | In shift 3 every third party starting with the second is impatient, marked !. They lose 3.5 per second and tip double. This creates a reason to seat guests out of order. |
-| 19. What is the recovery tool? | Coffee unlocks in shift 3. Carry at most one. Give it to a seated party reading, ordering, awaiting kitchen service or requesting payment for up to 38 patience. Coffee takes priority at eligible tables. |
+| 19. What is the recovery tool? | Coffee unlocks in shift 3. Carry at most one. Give it to a seated party reading, ordering, awaiting kitchen service or requesting payment for up to 38 patience. Coffee takes priority unless matching a meal at a table waiting for food. |
 | 20. How is service scored? | Taking an order, serving a meal, collecting payment and clearing earn 10 each before chains. Payment adds 35 per guest and a tip of 30% of remaining patience rounded to the nearest integer, doubled for impatient guests. |
 | 21. How do chains work? | From shift 2, repeating a scored task increases its multiplier to a maximum of 4×. Changing scored tasks resets it to 1×. Station visits and seating preserve it. This rewards planning without requiring an action queue. |
 | 22. When does time run? | Seat the first party to start. Fixed arrivals make retries comparable. Help, pause, portrait orientation and a hidden tab suspend play. Returning from a hidden tab requires resuming. |

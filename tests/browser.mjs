@@ -66,23 +66,33 @@ try {
   await see("Tap table 1 to take the order");
   await page.screenshot({ path: "/tmp/order.png" });
   await tap(174, 135);
-  await see("Ticket 1");
+
   await see("Kitchen • Send tickets");
   await tap(306, 14);
   await see("TIP");
-  await see("Tap Kitchen to send the order for table 1");
+  const dish = await page.evaluate(() =>
+    window.labels
+      .findLast(
+        (s) =>
+          s.startsWith("Tap Kitchen to send the ") && s.endsWith(" ticket"),
+      )
+      ?.split(" ")
+      .at(-2),
+  );
+  assert.ok(["Burger", "Salad", "Cake", "Pizza"].includes(dish));
   await tap(174, 135);
   await see("Tap Kitchen to send the ticket");
   await tap(260, 80);
   await see("Cooking");
-  await see("Kitchen • Pick up 1");
+  await see("Kitchen • Pick up " + dish);
   await see("At kitchen");
   await page.screenshot({ path: "/tmp/mm-kitchen.png" });
   await tap(174, 135);
   await see("Tap Kitchen to pick up the meal");
   await tap(264, 49);
-  await see("Meal 1");
-  await see("Serve meal");
+  await see(dish);
+  await see("Match " + dish + " to its picture at a table");
+  await page.screenshot({ path: "/tmp/mm-match.png" });
   await tap(174, 135);
   await see("Eating");
   await see("Collect bill");

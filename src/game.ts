@@ -17,12 +17,15 @@ export const stations = { Kitchen: 264, Sink: 409, Coffee: 124 };
 type Station = keyof typeof stations;
 type Point = { x: number; y: number };
 type Party = { id: number; size: number; fast: boolean; patience: number };
+export const menu = ["Burger", "Pizza", "Salad", "Cake"] as const;
+export type Dish = (typeof menu)[number];
 type Phase =
   | "Empty"
   | "Walking"
   | "Reading"
   | "Order"
   | "Ticket"
+  | "Queued"
   | "Cooking"
   | "Ready"
   | "Serve"
@@ -36,14 +39,16 @@ export type Table = Point & {
   time: number;
   duration: number;
   party?: Party;
+  dish?: Dish;
   from: number;
 };
-export type Item = {
-  type: "Ticket" | "Meal" | "Dishes" | "Coffee";
-  table: number;
-};
+type Meal = { type: "Meal"; dish: Dish; table: number };
+export type Item =
+  | Meal
+  | { type: "Ticket"; dish: Dish; table: number }
+  | { type: "Dishes" | "Coffee"; table: number };
 export type Target = Station | number;
-const tasks = ["Order", "Serve", "Pay", "Clear"];
+const tasks = ["Order", "Pay", "Clear"];
 export class Game {
   level: number;
   shift: (typeof shifts)[number];
@@ -59,6 +64,11 @@ export class Game {
   }));
   selected?: Party;
   hands: Item[] = [];
+  // Table indices in submission order, independent of seating position.
+  private kitchen: number[] = [];
+  private ready: number[] = [];
+  private choices: Dish[] = [];
+  private selectedMeal?: Meal;
   server = { x: 264, y: 177 };
   target?: Target;
   route: Point[] = [];
@@ -82,6 +92,36 @@ export class Game {
     this.level = level;
     this.shift = shifts[level];
     this.arrive();
+  }
+  private chooseDish(): Dish {
+    // A shuffled menu gives variety without two live orders looking identical.
+    const available = (dish: Dish) => !this.tables.some((t) => t.dish === dish);
+    if (!this.choices.some(available))
+      this.choices = [...menu].filter(available);
+    const options = this.choices.filter(available);
+    const dish = options[Math.floor(Math.random() * options.length)];
+    this.choices.splice(this.choices.indexOf(dish), 1);
+    return dish;
+  }
+  get activeMeal() {
+    return (
+      this.selectedMeal ??
+      this.hands.find((item): item is Meal => item.type === "Meal")
+    );
+  }
+  selectMeal(meal: Meal) {
+    if (this.hands.includes(meal)) this.selectedMeal = meal;
+  }
+  private startCooking() {
+    if (!this.kitchen.length) return;
+    const t = this.tables[this.kitchen[0]];
+    this.set(t, "Cooking", 2 + t.party!.size * 0.7);
+  }
+  private cancelOrder(i: number) {
+    this.kitchen = this.kitchen.filter((index) => index !== i);
+    this.ready = this.ready.filter((index) => index !== i);
+    this.drop("Ticket", i);
+    this.drop("Meal", i);
   }
   arrive() {
     const id = this.arrivals++;
@@ -109,6 +149,8 @@ export class Game {
     return i < 2 || this.level > 0;
   }
   set(t: Table, phase: Phase, time = 0) {
+    if (phase === "Order") t.dish ??= this.chooseDish();
+    if (phase === "Empty" || phase === "Clear") t.dish = undefined;
     t.phase = phase;
     t.time = t.duration = time;
   }
@@ -120,14 +162,14 @@ export class Game {
     return !!this.selected && this.fits(i, this.selected);
   }
   get readyMeals() {
-    return this.tables.flatMap((t, i) => (t.phase === "Ready" ? [i + 1] : []));
+    return this.ready.map((i) => this.tables[i].dish!);
   }
   get canCollect() {
-    return this.free > 0 && this.readyMeals.length > 0;
+    return this.free > 0 && this.ready.length > 0;
   }
   get fullHint() {
     const meal = this.hands.find((h) => h.type === "Meal");
-    if (meal) return "Hands full • Serve table " + (meal.table + 1) + " first";
+    if (meal) return "Hands full • Match the highlighted meal first";
     if (this.has("Ticket")) return "Hands full • Send tickets at Kitchen";
     return "Hands full • Take dishes to Sink";
   }
@@ -147,6 +189,11 @@ export class Game {
   action(i: number) {
     const t = this.tables[i];
     if (
+      this.activeMeal &&
+      ["Queued", "Cooking", "Ready", "Serve"].includes(t.phase)
+    )
+      return "Serve";
+    if (
       this.has("Coffee") &&
       t.party &&
       !["Walking", "Clear", "Clearing", "Eating", "Serve"].includes(t.phase)
@@ -162,6 +209,8 @@ export class Game {
         return "Tap Kitchen to send the ticket";
       case "Ready":
         return this.free ? "Tap Kitchen to pick up the meal" : this.fullHint;
+      case "Queued":
+        return "Order queued • The chef cooks one dish at a time";
       case "Cooking":
         return "Still cooking • Pick up at Kitchen when ready";
       case "Eating":
@@ -227,6 +276,8 @@ export class Game {
     this.hands = this.hands.filter(
       (h) => h.type !== type || (i !== undefined && h.table !== i),
     );
+    if (this.selectedMeal && !this.hands.includes(this.selectedMeal))
+      this.selectedMeal = undefined;
   }
   interact(dest: Target) {
     if (dest === "Sink") {
@@ -238,24 +289,32 @@ export class Game {
       return;
     }
     if (dest === "Kitchen") {
-      for (const h of this.hands)
-        if (h.type === "Ticket") {
-          const t = this.tables[h.table];
-          this.set(t, "Cooking", 2 + t.party!.size * 0.7);
-        }
+      for (const h of this.hands) {
+        if (h.type !== "Ticket") continue;
+        this.set(this.tables[h.table], "Queued");
+        this.kitchen.push(h.table);
+        if (this.kitchen.length === 1) this.startCooking();
+      }
       this.drop("Ticket");
-      this.tables.forEach((t, i) => {
-        if (this.free && t.phase === "Ready") {
-          this.set(t, "Serve");
-          this.hands.push({ type: "Meal", table: i });
-        }
-      });
+      while (this.free && this.ready.length) {
+        const table = this.ready.shift()!;
+        const t = this.tables[table];
+        this.set(t, "Serve");
+        this.hands.push({ type: "Meal", dish: t.dish!, table });
+      }
       return;
     }
     const t = this.tables[dest],
       p = t.party,
       a = this.action(dest);
     if (!p || !a) return;
+    if (
+      a === "Serve" &&
+      (t.phase !== "Serve" || t.dish !== this.activeMeal?.dish)
+    ) {
+      this.message("Wrong dish • They ordered " + t.dish + ". Try again!");
+      return;
+    }
     if (a === "Coffee") {
       this.drop("Coffee");
       p.patience = Math.min(100, p.patience + 38);
@@ -278,11 +337,12 @@ export class Game {
     }
     let points = 10 * Math.max(1, this.chain);
     if (a === "Order") {
-      this.hands.push({ type: "Ticket", table: dest });
+      this.hands.push({ type: "Ticket", dish: t.dish!, table: dest });
       this.set(t, "Ticket");
     }
     if (a === "Serve") {
       this.drop("Meal", dest);
+      this.ttl = 0;
       this.set(t, "Eating", 3 + p.size);
     }
     if (a === "Pay") {
@@ -327,6 +387,7 @@ export class Game {
     )
       this.arrive();
     this.line = this.line.filter((p) => !this.decay(p, dt));
+    // Start the next order after the tick so table position cannot change cook time.
     this.tables.forEach((t, i) => {
       if (!t.party) return;
       if (t.time > 0) {
@@ -337,11 +398,14 @@ export class Game {
           else if (t.phase === "Reading") this.set(t, "Order");
           else if (t.phase === "Eating") this.set(t, "Pay");
           else if (t.phase === "Clearing") this.completeService(i, "Clear");
-          else if (t.phase === "Cooking") this.set(t, "Ready");
+          else if (t.phase === "Cooking") {
+            this.set(t, "Ready");
+            this.kitchen.shift();
+            this.ready.push(i);
+          }
         }
       } else if (t.phase !== "Clear" && this.decay(t.party, dt)) {
-        this.drop("Ticket", i);
-        this.drop("Meal", i);
+        this.cancelOrder(i);
         if (this.target === i) {
           this.target = undefined;
           this.route = [];
@@ -350,6 +414,8 @@ export class Game {
         t.party = undefined;
       }
     });
+    if (this.kitchen.length && this.tables[this.kitchen[0]].phase === "Queued")
+      this.startCooking();
     const next = this.route[0];
     if (next) {
       const s = this.server,

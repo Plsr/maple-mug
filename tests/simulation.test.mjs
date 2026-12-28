@@ -41,7 +41,7 @@ test("new valid destination replaces the old one; repeated actions score a chain
   tick(g, 1);
   assert.equal(g.score, 30);
   g.send("Kitchen");
-  tick(g, 6);
+  tick(g, 10);
   g.send("Kitchen");
   tick(g, 1);
   assert.deepEqual(
@@ -95,7 +95,8 @@ for (const level of [0, 1, 2])
       }
       if (!g.route.length) {
         const find = (phase) => g.tables.findIndex((t) => t.phase === phase);
-        if (find("Serve") >= 0) g.send(find("Serve"));
+        if (g.activeMeal)
+          g.send(g.tables.findIndex((t) => t.dish === g.activeMeal.dish));
         else if (find("Pay") >= 0) g.send(find("Pay"));
         else if (g.free && find("Clear") >= 0) g.send(find("Clear"));
         else if (g.free && find("Order") >= 0) g.send(find("Order"));
@@ -169,16 +170,133 @@ test("full hands point to a usable destination before taking another order or me
   assert.match(g.notice, /Kitchen/);
   assert.equal(g.target, undefined);
   g.send("Kitchen");
-  tick(g, 7);
-  assert.deepEqual(g.readyMeals, [1, 2]);
+  tick(g, 10);
+  assert.deepEqual(g.readyMeals, [g.tables[0].dish, g.tables[1].dish]);
   assert.equal(g.canCollect, true);
   g.send("Kitchen");
   tick(g, 1);
   g.send(2);
-  assert.match(g.notice, /Serve table 1/);
+  assert.match(g.notice, /Match the highlighted meal/);
   g.send(0);
   tick(g, 1);
   assert.equal(g.needsSpace(2), false);
   g.send(2);
   assert.equal(g.target, 2);
+});
+
+function twoOrders() {
+  const g = new Game(1);
+  g.arrive();
+  seat(g, 0);
+  seat(g, 1);
+  tick(g, 6);
+  // Submit the larger party first, in reverse table order.
+  for (const i of [1, 0]) {
+    g.send(i);
+    tick(g, 1);
+  }
+  assert.notEqual(g.tables[1].dish, g.tables[0].dish);
+  assert.deepEqual(
+    g.hands.map((h) => h.dish),
+    [g.tables[1].dish, g.tables[0].dish],
+  );
+  g.send("Kitchen");
+  tick(g, 1);
+  return g;
+}
+
+test("kitchen cooks and releases in ticket order even when both plates wait for pickup", () => {
+  const g = twoOrders();
+  const [second, first] = g.tables;
+  assert.equal(first.phase, "Cooking");
+  assert.equal(second.phase, "Queued");
+  tick(g, 5);
+  assert.deepEqual(g.readyMeals, [first.dish]);
+  assert.equal(second.phase, "Cooking");
+  tick(g, 4);
+  g.send("Kitchen");
+  tick(g, 1);
+  assert.deepEqual(
+    g.hands.map((h) => h.dish),
+    [first.dish, second.dish],
+  );
+  assert.equal(g.activeMeal.dish, first.dish);
+  const score = g.score;
+  g.send(0);
+  tick(g, 1);
+  assert.match(g.notice, /Wrong dish/);
+  assert.equal(g.score, score);
+  assert.equal(g.hands.length, 2);
+  assert.equal(second.phase, "Serve");
+  g.selectMeal(g.hands[1]);
+  g.send(0);
+  tick(g, 1);
+  assert.equal(second.phase, "Eating");
+  assert.equal(g.activeMeal.dish, first.dish);
+  g.send(1);
+  tick(g, 1);
+  assert.equal(first.phase, "Eating");
+  assert.equal(g.hands.length, 0);
+});
+
+test("wrong delivery to a cooking table keeps the plate and the kitchen timer", () => {
+  const g = twoOrders();
+  tick(g, 5);
+  g.send("Kitchen");
+  tick(g, 0.2);
+  assert.equal(g.action(0), g.action(1));
+  assert.equal(g.action(0), "Serve");
+  const meal = g.activeMeal;
+  g.send(0);
+  tick(g, 0.6);
+  assert.match(g.notice, /Wrong dish/);
+  assert.equal(g.activeMeal, meal);
+  assert.equal(g.tables[0].phase, "Cooking");
+  tick(g, 3);
+  assert.deepEqual(g.readyMeals, [g.tables[0].dish]);
+});
+
+test("walkouts release queued, plated and carried orders", () => {
+  const g = twoOrders();
+  g.tables[0].party.patience = 0.01;
+  tick(g, 6);
+  assert.deepEqual(g.readyMeals, [g.tables[1].dish]);
+  g.tables[1].party.patience = 0.01;
+  tick(g, 1);
+  assert.deepEqual(g.readyMeals, []);
+  const other = twoOrders();
+  tick(other, 10);
+  other.interact("Kitchen");
+  other.selectMeal(other.hands[1]);
+  other.tables[0].party.patience = 0.01;
+  tick(other, 1);
+  assert.equal(other.hands.length, 1);
+  assert.equal(other.activeMeal.dish, other.tables[1].dish);
+});
+
+test("one free slot takes only the earliest plate and leaves the next ready", () => {
+  const g = twoOrders();
+  tick(g, 10);
+  g.hands.push({ type: "Dishes", table: 2 });
+  g.interact("Kitchen");
+  assert.equal(g.free, 0);
+  assert.equal(g.activeMeal.dish, g.tables[1].dish);
+  assert.deepEqual(g.readyMeals, [g.tables[0].dish]);
+  g.interact(1);
+  g.interact("Kitchen");
+  assert.equal(g.activeMeal.dish, g.tables[0].dish);
+  assert.equal(g.readyMeals.length, 0);
+});
+
+test("four simultaneous orders show four distinct dishes", () => {
+  const g = new Game(1);
+  for (let i = 0; i < 4; i++) {
+    if (i > 0) g.arrive();
+    seat(g, i);
+  }
+  tick(g, 6);
+  assert.deepEqual(
+    new Set(g.tables.map((t) => t.dish)),
+    new Set(["Burger", "Cake", "Pizza", "Salad"]),
+  );
 });

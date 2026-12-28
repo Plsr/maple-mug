@@ -1,3 +1,4 @@
+import type { Dish } from "./game.ts";
 import { seatPosition } from "./departures.ts";
 // Artwork uses a 480 × 270 grid. Text gets two physical pixels per grid unit.
 export let c: CanvasRenderingContext2D;
@@ -488,7 +489,7 @@ export function table(
 
 // Shared silhouettes for table requests, the tray and the service counters.
 export type ServiceIcon =
-  "Ticket" | "Meal" | "Dishes" | "Coffee" | "Menu" | "Coins" | "Clock" | "Pot";
+  "Ticket" | Dish | "Dishes" | "Coffee" | "Menu" | "Coins" | "Clock" | "Pot";
 export function serviceIcon(x: number, y: number, kind: ServiceIcon) {
   const white = "#fffbea",
     blue = "#86bdc3";
@@ -499,7 +500,7 @@ export function serviceIcon(x: number, y: number, kind: ServiceIcon) {
       for (let j = 0; j < 3; j++)
         r(x - 3, y - 1 + j * 2, j === 2 ? 3 : 6, 1, ink);
       break;
-    case "Meal":
+    case "Burger":
       oval(x, y + 1, 16, 6, ink);
       oval(x, y + 1, 14, 4, white);
       box(x - 6, y - 4, 12, 8, "#e8592e");
@@ -509,6 +510,71 @@ export function serviceIcon(x: number, y: number, kind: ServiceIcon) {
       r(x - 4, y + 1, 8, 1, "#88bb46");
       r(x - 1, y - 6, 3, 3, "#398550");
       r(x + 2, y - 5, 2, 2, "#398550");
+      break;
+    case "Pizza":
+      sprite(
+        x - 8,
+        y - 6,
+        [
+          "..000000000000..",
+          ".01111111111110.",
+          ".01222222222210.",
+          ".03334433334330.",
+          "..034443334430..",
+          "..033433333330..",
+          "...0333353330...",
+          "...0333444330...",
+          "....03344330....",
+          "....0353330.....",
+          ".....03330......",
+          "......030.......",
+          ".......0........",
+        ],
+        [ink, "#bc5327", "#ff9637", "#ffe14e", "#d92829", pine],
+      );
+      break;
+    case "Salad":
+      sprite(
+        x - 8,
+        y - 6,
+        [
+          "......000.......",
+          "...0001210.00...",
+          "..012012100210..",
+          ".0112212121210..",
+          ".01213321122330.",
+          "..0213322121330.",
+          ".00000000000000.",
+          ".04444444444440.",
+          "..054444444450..",
+          "..055444444550..",
+          "...0555555550...",
+          "....00000000....",
+        ],
+        [ink, "#2cab53", "#b0ec52", "#ff5037", white, "#449bc4"],
+      );
+      break;
+    case "Cake":
+      sprite(
+        x - 8,
+        y - 6,
+        [
+          ".........00.....",
+          "........010.....",
+          ".......02220....",
+          "......023220....",
+          "....0002222000..",
+          "..0333333333340.",
+          ".03334333343340.",
+          ".04444444444440.",
+          ".05555555555550.",
+          ".03333333333330.",
+          ".04444444444440.",
+          ".05555555555550.",
+          ".00000000000000.",
+        ],
+        [ink, pine, "#e12138", white, "#ff91bd", "#b73366"],
+      );
       break;
     case "Dishes":
       for (const row of [3, 0, -3]) {

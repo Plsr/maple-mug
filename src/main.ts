@@ -193,9 +193,9 @@ function arrow(x: number, y: number) {
 function itemHint(item: Item) {
   switch (item.type) {
     case "Ticket":
-      return "Tap Kitchen to send the order for table " + (item.table + 1);
+      return "Tap Kitchen to send the " + item.dish + " ticket";
     case "Meal":
-      return "Tap table " + (item.table + 1) + " to serve the meal";
+      return "Match " + item.dish + " to its picture at a table";
     case "Dishes":
       return "Tap Sink to drop off dirty dishes";
     case "Coffee":
@@ -223,16 +223,19 @@ function hud() {
       x = 282 + i * 51;
     box(x, 6, 49, 17, h ? cream : "#5e3030");
     if (h) {
-      hit(x, 2, 50, 27, () =>
+      if (h.type === "Meal" && h === g.activeMeal) box(x, 6, 49, 17, gold);
+      hit(x, 2, 50, 27, () => {
+        if (h.type === "Meal") g.selectMeal(h);
         g.message(
           g.selected
             ? "Tap the selected party again to cancel seating"
             : itemHint(h),
-        ),
-      );
-      serviceIcon(x + 10, 14, h.type);
-      const numbered = h.type === "Ticket" || h.type === "Meal";
-      text(h.type + (numbered ? " " + (h.table + 1) : ""), x + 33, 14, 10);
+        );
+      });
+      serviceIcon(x + 10, 14, h.type === "Meal" ? h.dish : h.type);
+      if (h.type === "Ticket") {
+        serviceIcon(x + 33, 14, h.dish);
+      } else text(h.type === "Meal" ? h.dish : h.type, x + 33, 14, 11);
     } else {
       // empty carrying slot
       oval(x + 24, 14, 18, 4, "#c18055");
@@ -269,7 +272,14 @@ function hint() {
       (typeof g.target === "number" ? "table " + (g.target + 1) : g.target) +
       "…"
     );
-  for (const type of ["Meal", "Ticket", "Dishes", "Coffee"]) {
+  if (g.activeMeal)
+    return (
+      itemHint(g.activeMeal) +
+      (g.hands.every((h) => h.type === "Meal") && !g.free
+        ? " • Tap a meal to switch"
+        : "")
+    );
+  for (const type of ["Ticket", "Dishes", "Coffee"]) {
     const item = g.hands.find((h) => h.type === type);
     if (
       item &&
@@ -278,7 +288,9 @@ function hint() {
       return itemHint(item);
   }
   if (g.canCollect)
-    return "Tap Kitchen to pick up the meal for table " + g.readyMeals[0];
+    return (
+      "Tap Kitchen to pick up " + g.readyMeals.slice(0, g.free).join(" and ")
+    );
   for (const [phase, verb] of [
     ["Order", "take the order"],
     ["Pay", "collect payment"],
@@ -306,10 +318,11 @@ const requests: Record<
   Reading: ["Menu", "Reading"],
   Order: ["Ticket", "Take order"],
   Ticket: ["Ticket", "To kitchen"],
+  Queued: ["Clock", "Queued"],
   Cooking: ["Pot", "Cooking"],
-  Ready: ["Meal", "At kitchen"],
-  Serve: ["Meal", "Serve meal"],
-  Eating: ["Meal", "Eating"],
+  Ready: ["Pot", "At kitchen"],
+  Serve: ["Pot", "Waiting"],
+  Eating: ["Menu", "Eating"],
   Pay: ["Coins", "Collect bill"],
   Clear: ["Dishes", "Clear table"],
   Clearing: ["Dishes", "Clearing"],
@@ -378,12 +391,14 @@ function dining(t: Table, i: number, time: number) {
     }
     const action = g.action(i);
     const [icon, label] = requests[action === "Coffee" ? "Coffee" : phase];
+    const matching = action === "Serve";
+    const dish = t.dish;
     const blocked = g.needsSpace(i);
     sign(
       x,
       y - 26,
-      icon,
-      blocked ? "Hands full" : label,
+      dish ?? icon,
+      matching ? dish! : blocked ? "Hands full" : label,
       !!action && !blocked && !g.selected && g.clearing === -1,
       i + 1,
     );
@@ -391,7 +406,8 @@ function dining(t: Table, i: number, time: number) {
       patience(x, y + 16, p.patience);
       if (p.fast) badge(x + 50, y - 26, "!", true, 12);
     }
-    if (t.time > 0) bar(x - 20, y - 16, 40, 1 - t.time / t.duration, "#91cd65");
+    if (t.time > 0 && !matching)
+      bar(x - 20, y - 16, 40, 1 - t.time / t.duration, "#91cd65");
     if (phase === "Clearing") {
       const progress = 1 - t.time / t.duration;
       const lift = Math.max(0, (progress - 0.4) / 0.6);
@@ -400,12 +416,8 @@ function dining(t: Table, i: number, time: number) {
         y - 2 + 5 * lift - 8 * Math.sin(lift * Math.PI),
         "Dishes",
       );
-    } else if (
-      phase === "Eating" ||
-      phase === "Clear" ||
-      phase === "Pay" ||
-      phase === "Reading"
-    )
+    } else if (phase === "Eating" && dish) serviceIcon(x, y - 2, dish);
+    else if (phase === "Clear" || phase === "Pay" || phase === "Reading")
       serviceIcon(x, y - 2, icon);
   }
   hit(x - 51, y - 35, 102, 66, () => g.send(i));
@@ -422,8 +434,9 @@ function counters() {
         ];
       else if (g.canCollect)
         request = [
-          "Meal",
-          "Pick up " + g.readyMeals.slice(0, g.free).join(" + "),
+          g.readyMeals[0],
+          "Pick up " +
+            (g.free > 1 && g.readyMeals.length > 1 ? "both" : g.readyMeals[0]),
         ];
     }
     if (station === "Sink" && g.has("Dishes"))
@@ -489,7 +502,11 @@ function draw(time: number) {
     const w = g.hands.length * 16;
     box(x - w / 2 - 2, y - 5, w + 4, 4, "#cd8750");
     g.hands.forEach((h, i) =>
-      serviceIcon(x - w / 2 + 8 + i * 16, y - 10, h.type),
+      serviceIcon(
+        x - w / 2 + 8 + i * 16,
+        y - 10,
+        h.type === "Meal" ? h.dish : h.type,
+      ),
     );
   }
   for (const f of floats) {
@@ -549,8 +566,8 @@ function overlay() {
       "Tap a party, then a fitting table. Guests walk alone.",
       "Gold signs show where to tap. Green signs show progress.",
       "Send tickets at Kitchen. Pick up meals there too.",
-      "Serve the matching number. Collect bill, clear, then Sink.",
-      "Tap a carried item for a hint. You have two hands.",
+      "Match the gold tray dish to its picture at a table.",
+      "Tap a meal to switch. Collect bills, clear, then Sink.",
       "Shift 2: repeat a task for bonus points.",
       "Shift 3: tap Coffee, then a waiting seated guest.",
     ];
