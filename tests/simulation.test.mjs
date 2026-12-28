@@ -148,42 +148,69 @@ test("coffee restores patience; expired orders release hands", () => {
   tick(g, 1);
   assert.equal(g.free, 2);
 });
-for (const level of shifts.keys())
-  test("shift " + (level + 1) + " can be won through normal actions", () => {
-    const g = new Game(level);
-    for (let i = 0; i < 1200 && !g.done; i++) {
-      for (let j = g.line.length - 1; j >= 0; j--) {
-        const k = [0, 2, 1, 3].find(
-          (k) =>
-            g.open(k) &&
-            !g.tables[k].party &&
-            g.tables[k].capacity >= g.line[j].size,
-        );
-        if (k !== undefined) seat(g, k, j);
-      }
-      if (!g.stops.length && g.busyTable === -1) {
-        const find = (phase) => g.tables.findIndex((t) => t.phase === phase);
-        if (g.activeMeal)
-          g.send(g.tables.findIndex((t) => t.dish === g.activeMeal.dish));
-        else if (find("Pay") >= 0) g.send(find("Pay"));
-        else if (g.free && find("Clear") >= 0) g.send(find("Clear"));
-        else if (g.free && find("Order") >= 0) g.send(find("Order"));
-        else if (g.has("Ticket") || (g.free && find("Ready") >= 0))
-          g.send("Kitchen");
-        else if (g.has("Dishes")) g.send("Sink");
-      }
-      tick(g, 0.25);
-      assert.ok(g.free >= 0);
+function playShift(level, tables, step) {
+  const g = new Game(level);
+  g.equipment.tables = tables;
+  for (let i = 0; i < 1200 && !g.done; i++) {
+    for (let j = g.line.length - 1; j >= 0; j--) {
+      const k = [0, 2, 1, 3].find(
+        (k) =>
+          g.open(k) &&
+          !g.tables[k].party &&
+          g.tables[k].capacity >= g.line[j].size,
+      );
+      if (k !== undefined) seat(g, k, j);
     }
-    assert.ok(g.done);
-    assert.ok(g.score >= g.shift.goal, g.score + " vs " + g.shift.goal);
-    console.log({
-      level,
-      score: g.score,
-      served: g.served,
-      seconds: g.elapsed,
-    });
+    if (!g.stops.length && g.busyTable === -1) {
+      const find = (phase) => g.tables.findIndex((t) => t.phase === phase);
+      if (g.activeMeal)
+        g.send(g.tables.findIndex((t) => t.dish === g.activeMeal.dish));
+      else if (find("Pay") >= 0) g.send(find("Pay"));
+      else if (g.free && find("Clear") >= 0) g.send(find("Clear"));
+      else if (g.free && find("Order") >= 0) g.send(find("Order"));
+      else if (g.has("Ticket") || (g.free && find("Ready") >= 0))
+        g.send("Kitchen");
+      else if (g.has("Dishes")) g.send("Sink");
+    }
+    tick(g, step);
+    assert.ok(g.free >= 0);
+  }
+  assert.ok(g.done);
+  assert.ok(g.score >= g.shift.goal, g.score + " vs " + g.shift.goal);
+}
+
+for (const [level, shift] of shifts.entries())
+  test("shift " + (level + 1) + " can be won through normal actions", () => {
+    playShift(level, shift.tables, 0.25);
   });
+
+for (const level of [6, 7])
+  for (const tables of [2, 3])
+    test(`shift ${level + 1} with ${tables} tables and no upgrades`, () => {
+      playShift(level, tables, 0.5);
+    });
+
+test("late shifts ease waiting in line and at the bar, with lemonade still halving loss", () => {
+  for (const [level, rate] of [
+    [5, 4],
+    [6, 2.52],
+    [7, 2.64],
+  ]) {
+    const g = new Game(level);
+    g.equipment.bar = true;
+    g.select(0);
+    g.seatAtBar();
+    g.arrive();
+    g.arrive();
+    const regular = g.line[1];
+    g.update(1);
+    assert.ok(Math.abs(100 - regular.patience - rate) < 1e-8);
+    assert.equal(g.atBar.patience, regular.patience);
+    g.serveDrink();
+    g.update(1);
+    assert.ok(Math.abs(100 - g.atBar.patience - rate / 2) < 1e-8);
+  }
+});
 
 test("paid guests keep walking during cleanup and after reseating", () => {
   const g = new Game(6);

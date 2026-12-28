@@ -87,7 +87,7 @@ export const nextLevel = (career: Career) =>
 export const wage = 35;
 export const coffeeRefillSeconds = 30;
 export const earnings = (tips: number) => wage + Math.floor(tips / 10);
-export const patienceRates = [1.2, 2.8, 3.1, 3.4, 3.6, 4, 4.5, 5];
+export const patienceRates = [1.2, 2.8, 3.1, 3.4, 3.6, 4, 4.2, 4.4];
 
 const equipment = [
   {

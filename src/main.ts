@@ -9,6 +9,7 @@ import {
   shifts,
   coffeeRefillSeconds,
   earnings,
+  wage,
   repairs,
   offers,
   purchase,
@@ -852,6 +853,36 @@ function overlay() {
     );
     coin(199, 124);
     text(career.coins + " coins", 246, 124, 14, pine);
+    if (!paused && !storage.problem && career.tables < g.shift.tables) {
+      const table = offers(career).find((item) => item.id === "tables")!;
+      text(
+        "Win shift 1 for " +
+          wage +
+          "+ coins. Shift " +
+          (g.level + 1) +
+          " stays unlocked.",
+        240,
+        145,
+        12,
+        pine,
+      );
+      if (table.available) {
+        button(
+          128,
+          163,
+          224,
+          "Buy " + table.name + " & retry • " + table.cost + " coins",
+          () => {
+            if (purchase(career, "tables")) start(g.level);
+          },
+        );
+      } else {
+        text(table.name + " costs " + table.cost + " coins", 240, 173, 13);
+      }
+      button(128, 191, 99, "Replay shift 1", () => start(0));
+      button(238, 191, 114, "Retry", () => start(g.level), true);
+      return;
+    }
     text(
       storage.problem
         ? storage.problem + " • Saving off"
