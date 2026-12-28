@@ -14,7 +14,7 @@ This document tracks decisions for our game.
 | 4. Devices | C · Desktop, tablet and phone. Mouse and touch offer the same actions. |
 | 5. Orientation | Landscape only. Keep the same restaurant geometry across screens. |
 | 6. Server controls | A · Tap a target to walk there and perform its contextual action. |
-| 7. Action queue | A · No queue. A valid new destination replaces the old one immediately. The interrupted action never fires. Keep queuing as a future option. |
+| 7. Action queue | Tap up to five stops including the current walk. The server follows the numbered strip in order. Undo removes the newest stop, including an unfinished walk if it is the only one left. Clearing already in progress finishes before the next stop. |
 | 8. Seating | B · Select a party, then select an available table large enough for it. |
 | 9. Escort | A · Guests walk to their assigned table independently. Seating never interrupts the server. |
 | 10. Line order | B · Any waiting party can go first. Others lose patience with time, with no extra penalty for being skipped. |
@@ -35,7 +35,7 @@ These are editable defaults for the first playtest. Numbers continue from the in
 | 18. How are guests different? | In shift 3 every third party starting with the second is impatient, marked !. They lose 3.5 per second and tip double. This creates a reason to seat guests out of order. |
 | 19. What is the recovery tool? | Coffee unlocks in shift 3. Carry at most one. Give it to a seated party reading, ordering, awaiting kitchen service or requesting payment for up to 38 patience. Coffee takes priority unless matching a meal at a table waiting for food. |
 | 20. How is service scored? | Taking an order, serving a meal, collecting payment and clearing earn 10 each before chains. Payment adds 35 per guest and a tip of 30% of remaining patience rounded to the nearest integer, doubled for impatient guests. |
-| 21. How do chains work? | From shift 2, repeating a scored task increases its multiplier to a maximum of 4×. Changing scored tasks resets it to 1×. Station visits and seating preserve it. This rewards planning without requiring an action queue. |
+| 21. How do chains work? | From shift 2, repeating a scored task increases its multiplier to a maximum of 4×. Changing scored tasks resets it to 1×. Station visits and seating preserve it. Plan repeated actions to build a chain. |
 | 22. When does time run? | Seat the first party to start. Fixed arrivals make retries comparable. Help, pause, portrait orientation and a hidden tab suspend play. Returning from a hidden tab requires resuming. |
 | 23. How does a shift end? | Finish all arrivals, resolve every party and wash the last dishes. Meet or exceed the goal to advance. The summary shows score, tips, served parties, walkouts and turned-away groups. Retry freely. Finishing shift 3 offers a new run. Reloading starts over. |
 | 24. How does the room fit? | Maple & Mug uses a single 16:9 room with a left waiting area, top service counter and central tables. Scale uniformly with margins and show a rotation prompt in portrait. |
@@ -53,7 +53,7 @@ These are editable defaults for the first playtest. Numbers continue from the in
 
 ## Stage 2 — Strategic depth
 
-**Deferred feature — action queueing.** Revisit planning several stops ahead after testing single-target controls. Stage 2 is a suggested time to evaluate it. Queue length, numbered indicators, cancellation and handling actions that become invalid are undecided.
+**Playtest — action queueing.** Stops account for earlier actions and available tray slots. Pickups can be planned once food is ready. A delivery remembers the chosen dish. If guests leave, their stops are removed. A stop that no longer works is skipped without changing the order of the rest. Seating stays immediate.
 
 Other candidates include seating bonuses, additional customer personalities, critics, special requests, restaurant upgrades, more challenging arrival patterns, expert scores and new layouts.
 

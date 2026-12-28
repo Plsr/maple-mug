@@ -67,6 +67,7 @@ try {
   await page.screenshot({ path: "/tmp/order.png" });
   await tap(174, 135);
 
+  await see("To kitchen");
   await see("Kitchen • Send tickets");
   await tap(306, 14);
   await see("TIP");
@@ -101,8 +102,10 @@ try {
   await tap(174, 135);
   await see("Clearing");
   await see("Collecting dishes from table 1…");
-  await page.waitForTimeout(500);
+  await tap(410, 49);
+  await see("Undo");
   await page.screenshot({ path: "/tmp/mm-clearing.png" });
+  await tap(447, 258);
   await see("Dishes");
   await see("Sink • Drop dishes");
   await page.waitForTimeout(720);

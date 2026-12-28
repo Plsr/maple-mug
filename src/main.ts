@@ -1,7 +1,14 @@
 import { Departures, seatPosition } from "./departures.ts";
 import Phaser from "phaser";
 import "@fontsource/jersey-10/latin-400.css";
-import { Game, stations, shifts, type Table, type Item } from "./game.ts";
+import {
+  Game,
+  stations,
+  shifts,
+  type Table,
+  type Item,
+  type Stop,
+} from "./game.ts";
 import {
   c,
   use,
@@ -266,12 +273,7 @@ function hint() {
       : "No free table fits • Tap the selected party to cancel";
   if (g.clearing !== -1)
     return "Collecting dishes from table " + (g.clearing + 1) + "…";
-  if (g.target !== undefined)
-    return (
-      "Walking to " +
-      (typeof g.target === "number" ? "table " + (g.target + 1) : g.target) +
-      "…"
-    );
+
   if (g.activeMeal)
     return (
       itemHint(g.activeMeal) +
@@ -353,7 +355,7 @@ function sign(
   serviceIcon(x - (number ? 19 : 50), y, icon);
   text(label, x + (number ? 15 : 10), y, 12, active ? ink : cream);
 }
-function dining(t: Table, i: number, time: number) {
+function dining(t: Table, i: number, time: number, planned: Game) {
   const { x, y, party: p, phase } = t;
   const paid = phase === "Clear" || phase === "Clearing";
   table(
@@ -389,17 +391,21 @@ function dining(t: Table, i: number, time: number) {
         person(px, py, p.id + j, Math.round(Math.sin(time * 14)));
       }
     }
-    const action = g.action(i);
-    const [icon, label] = requests[action === "Coffee" ? "Coffee" : phase];
-    const matching = action === "Serve";
+    const action = planned.action(i);
+    const nextClear = action === "Clear" && phase === "Pay";
+    const [icon, label] =
+      requests[nextClear ? "Clear" : action === "Coffee" ? "Coffee" : phase];
+    const matching =
+      action === "Serve" ||
+      g.stops.some((s) => s.dest === i && s.action === "Serve");
     const dish = t.dish;
-    const blocked = g.needsSpace(i);
+    const blocked = planned.needsSpace(i);
     sign(
       x,
       y - 26,
-      dish ?? icon,
+      nextClear ? icon : (dish ?? icon),
       matching ? dish! : blocked ? "Hands full" : label,
-      !!action && !blocked && !g.selected && g.clearing === -1,
+      !!action && !blocked && !g.selected,
       i + 1,
     );
     if (!paid) {
@@ -422,26 +428,28 @@ function dining(t: Table, i: number, time: number) {
   }
   hit(x - 51, y - 35, 102, 66, () => g.send(i));
 }
-function counters() {
+function counters(planned: Game) {
   for (const station of ["Kitchen", "Coffee", "Sink"] as const) {
     const x = stations[station];
     let request: [ServiceIcon, string] | undefined;
     if (station === "Kitchen") {
-      if (g.has("Ticket"))
+      if (planned.has("Ticket"))
         request = [
           "Ticket",
-          g.readyMeals.length ? "Send + pick up" : "Send tickets",
+          planned.readyMeals.length ? "Send + pick up" : "Send tickets",
         ];
-      else if (g.canCollect)
+      else if (planned.canCollect)
         request = [
-          g.readyMeals[0],
+          planned.readyMeals[0],
           "Pick up " +
-            (g.free > 1 && g.readyMeals.length > 1 ? "both" : g.readyMeals[0]),
+            (planned.free > 1 && planned.readyMeals.length > 1
+              ? "both"
+              : planned.readyMeals[0]),
         ];
     }
-    if (station === "Sink" && g.has("Dishes"))
+    if (station === "Sink" && planned.has("Dishes"))
       request = ["Dishes", "Drop dishes"];
-    if (request && g.clearing === -1) {
+    if (request) {
       sign(x, 49, request[0], station + " • " + request[1], true);
       hit(x - 62, 39, 124, 57, () => g.send(station));
     } else {
@@ -451,11 +459,10 @@ function counters() {
         x,
         y,
         station,
-        g.clearing === -1 &&
-          station === "Coffee" &&
+        station === "Coffee" &&
           g.level === 2 &&
-          !!g.free &&
-          !g.has("Coffee"),
+          !!planned.free &&
+          !planned.has("Coffee"),
         54,
       );
       if (station === "Coffee" && g.level < 2) {
@@ -466,6 +473,35 @@ function counters() {
     }
     if (g.target === station) highlight(x - 31, 60, 62, 33);
   }
+}
+function stopLabel(stop: Stop) {
+  if (typeof stop.dest === "number") return stop.action + " " + (stop.dest + 1);
+  if (stop.action === "Pickup") return "Pick up";
+  return stop.dest;
+}
+
+function queueBar() {
+  const busy = g.clearing !== -1;
+  if (g.ttl > 0 || g.selected) {
+    text(hint(), 12, 258, 12, cream, "left");
+  } else {
+    text(busy ? "Clearing" : "Queue", 29, 258, 12, cream);
+    g.stops.forEach((stop, i) => {
+      const x = 58 + i * 72;
+      const active = !busy && i === 0;
+      box(x, 250, 70, 16, active ? gold : cream);
+      box(x + 2, 252, 13, 12, pine);
+      text(String(i + 1), x + 8, 258, 10, cream);
+      const dish = "dish" in stop && stop.dish;
+      if (dish) serviceIcon(x + 25, 258, dish);
+      text(stopLabel(stop), x + (dish ? 50 : 42), 258, 11);
+    });
+    if (g.stops.length === 1)
+      text("Tap another stop to add it", 140, 258, 11, cream, "left");
+  }
+  box(420, 250, 54, 16, "#ffab79");
+  text("Undo", 447, 258, 12);
+  hit(417, 245, 63, 25, () => g.undo());
 }
 function draw(time: number) {
   buttons.length = 0;
@@ -485,8 +521,9 @@ function draw(time: number) {
     hit(5, y - 21, 75, 42, () => g.select(i));
   });
   if (!g.started) arrow(36, 77 + Math.sin(time * 4) * 2);
-  counters();
-  g.tables.forEach((t, i) => dining(t, i, time));
+  const planned = g.forecast();
+  counters(planned);
+  g.tables.forEach((t, i) => dining(t, i, time, planned));
   for (const guest of departures.walkers) {
     person(
       guest.x,
@@ -516,28 +553,22 @@ function draw(time: number) {
   }
   hud();
   panel(3, 248, 474, 20, pine, "#183b3b");
-  box(6, 250, 42, 16, g.ttl > 0 ? "#ff9865" : gold);
-  text(
-    g.ttl > 0
-      ? "TIP"
-      : g.target !== undefined || g.clearing !== -1
-        ? "NOW"
-        : "NEXT",
-    27,
-    258,
-    12,
-  );
-  text(hint(), 54, 258, 12, cream, "left");
-  text(
-    g.chain > 1
-      ? "Chain ×" + g.chain
-      : "Served " + g.served + "/" + g.shift.sizes.length,
-    466,
-    258,
-    11,
-    gold,
-    "right",
-  );
+  if (g.stops.length) queueBar();
+  else {
+    box(6, 250, 42, 16, g.ttl > 0 ? "#ff9865" : gold);
+    text(g.ttl > 0 ? "TIP" : g.clearing !== -1 ? "NOW" : "NEXT", 27, 258, 12);
+    text(hint(), 54, 258, 12, cream, "left");
+    text(
+      g.chain > 1
+        ? "Chain ×" + g.chain
+        : "Served " + g.served + "/" + g.shift.sizes.length,
+      466,
+      258,
+      11,
+      gold,
+      "right",
+    );
+  }
   if (paused || help || (g.done && !departures.walkers.length)) overlay();
   else if (g.done) buttons.length = 0;
 }
@@ -564,7 +595,7 @@ function overlay() {
   if (help) {
     const rows = [
       "Tap a party, then a fitting table. Guests walk alone.",
-      "Gold signs show where to tap. Green signs show progress.",
+      "Tap up to five stops. Undo removes the last one.",
       "Send tickets at Kitchen. Pick up meals there too.",
       "Match the gold tray dish to its picture at a table.",
       "Tap a meal to switch. Collect bills, clear, then Sink.",

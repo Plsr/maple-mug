@@ -25,22 +25,29 @@ test("assignments respect capacity, no sharing, and do not redirect the server",
   assert.equal(g.hands[0].type, "Ticket");
   assert.equal(g.tables[0].phase, "Walking");
 });
-test("new valid destination replaces the old one; repeated actions score a chain", () => {
+test("two orders and a kitchen visit run in tap order and preserve the chain", () => {
   const g = new Game(1);
   g.arrive();
   seat(g, 0);
   seat(g, 1);
   tick(g, 6);
   g.send(0);
-  tick(g, 0.1);
   g.send(1);
-  tick(g, 1);
-  assert.equal(g.tables[0].phase, "Order");
-  assert.equal(g.hands.length, 1);
-  g.send(0);
+  g.send("Kitchen");
+  assert.deepEqual(
+    g.stops.map((s) => s.dest),
+    [0, 1, "Kitchen"],
+  );
+  assert.equal(g.target, 0);
+  assert.equal(g.hands.length, 0);
+  tick(g, 0.35);
+  assert.equal(g.tables[0].phase, "Ticket");
+  assert.equal(g.target, 1);
   tick(g, 1);
   assert.equal(g.score, 30);
-  g.send("Kitchen");
+  assert.equal(g.tables[0].phase, "Cooking");
+  assert.equal(g.tables[1].phase, "Queued");
+  assert.equal(g.stops.length, 0);
   tick(g, 10);
   g.send("Kitchen");
   tick(g, 1);
@@ -93,7 +100,7 @@ for (const level of [0, 1, 2])
         );
         if (k !== undefined) seat(g, k, j);
       }
-      if (!g.route.length) {
+      if (!g.stops.length && g.clearing === -1) {
         const find = (phase) => g.tables.findIndex((t) => t.phase === phase);
         if (g.activeMeal)
           g.send(g.tables.findIndex((t) => t.dish === g.activeMeal.dish));
@@ -298,5 +305,106 @@ test("four simultaneous orders show four distinct dishes", () => {
   assert.deepEqual(
     new Set(g.tables.map((t) => t.dish)),
     new Set(["Burger", "Cake", "Pizza", "Salad"]),
+  );
+});
+
+test("pay, clear and wash wait for the clearing timer before heading to the sink", () => {
+  const g = new Game();
+  seat(g, 0);
+  g.set(g.tables[0], "Pay");
+  g.send(0);
+  g.send(0);
+  g.send("Sink");
+  assert.deepEqual(
+    g.stops.map((s) => s.action),
+    ["Pay", "Clear", "Sink"],
+  );
+  assert.equal(g.served, 0);
+  tick(g, 0.5);
+  assert.equal(g.served, 1);
+  assert.equal(g.clearing, 0);
+  assert.equal(g.target, undefined);
+  assert.equal(g.hands.length, 0);
+  tick(g, 1.25);
+  assert.equal(g.target, "Sink");
+  assert.equal(g.has("Dishes"), true);
+  tick(g, 2);
+  assert.equal(g.hands.length, 0);
+  assert.equal(g.stops.length, 0);
+});
+
+test("queued pickup and both deliveries preserve FIFO and the chosen dishes", () => {
+  const g = twoOrders();
+  tick(g, 10);
+  g.send("Kitchen");
+  g.send(1);
+  g.send(0);
+  assert.equal(g.hands.length, 0);
+  assert.deepEqual(
+    g.stops.slice(1).map((s) => s.dish),
+    g.readyMeals,
+  );
+  tick(g, 0.15);
+  g.selectMeal(g.hands[1]);
+  tick(g, 1.2);
+  assert.equal(g.tables[1].phase, "Eating");
+  assert.equal(g.tables[0].phase, "Eating");
+  assert.equal(g.hands.length, 0);
+});
+
+test("undo removes one stop at a time without committing its effects", () => {
+  const g = new Game();
+  seat(g, 0);
+  seat(g, 1);
+  tick(g, 6);
+  g.send(0);
+  g.send("Kitchen");
+  g.undo();
+  assert.equal(g.target, 0);
+  g.undo();
+  tick(g, 1);
+  assert.equal(g.target, undefined);
+  assert.equal(g.score, 0);
+  assert.equal(g.tables[0].phase, "Order");
+});
+
+test("walkouts skip a queued table and leave valid kitchen work intact", () => {
+  const g = new Game(1);
+  g.arrive();
+  seat(g, 0);
+  seat(g, 1);
+  tick(g, 6);
+  g.send(0);
+  g.send(1);
+  g.send("Kitchen");
+  g.tables[1].party.patience = 0.01;
+  tick(g, 1);
+  assert.equal(g.tables[1].phase, "Empty");
+  assert.equal(g.tables[0].phase, "Cooking");
+  assert.equal(g.stops.length, 0);
+});
+
+test("five-stop limit and future capacity prevent overbooking the tray", () => {
+  const g = new Game(1);
+  for (let i = 0; i < 4; i++) {
+    if (i) g.arrive();
+    seat(g, i);
+  }
+  tick(g, 6);
+  g.send(1);
+  g.send(0);
+  g.send(2);
+  assert.equal(g.stops.length, 2);
+  assert.match(g.notice, /full/);
+  g.send("Kitchen");
+  g.send(2);
+  g.send(3);
+  g.send("Kitchen");
+  assert.match(g.notice, /Queue full/);
+  assert.equal(g.stops.length, 5);
+  tick(g, 3);
+  assert.deepEqual(
+    g.hands.map((h) => h.table),
+    [2, 3],
   );
 });

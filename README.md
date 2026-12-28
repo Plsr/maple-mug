@@ -8,6 +8,8 @@ Use Node 22.20 or newer. Run `npm ci`, then `npm run dev -- --host 127.0.0.1` an
 
 Click or tap a party, then a highlighted table. Take orders and bring the tickets to the kitchen. The chef cooks one dish at a time in the order received. Pick up ready meals and match the gold tray item to the picture above a table. Tap the other meal in the top bar to switch. A wrong delivery leaves the meal on your tray.
 
+Tap up to five stops in order, including the current walk. For example, tap two tables asking to order, then Kitchen. The bottom strip shows the route. Tap Undo to remove the last stop. Seating happens immediately.
+
 Collect payment, clear each table and take dirty dishes to the sink. Gold signs show available actions. Green signs show what the table is waiting for. The question mark opens help and pauses play.
 
 - `npm test` exercises the simulation and plays all three shifts with a scripted strategy.

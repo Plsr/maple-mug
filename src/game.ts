@@ -48,7 +48,16 @@ export type Item =
   | { type: "Ticket"; dish: Dish; table: number }
   | { type: "Dishes" | "Coffee"; table: number };
 export type Target = Station | number;
-const tasks = ["Order", "Pay", "Clear"];
+const tasks = ["Order", "Pay", "Clear"] as const;
+export const maxStops = 5;
+export type Stop =
+  | { dest: Station; action: "Send" | "Pickup" | "Sink" | "Coffee" }
+  | {
+      dest: number;
+      party: number;
+      action: (typeof tasks)[number] | "Serve" | "Coffee";
+      dish?: Dish;
+    };
 export class Game {
   level: number;
   shift: (typeof shifts)[number];
@@ -71,6 +80,7 @@ export class Game {
   private selectedMeal?: Meal;
   server = { x: 264, y: 177 };
   target?: Target;
+  readonly stops: Stop[] = [];
   route: Point[] = [];
   elapsed = 0;
   arrivals = 0;
@@ -199,7 +209,7 @@ export class Game {
       !["Walking", "Clear", "Clearing", "Eating", "Serve"].includes(t.phase)
     )
       return "Coffee";
-    return tasks.includes(t.phase) ? t.phase : "";
+    return tasks.find((task) => task === t.phase) ?? "";
   }
   private waitHint(phase: Phase) {
     switch (phase) {
@@ -219,49 +229,121 @@ export class Game {
         return "Wait for the guests to choose their order";
     }
   }
-  send(dest: Target) {
-    this.ttl = 0;
-    if (
-      this.clearing !== -1 &&
-      !(typeof dest === "number" && this.canSeat(dest))
-    )
-      return;
+  private plan(dest: Target): Stop | string {
     if (typeof dest === "number") {
       const t = this.tables[dest];
-      if (this.selected) {
-        if (!this.canSeat(dest))
-          return this.message(
-            "Choose a free table or tap the selected party to cancel",
-          );
-        t.from = 92 + this.line.indexOf(this.selected) * 42;
-        t.party = this.selected;
-        this.line.splice(this.line.indexOf(this.selected), 1);
-        this.selected = undefined;
-        this.started = true;
-        this.set(t, "Walking", 1.2 + (dest % 2) * 0.75);
-        return;
-      }
-      if (!this.action(dest)) return this.message(this.waitHint(t.phase));
-      if (this.needsSpace(dest)) return this.message(this.fullHint);
+      const action = this.action(dest);
+      if (!action || !t.party) return this.waitHint(t.phase);
+      if (this.needsSpace(dest)) return this.fullHint;
+      return {
+        dest,
+        party: t.party.id,
+        action,
+        dish: action === "Serve" ? this.activeMeal?.dish : undefined,
+      };
+    }
+    if (dest === "Kitchen") {
+      if (this.has("Ticket")) return { dest, action: "Send" };
+      if (this.canCollect) return { dest, action: "Pickup" };
+      return this.ready.length
+        ? this.fullHint
+        : "Bring tickets here or collect ready meals";
+    }
+    if (dest === "Sink")
+      return this.has("Dishes")
+        ? { dest, action: "Sink" }
+        : "Bring dirty dishes here";
+    if (this.level < 2) return "Coffee opens in shift 3";
+    if (!this.free || this.has("Coffee"))
+      return "Carry one coffee in a free hand";
+    return { dest, action: "Coffee" };
+  }
+  // Validate the original intent, even if a table has since been reseated.
+  private valid(stop: Stop) {
+    const current = this.plan(stop.dest);
+    if (typeof current === "string" || current.action !== stop.action)
+      return false;
+    if ("party" in stop && this.tables[stop.dest].party?.id !== stop.party)
+      return false;
+    return (
+      !("dish" in stop && stop.dish) ||
+      this.hands.some((h) => h.type === "Meal" && h.dish === stop.dish)
+    );
+  }
+  private perform(stop: Stop) {
+    if ("dish" in stop && stop.dish) {
+      const meal = this.hands.find(
+        (h) => h.type === "Meal" && h.dish === stop.dish,
+      );
+      if (meal?.type === "Meal") this.selectMeal(meal);
+    }
+    this.interact(stop.dest);
+  }
+  // Replay only service transitions, without advancing clocks, scoring the
+  // real game, or triggering visual callbacks. This reserves future tray slots.
+  forecast(): Game {
+    if (!this.stops.length && this.clearing === -1) return this;
+    const future = new Game(this.level);
+    future.tables = this.tables.map((t) => ({
+      ...t,
+      party: t.party && { ...t.party },
+    }));
+    future.hands = [...this.hands];
+    future.selectedMeal = this.selectedMeal;
+    future.ready = [...this.ready];
+    future.kitchen = [...this.kitchen];
+    if (this.clearing !== -1) future.completeService(this.clearing, "Clear");
+    for (const stop of this.stops) {
+      if (!future.valid(stop)) continue;
+      future.perform(stop);
+      if (stop.action === "Clear" && typeof stop.dest === "number")
+        future.completeService(stop.dest, "Clear");
+    }
+    return future;
+  }
+  send(dest: Target) {
+    this.ttl = 0;
+    if (typeof dest === "number" && this.selected) {
+      const t = this.tables[dest];
+      if (!this.canSeat(dest))
+        return this.message(
+          "Choose a free table or tap the selected party to cancel",
+        );
+      t.from = 92 + this.line.indexOf(this.selected) * 42;
+      t.party = this.selected;
+      this.line.splice(this.line.indexOf(this.selected), 1);
+      this.selected = undefined;
+      this.started = true;
+      this.set(t, "Walking", 1.2 + (dest % 2) * 0.75);
+      return;
+    }
+    if (this.stops.length >= maxStops)
+      return this.message("Queue full • Undo the last stop or let one finish");
+    const stop = this.forecast().plan(dest);
+    if (typeof stop === "string") return this.message(stop);
+    this.stops.push(stop);
+    this.startNext();
+  }
+  undo() {
+    this.ttl = 0;
+    this.stops.pop();
+    if (!this.stops.length) {
+      this.route = [];
+      this.target = undefined;
+    }
+  }
+  private startNext() {
+    if (this.target !== undefined || this.clearing !== -1) return;
+    while (this.stops.length && !this.valid(this.stops[0])) {
+      this.stops.shift();
+      this.message("Skipped a stop that is no longer available");
+    }
+    if (!this.stops.length) return;
+    const dest = this.stops[0].dest;
+    if (typeof dest === "number") {
+      const t = this.tables[dest];
       this.route = [{ x: dest % 2 ? 300 : 228, y: t.y + 13 }];
     } else {
-      if (dest === "Kitchen" && !this.has("Ticket") && !this.canCollect)
-        return this.message(
-          this.readyMeals.length
-            ? this.fullHint
-            : "Bring tickets here or collect ready meals",
-        );
-      if (dest === "Sink" && !this.has("Dishes"))
-        return this.message("Bring dirty dishes here");
-      if (
-        dest === "Coffee" &&
-        (this.level < 2 || !this.free || this.has("Coffee"))
-      )
-        return this.message(
-          this.level < 2
-            ? "Coffee opens in shift 3"
-            : "Carry one coffee in a free hand",
-        );
       this.route = [
         { x: 264, y: 103 },
         { x: stations[dest], y: 103 },
@@ -410,12 +492,15 @@ export class Game {
           this.target = undefined;
           this.route = [];
         }
+        for (let j = this.stops.length - 1; j >= 0; j--)
+          if (this.stops[j].dest === i) this.stops.splice(j, 1);
         this.set(t, "Empty");
         t.party = undefined;
       }
     });
     if (this.kitchen.length && this.tables[this.kitchen[0]].phase === "Queued")
       this.startCooking();
+    this.startNext();
     const next = this.route[0];
     if (next) {
       const s = this.server,
@@ -427,8 +512,11 @@ export class Game {
         Object.assign(s, next);
         this.route.shift();
         if (!this.route.length) {
-          this.interact(this.target!);
+          const stop = this.stops.shift()!;
           this.target = undefined;
+          if (this.valid(stop)) this.perform(stop);
+          else this.message("Skipped a stop that is no longer available");
+          this.startNext();
         }
       } else {
         s.x += (dx * step) / d;
