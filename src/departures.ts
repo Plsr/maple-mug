@@ -1,4 +1,5 @@
 import type { Table } from "./game.ts";
+import type { Personality } from "./guests.ts";
 
 export function seatPosition(
   x: number,
@@ -17,6 +18,8 @@ export function seatPosition(
 export class Departures {
   walkers: {
     id: number;
+    personality?: Personality;
+    member?: number;
     x: number;
     y: number;
     aisle: number;
@@ -32,6 +35,9 @@ export class Departures {
       this.walkers.push({
         ...seat,
         id: party.id + i,
+        ...(party.personality
+          ? { personality: party.personality, member: i }
+          : {}),
         aisle: capacity === 1 ? 227 : y + (y < 180 ? 40 : 35),
         exit: x < 264 ? 256 : 272,
         distance: 0,

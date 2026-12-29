@@ -1,5 +1,7 @@
+import { guestFor, type Personality } from "./guests.ts";
 import {
   coffeeRefillSeconds,
+  repairs,
   patienceRates,
   newCareer,
   shifts,
@@ -15,6 +17,8 @@ type Party = {
   id: number;
   size: number;
   fast: boolean;
+  personality?: Personality;
+  lowest?: number;
   patience: number;
   tipCap?: number;
 };
@@ -86,6 +90,7 @@ export class Game {
   missed = 0;
   score = 0;
   tips = 0;
+  loyalty: number;
   cups = 0;
   coffeeRemaining = 0;
   started = false;
@@ -113,6 +118,7 @@ export class Game {
     },
   ) {
     this.equipment = equipment;
+    this.loyalty = equipment.loyalty ?? 0;
     this.level = level;
     this.shift = venues[equipment.venue ?? 1].shifts[level];
     const counter = this.counter;
@@ -134,8 +140,14 @@ export class Game {
   get courses() {
     return this.shift.courses ?? 1;
   }
+  courseCount(t: Table) {
+    return (
+      this.courses +
+      Number(!this.counter && t.party?.personality === "birthday")
+    );
+  }
   moreCourses(t: Table) {
-    return (t.course ?? 1) < this.courses;
+    return (t.course ?? 1) < this.courseCount(t);
   }
   get pace() {
     return this.shift.pace ?? shiftPace(this.level);
@@ -159,6 +171,7 @@ export class Game {
     );
   }
   private chooseDish(t: Table): Dish {
+    if ((t.course ?? 1) > this.courses) return "Party cake";
     // A shuffled menu gives variety without two live orders looking identical.
     const available = (dish: Dish) => !this.tables.some((t) => t.dish === dish);
     const dishes =
@@ -167,12 +180,17 @@ export class Game {
       ];
     this.choices = this.choices.filter((dish) => dishes.includes(dish));
     if (!this.choices.some(available)) this.choices = dishes.filter(available);
-    const options = this.choices.filter(available);
+    let options = this.choices.filter(available);
+    if (t.party?.personality === "birthday" && options.includes("Cake")) {
+      // Leave the cake for the celebration when another dish is free.
+      const alternatives = dishes.filter((d) => d !== "Cake" && available(d));
+      if (alternatives.length) options = alternatives;
+    }
     // Keep a queued next course stable as the route is forecast each frame.
     const dish = t.dish
       ? options[0]
       : options[Math.floor(Math.random() * options.length)];
-    this.choices.splice(this.choices.indexOf(dish), 1);
+    this.choices = this.choices.filter((d) => d !== dish);
     return dish;
   }
   get activeMeal() {
@@ -210,14 +228,17 @@ export class Game {
       this.message("Line full • A party left");
       return;
     }
+    const size = this.counter
+      ? 1
+      : this.equipment.tables === 1
+        ? Math.min(2, this.shift.sizes[id])
+        : this.shift.sizes[id];
+    const personality = guestFor(this.level, id, size, this.counter);
     this.line.push({
       id,
-      size: this.counter
-        ? 1
-        : this.equipment.tables === 1
-          ? Math.min(2, this.shift.sizes[id])
-          : this.shift.sizes[id],
-      fast: this.level >= 4 && id % 3 === 1,
+      size,
+      ...(personality ? { personality } : {}),
+      fast: personality === "business",
       patience: 100,
     });
     if (this.counter) this.fillCounter();
@@ -411,6 +432,7 @@ export class Game {
   forecast(): Game {
     if (!this.stops.length && this.busyTable === -1) return this;
     const future = new Game(this.level, this.equipment);
+    future.loyalty = this.loyalty;
     future.line = this.line.map((party) => ({ ...party }));
     future.choices = [...this.choices];
     future.tables = this.tables.map((t) => ({
@@ -555,7 +577,11 @@ export class Game {
       return;
     }
     if (a === "Clear") {
-      this.set(t, "Clearing", this.counter ? 0.65 : 1.25);
+      this.set(
+        t,
+        "Clearing",
+        this.counter ? 0.65 : p.personality === "family" ? 1.95 : 1.25,
+      );
       return;
     }
     this.completeService(dest, a);
@@ -585,13 +611,70 @@ export class Game {
     if (a === "Serve") {
       this.drop("Meal", dest);
       this.ttl = 0;
-      this.set(t, "Eating", this.counter ? 2 : 3 + p.size);
+      const extra =
+        p.personality === "retired"
+          ? 2
+          : p.personality === "influencer"
+            ? 1.5
+            : 0;
+      this.set(t, "Eating", (this.counter ? 2 : 3 + p.size) + extra);
     }
     if (a === "Pay") {
-      const tip =
-        Math.round(Math.min(p.patience, p.tipCap ?? 100) * 0.3) *
-          (p.fast ? 2 : 1) +
-        (this.equipment.decor ? 5 : 0);
+      const base = Math.round(Math.min(p.patience, p.tipCap ?? 100) * 0.3);
+      let tip = base + (this.equipment.decor ? 5 : 0);
+      const low = Math.min(p.lowest ?? 100, p.patience);
+      switch (p.personality) {
+        case "students":
+          tip -= Math.round(base * 0.3);
+          if (this.chain >= 2) {
+            tip += 12;
+            this.message("Student combo • +12 tips");
+          }
+          break;
+        case "critic":
+          if (low >= 60) {
+            tip += 25;
+            this.message("Great review • +25 tips");
+          } else this.message("Critic • Keep patience at 60+ throughout");
+          break;
+        case "influencer": {
+          const bonus =
+            2 * repairs.filter((r) => this.equipment[r.id]).length +
+            (this.equipment.decor ? 4 : 0) +
+            (this.equipment.layout?.filter(Boolean).length ?? 0);
+          tip += bonus;
+          this.message(
+            bonus
+              ? "Photo • +" + bonus + " tips for the room"
+              : "Photo • Repairs and décor earn extra tips",
+          );
+          break;
+        }
+        case "regular": {
+          const bonus = this.loyalty * 5;
+          tip += bonus;
+          this.loyalty = Math.max(
+            0,
+            Math.min(3, this.loyalty + (low >= 50 ? 1 : -1)),
+          );
+          this.message(
+            "Regular • Loyalty " +
+              this.loyalty +
+              "/3" +
+              (bonus ? " • +" + bonus + " tips" : ""),
+          );
+          break;
+        }
+        case "birthday":
+          tip += 15;
+          this.message("Happy birthday! • +15 tips");
+          break;
+        default:
+          if (p.fast) {
+            tip += base;
+            this.message("Business • Double tip");
+          }
+      }
       points += p.size * 35 + tip;
       this.tips += tip;
       this.served++;
@@ -626,9 +709,19 @@ export class Game {
             (this.level === 0 && this.arrivals >= 2
               ? 2
               : patienceRates[this.level])) *
-          (p.fast ? 1.45 : 1),
+          (p.fast
+            ? 1.45
+            : p.personality === "retired"
+              ? 0.65
+              : p.personality === "family" && p.patience < 50
+                ? 1.35
+                : 1),
     );
+    if (p.personality === "critic" || p.personality === "regular")
+      p.lowest = Math.min(p.lowest ?? 100, p.patience);
     if (p.patience > 0) return false;
+    if (p.personality === "regular")
+      this.loyalty = Math.max(0, this.loyalty - 1);
     this.lost++;
     this.score = Math.max(0, this.score - 30);
     this.message("Walkout • −30");

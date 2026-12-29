@@ -3,6 +3,7 @@ export const menu = [
   "Pizza",
   "Salad",
   "Cake",
+  "Party cake",
   "Soup",
   "Rolls",
   "Shrimp",
@@ -382,6 +383,7 @@ export const prices = { Fern: 5, Tulips: 8, Lamp: 10, Aquarium: 15, Bar: 30 };
 function newVenue(venue: number) {
   return {
     completed: 0,
+    loyalty: 0,
     scores: venues[venue].shifts.map(() => 0),
     tables: venues[venue].shifts[0].tables,
     reader: false,
