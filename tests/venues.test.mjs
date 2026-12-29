@@ -305,3 +305,50 @@ test("repair milestones pay back locally and always leave a replay available", (
     }
   }
 });
+
+test("saving coins cannot finish the room early and replaying never grants an extra repair", () => {
+  for (const [venue, v] of venues.entries()) {
+    const c = newCareer(venue);
+    c.coins = 5000;
+    c.tables = v.shifts.at(-1).tables;
+    const choices = ["floor", "rugs", "windows", "roof"];
+    for (const level of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) {
+      assert.equal(c.completed, level);
+      const project = choices[repairCount(c)];
+      const unlocked = [1, 5, 7, 9].includes(level);
+      assert.equal(purchase(c, project), unlocked);
+      assert.equal(repairCount(c), [0, 1, 1, 1, 1, 2, 2, 3, 3, 4][level]);
+      assert.equal(canStartShift(c, level), true);
+      assert.equal(purchase(c, "decor"), level === 8);
+      if (level && repairCount(c) < 4) {
+        completeShift(c, 0, 500);
+        const before = c.coins;
+        assert.equal(purchase(c, choices[repairCount(c)]), false);
+        assert.equal(c.coins, before);
+      }
+      completeShift(c, level, 0);
+    }
+  }
+});
+
+test("rooms from earlier saves keep every early purchase and the corresponding wages", () => {
+  const session = fresh(0);
+  Object.assign(session.career, {
+    completed: 4,
+    tables: 3,
+    decor: true,
+    roof: true,
+    windows: true,
+    rugs: true,
+    coins: 900,
+  });
+  session.shopping = true;
+  const c = decode(encode(session)).career;
+  assert.equal(repairCount(c), 3);
+  assert.equal(c.decor, true);
+  assert.equal(purchase(c, "floor"), false);
+  assert.equal(canStartShift(c, 4), true);
+  assert.equal(completeShift(c, 4, 0), venues[0].wage + 18);
+  c.completed = 9;
+  assert.ok(purchase(c, "floor"));
+});

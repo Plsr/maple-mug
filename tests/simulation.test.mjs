@@ -200,7 +200,7 @@ for (const level of [6, 7])
       playShift(new Game(level, { ...newCareer(1), tables }), 0.5);
     });
 
-test("a new career can earn every required upgrade and restaurant through service", () => {
+test("a new career can earn every required upgrade and restaurant without replays", () => {
   const c = newCareer(0);
   function work(level) {
     assert.ok(canStartShift(c, level));
@@ -214,13 +214,12 @@ test("a new career can earn every required upgrade and restaurant through servic
       for (const id of ["tables", "rugs", "roof", "windows", "floor"]) {
         if (canStartShift(c, level)) break;
         if (id === "tables" ? c.tables >= shift.tables : c[id]) continue;
-        for (let i = 0; i < 5 && !purchase(c, id); i++) work(level - 1);
+        assert.ok(purchase(c, id), venue.name + " needs " + id + " before " + shift.name);
       }
       work(level);
     }
     if (index + 1 === venues.length) break;
-    for (let i = 0; i < 10 && !canBuyVenue(c, index + 1); i++)
-      work(venue.shifts.length - 1);
+    assert.ok(canBuyVenue(c, index + 1));
     assert.ok(buyVenue(c, index + 1));
   }
 });

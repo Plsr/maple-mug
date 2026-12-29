@@ -448,6 +448,9 @@ export const nextLevel = (career: Career) =>
   Math.min(career.completed, venues[career.venue].shifts.length - 1);
 export const repairBonus = 6;
 export const repairCount = (c: Career) => repairs.filter((r) => c[r.id]).length;
+// Every unlock adds one choice. Players choose the order, even with
+// coins carried from another restaurant or extra repairs in an old save.
+const repairUnlocks = [1, 5, 7, 9];
 export function requiredRepairs(level: number) {
   return [4, 6, 8, 9].filter((threshold) => level >= threshold).length;
 }
@@ -502,7 +505,7 @@ const equipment = [
     id: "decor",
     name: "Café makeover",
     description: "Fresh paint and +5 tips per party",
-    after: 5,
+    after: 8,
     cost: 90,
   },
   {
@@ -524,19 +527,19 @@ export const repairs = [
     id: "windows",
     name: "Replace windows",
     description: "Remove boards and let the sun in",
-    cost: 75,
+    cost: 85,
   },
   {
     id: "floor",
     name: "Lay oak flooring",
     description: "Replace the broken planks",
-    cost: 100,
+    cost: 110,
   },
   {
     id: "rugs",
     name: "Woven rugs",
     description: "Add a rug beneath each table",
-    cost: 45,
+    cost: 50,
   },
 ] as const;
 // Each project uses the same repair flag as its corresponding room artwork.
@@ -546,25 +549,25 @@ const projects = [
       id: "roof",
       name: "Seal the roof",
       description: "Keep rain off the counter",
-      cost: 15,
+      cost: 25,
     },
     {
       id: "windows",
       name: "Diner glass",
       description: "Reopen the street windows",
-      cost: 20,
+      cost: 30,
     },
     {
       id: "floor",
       name: "Checker tiles",
       description: "Lay a checkered floor",
-      cost: 25,
+      cost: 40,
     },
     {
       id: "rugs",
       name: "Cherry mats",
       description: "Bright mats at the counter",
-      cost: 15,
+      cost: 20,
     },
   ],
   repairs,
@@ -573,25 +576,25 @@ const projects = [
       id: "roof",
       name: "Seal the canopy",
       description: "Keep the harbor spray out",
-      cost: 60,
+      cost: 65,
     },
     {
       id: "windows",
       name: "Bay windows",
       description: "Open up the waterfront view",
-      cost: 80,
+      cost: 95,
     },
     {
       id: "floor",
       name: "Teak deck",
       description: "Refinish the worn deck",
-      cost: 110,
+      cost: 120,
     },
     {
       id: "rugs",
       name: "Nautical mats",
       description: "Fit mats beneath the tables",
-      cost: 50,
+      cost: 60,
     },
   ],
   [
@@ -599,25 +602,25 @@ const projects = [
       id: "roof",
       name: "Seal the roof",
       description: "Keep the dining room dry",
-      cost: 75,
+      cost: 90,
     },
     {
       id: "windows",
       name: "Skyline glass",
       description: "Reveal the city lights",
-      cost: 95,
+      cost: 110,
     },
     {
       id: "floor",
       name: "Marble floor",
       description: "Polish the dining room floor",
-      cost: 130,
+      cost: 150,
     },
     {
       id: "rugs",
       name: "Velvet rugs",
       description: "Dress each table in velvet",
-      cost: 70,
+      cost: 80,
     },
   ],
 ] as const;
@@ -663,6 +666,7 @@ export function offers(c: Career) {
   // Unlock the next table immediately before the first shift that needs it.
   const after = venues[c.venue].shifts.findIndex((s) => s.tables > c.tables);
   const expanded = after === -1;
+  const nextRepair = repairUnlocks[repairCount(c)];
   return [
     {
       id: "tables" as const,
@@ -693,7 +697,7 @@ export function offers(c: Career) {
     ...projects[c.venue].map((item) => ({
       ...item,
       owned: c[item.id],
-      after: 1,
+      after: c[item.id] ? 0 : nextRepair,
     })),
     ...equipment
       .filter((item) => !counter || item.id !== "coffee")
@@ -706,7 +710,7 @@ export function offers(c: Career) {
             : item.description,
         owned: c[item.id],
         after:
-          c.venue === 1
+          item.id === "decor" || c.venue === 1
             ? item.after
             : Math.min(item.after - 2, venues[c.venue].shifts.length - 1),
         cost: counter ? Math.ceil(item.cost / 2) : item.cost,

@@ -22,6 +22,8 @@ import {
   offers,
   purchase,
   nextLevel,
+  newCareer,
+  type Career,
 } from "./career.ts";
 import { Departures, seatPosition } from "./departures.ts";
 import Phaser from "phaser";
@@ -997,6 +999,56 @@ function draw(time: number) {
     );
     return;
   }
+  if (shopping && comparison) {
+    emptyRoom(comparison);
+    if (comparison.bar) juiceCounter(false, false);
+    panel(0, 0, 480, 32, pine, "#133535");
+    text(current().name, 12, 15, 17, gold, "left");
+    button(
+      180,
+      5,
+      102,
+      "Opening day",
+      () => compareRoom(newCareer(career.venue)),
+      comparison !== career,
+    );
+    button(
+      288,
+      5,
+      78,
+      "Today",
+      () => compareRoom(career),
+      comparison === career,
+    );
+    button(372, 5, 98, "Back to shop", () => compareRoom());
+    const count = repairCount(comparison);
+    panel(0, 247, 480, 23, pine, "#133535");
+    text(
+      count +
+        " / " +
+        repairs.length +
+        " repairs   •   " +
+        comparison.tables +
+        " " +
+        (comparison.tables === 1
+          ? capacityName().slice(0, -1)
+          : capacityName()),
+      12,
+      258,
+      13,
+      cream,
+      "left",
+    );
+    text(
+      "+" + count * repairBonus + " coins per win from repairs",
+      467,
+      258,
+      13,
+      gold,
+      "right",
+    );
+    return;
+  }
   if (shopping && showcase) {
     emptyRoom();
     chef(time / g.pace);
@@ -1361,9 +1413,15 @@ function overlay() {
 
 let designing = false;
 let choice: Accent | number | undefined;
-function emptyRoom() {
-  if (g.counter) counterSurface(career.tables, career);
-  for (let i = 0; i < career.tables; i++)
+// The opening-day view never replaces the live career or its saved progress.
+let comparison: Career | undefined;
+function compareRoom(snapshot?: Career) {
+  comparison = snapshot;
+  backgroundDirty = true;
+}
+function emptyRoom(snapshot = career) {
+  if (g.counter) counterSurface(snapshot.tables, snapshot);
+  for (let i = 0; i < snapshot.tables; i++)
     table(
       { ...g.tables[i], phase: "Empty", party: undefined },
       0,
@@ -1596,96 +1654,112 @@ function shop() {
     () => (renovating = true),
     renovating,
   );
-  text(
-    storage.problem ||
-      (renovating
-        ? "+" + repairBonus + " coins per repair per win"
-        : current().name),
-    409,
-    69,
-    11,
-    storage.problem ? "#a1332d" : pine,
-    "right",
+  if (renovating && !storage.problem)
+    button(279, 55, 139, "Before / After", () => compareRoom(career));
+  else
+    text(
+      storage.problem || current().name,
+      409,
+      69,
+      11,
+      storage.problem ? "#a1332d" : pine,
+      "right",
+    );
+  const items = offers(career).filter(
+    (item) => repairs.some((r) => r.id === item.id) === renovating,
   );
-  offers(career)
-    .filter((item) => repairs.some((r) => r.id === item.id) === renovating)
-    .forEach((item, i) => {
-      const y = 80 + i * (renovating ? 32 : 27);
-      box(
-        62,
-        y,
-        356,
-        renovating ? 30 : 26,
-        item.owned ? "#dce8b3" : "#ffdc9b",
-        "#bc8052",
+  items.forEach((item, i) => {
+    const y = 80 + i * (renovating ? 32 : 27);
+    box(
+      62,
+      y,
+      356,
+      renovating ? 30 : 26,
+      item.owned ? "#dce8b3" : "#ffdc9b",
+      "#bc8052",
+    );
+    box(67, y + 2, 25, 23, pine);
+    if (renovating) {
+      if (item.id === "roof") {
+        for (let j = 0; j < 9; j++)
+          r(
+            77 - j,
+            y + 6 + j,
+            4 + j * 2,
+            3,
+            j % 3 === 0 ? "#9f4235" : "#fa8254",
+          );
+        r(72, y + 17, 15, 5, cream);
+      } else if (item.id === "windows") {
+        box(70, y + 6, 19, 18, "#74cbdf");
+        r(78, y + 7, 2, 16, cream);
+        r(71, y + 14, 17, 2, cream);
+      } else if (item.id === "floor") {
+        for (let j = 0; j < 4; j++)
+          box(69, y + 5 + j * 5, 21, 5, j % 2 ? "#de8945" : "#ffba61");
+      } else {
+        box(69, y + 7, 21, 16, "#bf4f40", gold);
+        box(72, y + 10, 15, 10, "#b45141", cream);
+        r(78, y + 13, 3, 4, gold);
+      }
+    } else if (i === 0) {
+      box(70, y + 11, 19, 6, "#d7803c");
+      for (const x of [72, 84]) r(x, y + 17, 3, 6, "#eeae68");
+      r(75, y + 7, 9, 4, cream);
+    } else if (item.id === "reader") {
+      box(70, y + 6, 19, 14, "#85d5cc");
+      r(71, y + 9, 17, 3, ink);
+      r(73, y + 14, 5, 3, gold);
+    } else if (item.id === "decor") plant(79, y + 25, 1);
+    else serviceIcon(79, y + 15, item.id === "coffee" ? "Coffee" : "Pot");
+    text(item.name, 99, y + 9, 13, ink, "left");
+    text(
+      item.owned ? "Installed" : item.description,
+      99,
+      y + 21,
+      10,
+      pine,
+      "left",
+    );
+    if (renovating && !item.owned && career.completed < item.after) {
+      text("After shift " + item.after, 363, y + 10, 12, "#883d35");
+      text(item.cost + " coins", 363, y + 21, 10, ink);
+    } else if (item.available)
+      button(
+        314,
+        y + 1,
+        98,
+        "Buy  " + item.cost,
+        () => {
+          if (purchase(career, item.id)) backgroundDirty = true;
+        },
+        true,
       );
-      box(67, y + 2, 25, 23, pine);
-      if (renovating) {
-        if (item.id === "roof") {
-          for (let j = 0; j < 9; j++)
-            r(
-              77 - j,
-              y + 6 + j,
-              4 + j * 2,
-              3,
-              j % 3 === 0 ? "#9f4235" : "#fa8254",
-            );
-          r(72, y + 17, 15, 5, cream);
-        } else if (item.id === "windows") {
-          box(70, y + 6, 19, 18, "#74cbdf");
-          r(78, y + 7, 2, 16, cream);
-          r(71, y + 14, 17, 2, cream);
-        } else if (item.id === "floor") {
-          for (let j = 0; j < 4; j++)
-            box(69, y + 5 + j * 5, 21, 5, j % 2 ? "#de8945" : "#ffba61");
-        } else {
-          box(69, y + 7, 21, 16, "#bf4f40", gold);
-          box(72, y + 10, 15, 10, "#b45141", cream);
-          r(78, y + 13, 3, 4, gold);
-        }
-      } else if (i === 0) {
-        box(70, y + 11, 19, 6, "#d7803c");
-        for (const x of [72, 84]) r(x, y + 17, 3, 6, "#eeae68");
-        r(75, y + 7, 9, 4, cream);
-      } else if (item.id === "reader") {
-        box(70, y + 6, 19, 14, "#85d5cc");
-        r(71, y + 9, 17, 3, ink);
-        r(73, y + 14, 5, 3, gold);
-      } else if (item.id === "decor") plant(79, y + 25, 1);
-      else serviceIcon(79, y + 15, item.id === "coffee" ? "Coffee" : "Pot");
-      text(item.name, 99, y + 9, 13, ink, "left");
+    else
       text(
-        item.owned ? "Installed" : item.description,
-        99,
-        y + 21,
-        10,
-        pine,
-        "left",
+        item.owned
+          ? "Owned"
+          : career.completed < item.after
+            ? "After shift " + item.after
+            : item.cost + " coins",
+        363,
+        y + 15,
+        12,
+        item.owned ? pine : "#883d35",
       );
-      if (item.available)
-        button(
-          314,
-          y + 1,
-          98,
-          "Buy  " + item.cost,
-          () => {
-            if (purchase(career, item.id)) backgroundDirty = true;
-          },
-          true,
-        );
-      else
-        text(
-          item.owned
-            ? "Owned"
-            : career.completed < item.after
-              ? "After shift " + item.after
-              : item.cost + " coins",
-          363,
-          y + 15,
-          12,
-          item.owned ? pine : "#883d35",
-        );
-    });
+  });
+  if (renovating) {
+    const nextProject = items.find((item) => !item.owned);
+    const label = !nextProject
+      ? "Restored!  +" + completed * repairBonus + " coins per win"
+      : (nextProject.after > career.completed
+          ? "Next repair after shift " + nextProject.after
+          : "Choose one repair") +
+        "   •   +" +
+        repairBonus +
+        " coins per win";
+    text(label, 240, 213, 12, pine);
+  }
   const next = nextLevel(career);
   button(63, 222, 91, "Town map", () => showMap());
   button(
@@ -1813,7 +1887,7 @@ class Cafe extends Phaser.Scene {
       }
       if (backgroundDirty) {
         use(bg.getContext("2d")!);
-        room(career);
+        room(comparison ?? career);
         use(scene.context);
         backgroundDirty = false;
       }

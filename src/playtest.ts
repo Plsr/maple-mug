@@ -27,6 +27,24 @@ export function playtest(name: string | null) {
     s.game = new Game(c.completed, c);
     return s;
   }
+  if (name === "restore") {
+    const s = fresh();
+    const c = s.career;
+    Object.assign(c, {
+      tables: 6,
+      roof: true,
+      windows: true,
+      floor: true,
+      reader: true,
+      stove: true,
+    });
+    const finale = venues[0].shifts.length - 1;
+    for (let i = 0; i < finale; i++) completeShift(c, i, 0);
+    c.coins = 140;
+    s.shopping = true;
+    s.game = new Game(finale, c);
+    return s;
+  }
   const destination = ["counter", "cafe", "harbor", "moonrise", "tour"].indexOf(
     name ?? "",
   );
