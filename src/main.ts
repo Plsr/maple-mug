@@ -1,5 +1,5 @@
 import { guestGuide } from "./guestGuide.ts";
-import { profiles } from "./guests.ts";
+import { profiles, type Personality } from "./guests.ts";
 import { district, rating, type DistrictView } from "./district.ts";
 import { standing, beginTour, finishLeg, tourUnlocked } from "./tour.ts";
 import { LocalSave, fresh } from "./save.ts";
@@ -126,6 +126,7 @@ function settleShift() {
     earned,
     cups: g.cups,
     tips: g.tips,
+    bonusTotal: g.bonusTotal,
     score: g.score,
     served: g.served,
   };
@@ -234,6 +235,78 @@ type FloatLabel = {
 };
 let floats: FloatLabel[] = [];
 
+type BonusLabel = {
+  kind: Personality;
+  amount: number;
+  detail: string;
+  x: number;
+  y: number;
+  life: number;
+};
+let bonuses: BonusLabel[] = [];
+
+function showBonus(t: Table, amount: number) {
+  const kind = t.party?.personality ?? "business";
+  const details: Partial<Record<Personality, string>> = {
+    regular: "Loyalty " + g.loyalty + "/3   •   Next visit +" + g.loyalty * 5,
+    business: "Double base tip",
+    birthday: "Cake served",
+    influencer: amount ? "Room and décor" : "Improve the room",
+    critic: amount ? "Patience stayed at 60+" : "Patience fell below 60",
+    students: amount ? "Payment combo" : "Chain payments to earn +12",
+  };
+  // Stools share a narrow aisle. Slide earlier notices aside for the latest.
+  const x = Math.min(401, t.x);
+  const y = g.counter ? 226 : t.y + 16;
+  if (g.counter) {
+    const slots = [x - 154, x + 154, x - 308, x + 308].filter(
+      (px) => px >= 79 && px <= 401,
+    );
+    bonuses = bonuses.slice(-slots.length);
+    bonuses.forEach((b, i) => {
+      b.x = slots[i];
+    });
+  }
+  bonuses.push({ kind, amount, detail: details[kind] ?? "", x, y, life: 2.6 });
+}
+
+function drawBonus({ kind, amount, detail, x, y, life }: BonusLabel) {
+  const age = 2.6 - life;
+  const cy = Math.round(y + 5 * Math.max(0, 1 - age * 4) ** 2);
+  c.save();
+  c.globalAlpha = Math.min(1, life * 3);
+  panel(x - 74, cy - 14, 148, 28, pine, "#123836");
+  box(x - 72, cy - 12, 144, 13, amount ? gold : cream);
+  guestIcon(x - 63, cy - 6, kind);
+  text(
+    kind === "business" ? "Business" : profiles[kind].name,
+    x - 53,
+    cy - 6,
+    13,
+    ink,
+    "left",
+  );
+  text(
+    amount ? "+" + amount + " bonus tips" : "No bonus",
+    x + 68,
+    cy - 6,
+    13,
+    ink,
+    "right",
+  );
+  text(detail, x, cy + 7, 12, cream);
+  if (amount && age < 0.65) {
+    for (const side of [-1, 1]) {
+      const px = x + side * (64 + age * 18),
+        py = cy - 10 - age * 15;
+      r(px - 3, py, 7, 1, gold);
+      r(px, py - 3, 1, 7, gold);
+      r(px - 1, py - 1, 3, 3, cream);
+    }
+  }
+  c.restore();
+}
+
 function patiencePopup({ s, x, y, life }: FloatLabel) {
   const age = 1 - life;
   const rise = 1 - (1 - age) ** 3;
@@ -274,7 +347,11 @@ function connectGame() {
   // A selection from an older save has no live pointer to release it.
   g.selected = undefined;
   drag = undefined;
-  g.onPayment = (t) => departures.leave(t);
+  bonuses = [];
+  g.onPayment = (t, bonus) => {
+    departures.leave(t);
+    if (bonus !== undefined) showBonus(t, bonus);
+  };
 
   floats = [];
   g.feedback = (s, x, y, kind) => {
@@ -1040,7 +1117,7 @@ function drawBar(time: number) {
 function draw(time: number) {
   buttons.length = 0;
   if (guide) {
-    guestGuide(g.loyalty, guestIntro, time / g.pace);
+    guestGuide(g, guestIntro, time / g.pace);
     button(
       349,
       233,
@@ -1201,6 +1278,7 @@ function draw(time: number) {
     text(f.s, f.x, yy + 1, 14, ink);
     text(f.s, f.x, yy, 14, "#ffff94");
   }
+  bonuses.forEach(drawBonus);
   hud();
   panel(3, 248, 474, 20, pine, "#183b3b");
   if (g.stops.length) queueBar();
@@ -1224,9 +1302,11 @@ function draw(time: number) {
       panel(170, 211, 193, 35, pine, "#133535");
       text("Counter service", 266, 220, 14, gold);
       text(
-        g.tables[0].phase === "Walking"
-          ? "Guests walk to a free stool."
-          : "Tap Take order, then tap Kitchen.",
+        g.tables[0].phase === "Pay"
+          ? "Tap Take payment for a loyalty bonus."
+          : g.tables[0].phase === "Walking"
+            ? "Guests walk to a free stool."
+            : "Tap Take order, then tap Kitchen.",
         266,
         235,
         12,
@@ -1633,6 +1713,9 @@ function shop() {
         receipt.score +
         "   •   Tips " +
         receipt.tips +
+        (receipt.bonusTotal !== undefined
+          ? " (incl. " + receipt.bonusTotal + " bonus)"
+          : "") +
         (receipt.cups ? "   •   Cups " + receipt.cups : "") +
         "   •   Earned " +
         receipt.earned,
@@ -1884,6 +1967,7 @@ class Cafe extends Phaser.Scene {
         g.update(dt);
         if (drag && !g.line.includes(drag.party) && g.atBar !== drag.party)
           drag = undefined;
+        bonuses = bonuses.filter((b) => (b.life -= dt / g.pace) > 0);
         floats = floats.filter((f) => (f.life -= dt) > 0);
         sinceSave += delta;
         if (g.done && !departures.walkers.length && g.score >= g.shift.goal) {

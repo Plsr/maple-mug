@@ -133,3 +133,38 @@ test("birthday dinner needs a cake ticket, kitchen pickup and service before one
   assert.equal(pay({ g, t }), 45);
   assert.equal(g.served, 1);
 });
+
+test("payments show only the guest bonus, even when room tips apply", () => {
+  for (const [kind, bonus] of [
+    ["regular", 0],
+    ["business", 30],
+    ["critic", 25],
+    ["students", 0],
+    ["influencer", 4],
+    ["birthday", 15],
+    ["retired", undefined],
+    ["family", undefined],
+  ]) {
+    const { g, t } = service(kind, "Pay", { decor: true });
+    const events = [];
+    g.onPayment = (table, amount) =>
+      events.push([table.party.personality, amount]);
+    g.interact(0);
+    g.forecast();
+    assert.deepEqual(events, []);
+    assert.deepEqual(g.bonuses, {});
+    g.update(t.duration);
+    assert.deepEqual(events, [[kind, bonus]]);
+    assert.equal(g.bonuses[kind], bonus);
+    assert.equal(g.bonusTotal, bonus ?? 0);
+    assert.equal(g.tips, (kind === "students" ? 21 : 30) + 5 + (bonus ?? 0));
+  }
+});
+
+test("a regular's payout uses the previous loyalty even when the next visit is worth less", () => {
+  const { g, t } = service("regular", "Pay", { loyalty: 3 });
+  t.party.lowest = 40;
+  pay({ g, t });
+  assert.equal(g.bonuses.regular, 15);
+  assert.equal(g.loyalty, 2);
+});

@@ -38,7 +38,7 @@ test("v9 keeps an impatient guest's pending payment without assigning a new pers
   for (let i = 0; i < 200 && !game.done; i++) game.update(0.05);
   assert.equal(game.done, true);
   assert.equal(game.served, 3);
-  assert.equal(JSON.parse(encode(loaded)).version, 10);
+  assert.equal(JSON.parse(encode(loaded)).version, 11);
 });
 
 test("in-shift loyalty stays separate from settled progress in each venue", () => {
@@ -126,4 +126,19 @@ test("unknown personalities, invalid loyalty and patience minima fail validation
   data.run.line[0].lowest = 80;
   data.career.loyalty = 4;
   assert.throws(() => decode(JSON.stringify(data)));
+});
+
+test("the bonus breakdown survives reload, while v10 keeps tips without invented bonuses", () => {
+  const s = fresh();
+  s.game.tips = 88;
+  s.game.bonuses = { regular: 5, business: 23, critic: 0 };
+  const loaded = decode(encode(s));
+  assert.deepEqual(loaded.game.bonuses, s.game.bonuses);
+  assert.equal(loaded.game.bonusTotal, 28);
+  const old = JSON.parse(encode(s));
+  old.version = 10;
+  delete old.run.bonuses;
+  const previous = decode(JSON.stringify(old));
+  assert.equal(previous.game.tips, 88);
+  assert.equal(previous.game.bonusTotal, 0);
 });

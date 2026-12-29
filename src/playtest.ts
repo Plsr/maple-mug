@@ -29,10 +29,10 @@ export function playtest(name: string | null) {
     for (let i = 1; i < 4; i++) s.game.arrive();
     return s;
   }
-  if (name === "rush" || name === "workshop") {
+  if (name === "rush" || name === "workshop" || name === "bonus") {
     const s = fresh();
     const c = s.career;
-    const final = name === "rush";
+    const final = name !== "workshop";
     Object.assign(c, {
       tables: final ? 6 : 3,
       completed: final ? 9 : 5,
@@ -48,7 +48,9 @@ export function playtest(name: string | null) {
     for (let i = 0; i < c.completed; i++)
       c.scores[i] = venues[0].shifts[i].goal;
     s.shopping = !final;
+    if (name === "bonus") c.loyalty = 1;
     s.game = new Game(c.completed, c);
+    if (name === "bonus") s.game.set(s.game.tables[0], "Pay");
     return s;
   }
   const destination = ["counter", "cafe", "harbor", "moonrise", "tour"].indexOf(

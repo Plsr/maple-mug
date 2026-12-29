@@ -12,7 +12,9 @@ import {
 } from "./art.ts";
 import { personalities, profiles } from "./guests.ts";
 
-export function guestGuide(loyalty: number, intro: boolean, time: number) {
+import type { Game } from "./game.ts";
+export function guestGuide(game: Game, intro: boolean, time: number) {
+  const { loyalty, bonuses, bonusTotal } = game;
   r(0, 0, 480, 270, "#241727c9");
   panel(16, 6, 448, 258, cream, "#c98e62");
   panel(21, 11, 438, 34, pine, "#123836");
@@ -41,17 +43,22 @@ export function guestGuide(loyalty: number, intro: boolean, time: number) {
     box(x + 3, y + 3, 33, 35, warm ? "#c47147" : "#468373");
     person(x + 19, y + 37, i, 0, time, false, kind);
     text(name, x + 42, y + 12, 15, pine, "left");
+    if (bonuses[kind] !== undefined) {
+      box(x + 145, y + 5, 46, 14, pine);
+      text("+" + bonuses[kind] + " tips", x + 168, y + 12, 11, gold);
+    }
     guestIcon(x + 201, y + 12, kind);
     text(detail, x + 42, y + 28, 11, ink, "left");
   });
   text(
     intro
       ? "Drag a party to a table. Tap Guests to reopen this guide."
-      : "Regular loyalty here   " +
+      : "Bonuses +" +
+          bonusTotal +
+          " tips   •   Loyalty " +
           loyalty +
-          " / 3    •    +" +
-          loyalty * 5 +
-          " tips per visit",
+          "/3   •   Next regular +" +
+          loyalty * 5,
     30,
     244,
     12,

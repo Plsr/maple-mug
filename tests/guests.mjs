@@ -58,6 +58,16 @@ try {
   await see("Service paused");
   await tap(400, 243);
   await see("Take order");
+  await page.goto(new URL("?demo=bonus", page.url()).href);
+  await see("Tap Take payment for a loyalty bonus.");
+  await tap(138, 138);
+  await see("+5 bonus tips");
+  await see("Loyalty 2/3   •   Next visit +10");
+  await snap("bonus");
+  await tap(35, 65);
+  await see("+5 tips");
+  await see("Bonuses +5 tips   •   Loyalty 2/3   •   Next regular +10");
+  await snap("breakdown");
   await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
   assert.equal(
     await page.evaluate((key) => localStorage.getItem(key), saveKey),

@@ -90,6 +90,11 @@ export class Game {
   missed = 0;
   score = 0;
   tips = 0;
+  // Amounts already included in tips. Zero records a missed opportunity.
+  bonuses: Partial<Record<Personality, number>> = {};
+  get bonusTotal() {
+    return Object.values(this.bonuses).reduce((sum, amount) => sum + amount, 0);
+  }
   loyalty: number;
   cups = 0;
   coffeeRemaining = 0;
@@ -100,7 +105,7 @@ export class Game {
   last = "";
   notice = "";
   ttl = 0;
-  onPayment = (table: Table) => {};
+  onPayment = (table: Table, bonus?: number) => {};
   feedback = (text: string, x: number, y: number, kind?: "patience") => {};
   private restorePatience(party: Party, amount: number, x: number, y: number) {
     const gain = Math.min(amount, 100 - party.patience);
@@ -623,62 +628,43 @@ export class Game {
       const base = Math.round(Math.min(p.patience, p.tipCap ?? 100) * 0.3);
       let tip = base + (this.equipment.decor ? 5 : 0);
       const low = Math.min(p.lowest ?? 100, p.patience);
+      let bonus: number | undefined;
       switch (p.personality) {
         case "students":
           tip -= Math.round(base * 0.3);
-          if (this.chain >= 2) {
-            tip += 12;
-            this.message("Student combo • +12 tips");
-          }
+          bonus = this.chain >= 2 ? 12 : 0;
           break;
         case "critic":
-          if (low >= 60) {
-            tip += 25;
-            this.message("Great review • +25 tips");
-          } else this.message("Critic • Keep patience at 60+ throughout");
+          bonus = low >= 60 ? 25 : 0;
           break;
-        case "influencer": {
-          const bonus =
+        case "influencer":
+          bonus =
             2 * repairs.filter((r) => this.equipment[r.id]).length +
             (this.equipment.decor ? 4 : 0) +
             (this.equipment.layout?.filter(Boolean).length ?? 0);
-          tip += bonus;
-          this.message(
-            bonus
-              ? "Photo • +" + bonus + " tips for the room"
-              : "Photo • Repairs and décor earn extra tips",
-          );
           break;
-        }
-        case "regular": {
-          const bonus = this.loyalty * 5;
-          tip += bonus;
+        case "regular":
+          bonus = this.loyalty * 5;
           this.loyalty = Math.max(
             0,
             Math.min(3, this.loyalty + (low >= 50 ? 1 : -1)),
           );
-          this.message(
-            "Regular • Loyalty " +
-              this.loyalty +
-              "/3" +
-              (bonus ? " • +" + bonus + " tips" : ""),
-          );
           break;
-        }
         case "birthday":
-          tip += 15;
-          this.message("Happy birthday! • +15 tips");
+          bonus = 15;
           break;
         default:
-          if (p.fast) {
-            tip += base;
-            this.message("Business • Double tip");
-          }
+          if (p.fast) bonus = base;
+      }
+      if (bonus !== undefined) {
+        tip += bonus;
+        const kind = p.personality ?? "business"; // legacy impatient diners
+        this.bonuses[kind] = (this.bonuses[kind] ?? 0) + bonus;
       }
       points += p.size * 35 + tip;
       this.tips += tip;
       this.served++;
-      this.onPayment(t);
+      this.onPayment(t, bonus);
       this.set(t, "Clear");
     }
     if (a === "Clear") {

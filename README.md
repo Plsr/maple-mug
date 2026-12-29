@@ -27,7 +27,11 @@ Finish all 40 shifts and open **Town map → Awards** to take the **Grand Tour**
 
 ## Meet the guests
 
-Tap **Guests** to pause service and see the illustrated guide. Tap a waiting party for a hint or drag them straight to a table. Look for the same icon beside their order. Penny’s serves solo guests. The other restaurants also host groups.
+Tap **Guests** to pause service and see the illustrated guide. Tap a waiting party for a hint or drag them straight to a table. Look for the same icon beside their order.
+
+When a guest can award bonus tips, a badge appears at payment. A regular might pay **+5 bonus tips** now and show **Next visit +10** if loyalty increased. Their first payment can show **No bonus** while earning the first loyalty point. Tap **Guests** to check bonus totals by type during the shift. The receipt shows how much of the tip total came from guest bonuses.
+
+Penny’s serves solo guests. The other restaurants also host groups.
 
 - **Businesspeople** lose patience 45% faster and double the base tip. **Retired couples** lose patience 35% slower and spend two extra shift seconds eating each course.
 - **Families** lose patience faster below half and leave more dishes. **Students** tip 30% less on the base amount, but pay 12 extra tip points if you collect their bill right after another bill.
@@ -64,7 +68,7 @@ Tap **Take payment** once when a party finishes eating. The server spends one se
 
 Vercel builds the repository root with the Vite preset, Node.js 22.x and `npm run build`, then serves `dist/`. No environment variables are required. Push to `main` for production or use a feature branch for a preview.
 
-Development and Vercel preview builds accept `?demo=guests` (all eight personalities in Full House), `?demo=workshop` (buy a fourth stool), `?demo=rush` (six-stool finale), `?demo=harbor`, `?demo=moonrise` and `?demo=tour` for direct playtesting. These sessions reset on reload and leave your regular save alone. Production builds omit the shortcuts.
+Development and Vercel preview builds accept `?demo=bonus` (tap the first stool to collect a regular’s bonus), `?demo=guests` (all eight personalities in Full House), `?demo=workshop` (buy a fourth stool), `?demo=rush` (six-stool finale), `?demo=harbor`, `?demo=moonrise` and `?demo=tour` for direct playtesting. These sessions reset on reload and leave your regular save alone. Production builds omit the shortcuts.
 
 To run the browser check against a deployed build, use `GAME_URL=https://maple-mug.vercel.app npm run check`.
 
@@ -78,6 +82,6 @@ Launch from the mug icon and rotate to landscape if needed. The game requests fu
 
 ## Save compatibility
 
-The game uses the localStorage key `maple-mug.save`. The current schema is version 10. Version 9 saves keep active guests and start each restaurant at zero loyalty. Version 8 saves keep money, ownership, upgrades and completed shifts. An active old counter run returns to the shop because the seating layout changed. Other active tour legs become regular shifts. The expanded Grand Tour opens after all 40 wins. Existing saves through version 7 keep their café progress at Maple & Mug and can also visit Penny’s. Earlier completed shifts receive at least one star. Versions 5 and 6 keep queued payments and drop obsolete cashier stops. Earlier saves keep completed payouts and start with a ready coffee machine. Existing payment requests can be settled directly. Earlier saves keep previously bundled repairs. Version 2 saves retain the current shift and shop progress and start with empty decoration spots and no juice bar. Version 1 is a progress-only migration fixture with `completed`, `coins`, `tables` and `coffee`. The original three-shift release had no saves to import.
+The game uses the localStorage key `maple-mug.save`. The current schema is version 11. Version 10 retains tips and starts tracking the breakdown from the next payment. Version 9 saves keep active guests and start each restaurant at zero loyalty. Version 8 saves keep money, ownership, upgrades and completed shifts. An active old counter run returns to the shop because the seating layout changed. Other active tour legs become regular shifts. The expanded Grand Tour opens after all 40 wins. Existing saves through version 7 keep their café progress at Maple & Mug and can also visit Penny’s. Earlier completed shifts receive at least one star. Versions 5 and 6 keep queued payments and drop obsolete cashier stops. Earlier saves keep completed payouts and start with a ready coffee machine. Existing payment requests can be settled directly. Earlier saves keep previously bundled repairs. Version 2 saves retain the current shift and shop progress and start with empty decoration spots and no juice bar. Version 1 is a progress-only migration fixture with `completed`, `coins`, `tables` and `coffee`. The original three-shift release had no saves to import.
 
 When changing saved fields or shift rules, bump the version in [save.ts](src/save.ts), add a migration from the preceding version and extend [the compatibility tests](tests/career.test.mjs). Restore current rules and callbacks from code. If a change makes a running shift impossible to restore, migrate the career and start that shift again. Test shop saves separately so a completed shift cannot pay twice. An incompatible save blocks automatic writes until the user explicitly deletes it or a compatible version loads it.

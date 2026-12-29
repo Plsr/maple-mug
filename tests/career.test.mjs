@@ -180,7 +180,7 @@ test("version 1 progress migrates to the current format", () => {
   );
   assert.equal(s.game.level, 2);
   assert.equal(s.career.decor, false);
-  assert.equal(JSON.parse(encode(s)).version, 10);
+  assert.equal(JSON.parse(encode(s)).version, 11);
   assert.equal(decode(encode(s)).career.coins, 50);
 });
 
