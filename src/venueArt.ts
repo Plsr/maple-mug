@@ -1,0 +1,616 @@
+import type { Career, Equipment } from "./career.ts";
+// Artwork uses a 480 × 270 grid. Text gets two physical pixels per grid unit.
+export let c: CanvasRenderingContext2D;
+export function use(ctx: CanvasRenderingContext2D) {
+  c = ctx;
+  c.setTransform(2, 0, 0, 2, 0, 0);
+  c.imageSmoothingEnabled = false;
+}
+export const ink = "#482735",
+  cream = "#fff1c7",
+  gold = "#ffc54e",
+  pine = "#21534b";
+export function r(x: number, y: number, w: number, h: number, color: string) {
+  c.fillStyle = color;
+  c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+}
+export function box(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  color: string,
+  edge = ink,
+) {
+  r(x + 1, y, w - 2, h, edge);
+  r(x, y + 1, w, h - 2, edge);
+  r(x + 1, y + 1, w - 2, h - 2, color);
+}
+export function panel(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  color = cream,
+  shade = "#d99a63",
+) {
+  box(x, y + 2, w, h, ink);
+  box(x, y, w, h, color);
+  r(x + 2, y + h - 3, w - 4, 2, shade);
+  r(x + 2, y + 1, w - 4, 1, "#ffffff60");
+}
+export function text(
+  s: string,
+  x: number,
+  y: number,
+  size = 10,
+  color = ink,
+  align: CanvasTextAlign = "center",
+) {
+  c.font = size + 'px "Jersey 10"';
+  c.textAlign = align;
+  c.textBaseline = "middle";
+  c.fillStyle = color;
+  c.fillText(s, x, y + 0.5);
+}
+export function oval(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  color: string,
+) {
+  for (let i = 0; i < h; i++) {
+    const dx = Math.round(
+      (w * Math.sqrt(1 - (((i + 0.5) * 2) / h - 1) ** 2)) / 2,
+    );
+    r(x - dx, y + i, 2 * dx, 1, color);
+  }
+}
+// The same finishes recur on the map, the service pass and the dining furniture.
+export const finishes = [
+  {
+    wood: "#22666a",
+    trim: "#8cd9cd",
+    cloth: "#d64843",
+    shine: "#ff8963",
+    rug: "#9b3242",
+    queue: "#236e70",
+  },
+  {
+    wood: "#854233",
+    trim: "#ffbf6a",
+    cloth: "#de4f3d",
+    shine: "#f88257",
+    rug: "#b95639",
+    queue: "#346456",
+  },
+  {
+    wood: "#234457",
+    trim: "#f6b960",
+    cloth: "#247986",
+    shine: "#55b8ad",
+    rug: "#286379",
+    queue: "#22586c",
+  },
+  {
+    wood: "#30203f",
+    trim: "#f5c379",
+    cloth: "#912f56",
+    shine: "#d95578",
+    rug: "#6d274e",
+    queue: "#42315a",
+  },
+];
+
+function diamond(x: number, y: number, size: number, color: string) {
+  for (let i = 1 - size; i < size; i++) {
+    const half = size - Math.abs(i) - 1;
+    r(x - half, y + i, 2 * half + 1, 1, color);
+  }
+}
+
+// Map sprites fit a box 80 by 54. The door always lands at (x, y).
+export function storefront(venue: number, x: number, y: number) {
+  c.save();
+  c.translate(Math.round(x), Math.round(y));
+  const { wood, trim, cloth, shine } = finishes[venue];
+  const diner = venue === 0;
+  const harbor = venue === 2;
+  const night = venue === 3;
+  const h = diner ? 24 : night ? 39 : 30;
+  const facade = [cream, "#e89153", "#92d4cd", "#493756"][venue];
+  const glass = ["#55b6be", "#a3d8ba", "#488da4", "#ff9865"][venue];
+  const top = -h;
+  oval(0, -6, 79, 6, "#26173165");
+  box(-34, top, 68, h - 2, facade);
+  for (let dy = top + 2; dy < -4; dy += 4) r(-33, dy, 66, 1, "#52223a35");
+  box(-35, -6, 70, 5, wood);
+  r(-34, -6, 68, 1, trim);
+  if (diner) {
+    // Chrome roof and a neon burger on a roadside sign.
+    box(-37, -28, 74, 7, cloth);
+    r(-35, -27, 70, 2, shine);
+    r(-36, -23, 72, 1, cream);
+    for (let i = 0; i < 3; i++) {
+      r(-28 + i * 3, -38 + i * 3, 56 - i * 6, 2, ink);
+      r(-26 + i * 3, -38 + i * 3, 52 - i * 6, 1, trim);
+    }
+    oval(0, -49, 36, 23, ink);
+    oval(0, -48, 34, 21, cloth);
+    oval(0, -47, 30, 19, wood);
+    oval(0, -44, 17, 10, gold);
+    r(-9, -39, 18, 3, "#8ac658");
+    r(-9, -37, 18, 3, ink);
+    r(-9, -34, 18, 2, gold);
+    for (const i of [-5, 0, 4]) r(i, -42, 2, 1, cream);
+  } else if (night) {
+    // Stepped rooftop crown with a glowing crescent.
+    for (const side of [-1, 1]) {
+      box(side * 22 - 10, -43, 20, 8, wood);
+      r(side * 22 - 9, -42, 18, 2, trim);
+    }
+    for (let i = 0; i < 3; i++) {
+      box(-18 + i * 4, -44 - i * 4, 36 - i * 8, 9, wood);
+      r(-17 + i * 4, -43 - i * 4, 34 - i * 8, 1, trim);
+    }
+    crescent(0, -46, 10);
+    for (let i = -14; i <= 14; i += 7) if (i) diamond(i, -36, 2, gold);
+    for (let i = -29; i < 30; i += 6) box(i, -33, 5, 10, glass);
+    box(-36, -25, 72, 5, wood);
+    r(-35, -24, 70, 2, trim);
+  } else {
+    box(16, -47, 8, 17, wood);
+    box(15, -48, 10, 4, cloth);
+    for (let row = 0; row < 14; row++) {
+      const w = 19 + row;
+      r(-w, -45 + row, 2 * w, 1, ink);
+      r(-w + 2, -45 + row, 2 * w - 4, 1, row % 4 ? cloth : shine);
+    }
+    if (harbor) {
+      // A miniature striped beacon set into the gable.
+      box(-5, -45, 10, 17, cream);
+      r(-4, -39, 8, 4, shine);
+      box(-6, -51, 12, 8, gold);
+      box(-7, -53, 14, 4, cloth);
+      r(0, -50, 1, 6, ink);
+      for (const i of [-1, 1]) r(i * 10 - 2, -48, 5, 1, cream);
+    } else {
+      box(-9, -42, 18, 14, wood);
+      cup(0, -32);
+      for (const i of [-2, 1]) r(i, -40, 1, 2, cream);
+      for (const i of [25, 28]) r(i, i === 25 ? -50 : -53, 3, 2, cream);
+    }
+  }
+  for (const side of [-1, 1]) {
+    const a = side * 20 - 10;
+    box(a, -20, 20, 15, wood);
+    r(a + 2, -18, 16, 11, glass);
+    for (const dx of [3, 11]) r(a + dx, -16, 3, 6, "#fff9c571");
+    r(a + 9, -18, 2, 11, wood);
+    r(a + 2, -11, 16, 1, wood);
+    r(a, -7, 20, 2, trim);
+    if (night) {
+      r(a - 1, -35, 2, 31, trim);
+      r(a + 19, -35, 2, 31, trim);
+    }
+    if (diner)
+      for (let i = 0; i < 6; i++) r(a + i * 3, -5 + (i % 2), 3, 2, cream);
+  }
+  box(-7, -21, 14, 20, wood);
+  box(-5, -18, 10, 10, glass);
+  r(3, -9, 2, 2, gold);
+  r(-9, -2, 18, 2, trim);
+  if (!night) {
+    const eave = diner ? -22 : -30;
+    for (let i = 0; i < 12; i++) {
+      const a = i * 6 - 36;
+      box(a, eave, 7, 8, i % 2 ? cloth : cream);
+      r(a + 1, eave + 1, 5, 2, i % 2 ? shine : "#ffffef");
+    }
+  }
+  for (const i of [-35, 35]) {
+    box(i - 3, -8, 6, 7, cloth);
+    diamond(i, -11, 5, wood);
+    diamond(i - 1, -12, 3, night ? trim : "#89b855");
+  }
+  c.restore();
+}
+
+function crescent(x: number, y: number, size: number) {
+  oval(x, y, size, size, "#ffe7a2");
+  oval(x + 2, y - 1, size - 2, size - 2, "#30203f");
+}
+export function cup(x: number, y: number) {
+  box(x + 1, y - 5, 6, 5, cream);
+  box(x - 4, y - 6, 9, 7, "#fff6d8");
+  r(x - 3, y - 5, 7, 2, "#823a2d");
+  r(x - 2, y - 2, 5, 2, "#ffc479");
+}
+
+// Worn terrazzo and inlaid marble. Keep contrast low behind the guests.
+export function venueFloor(shop: Equipment) {
+  const night = shop.venue === 3;
+  const colors = night
+    ? shop.floor
+      ? ["#3b3457", "#47395d", "#5a4567"]
+      : ["#443850", "#483b50", "#574557"]
+    : shop.floor
+      ? ["#7cbeb3", "#f3dfb2", "#618b88"]
+      : ["#998979", "#bfab8c", "#746464"];
+  const size = night ? 32 : 20;
+  r(0, 80, 480, 180, colors[2]);
+  for (let y = 80; y < 252; y += size) {
+    for (let x = 0; x < 480; x += size) {
+      const i = x / size,
+        j = (y - 80) / size;
+      r(x, y, size - 1, size - 1, colors[(i + j) % 2]);
+      r(x, y, size - 1, 1, "#ffffff1c");
+      if (shop.floor) {
+        if (night) {
+          for (let k = 0; k < 8; k++)
+            r(x + 4 + k * 3, y + 12 - k + (i % 3) * 3, 3, 1, "#ffffff0d");
+          diamond(x, y, 4, "#85607a");
+          diamond(x, y, 2, "#f1bb85");
+        } else if ((i + j) % 2 === 0) {
+          r(x + 3, y + 3, 5, 1, "#ffffff4d");
+          r(x + 3, y + 4, 2, 2, "#ffffff4d");
+        }
+      } else {
+        const damage = (i * 17 + j * 13 + i * j) % 31;
+        if (damage < 5) {
+          r(x, y, size - 1, size - 1, "#34253738");
+          for (let k = 0; k < size - 2; k++) {
+            const offset = Math.round(k * 0.42) + (Math.floor(k / 4) % 2) * 2;
+            const dx = damage % 2 ? offset : size - 3 - offset;
+            r(x + dx, y + k, 2, 2, "#2b1f3290");
+            r(x + dx + 2, y + k, 1, 1, "#eed6be50");
+          }
+        } else if (damage < 14) {
+          r(x + 3, y + damage, damage, 1, "#36293650");
+          r(x + 6, y + damage + 2, 4, 1, "#eed6be42");
+        }
+      }
+    }
+  }
+}
+
+function highway(x: number) {
+  r(x, 34, 60, 37, "#f89d79");
+  r(x, 47, 60, 23, "#ffcf84");
+  if (x === 143) oval(x + 21, 39, 13, 13, "#fff4af");
+  else
+    for (const j of [9, 31]) {
+      r(x + j, 39 + (j % 5), 16, 2, "#ffdfa5");
+      r(x + j + 4, 37 + (j % 5), 7, 2, "#ffdfa5");
+    }
+  for (let j = 0; j < 60; j++) {
+    const y = 52 + Math.round(3 * Math.cos((x + j) / 6));
+    r(x + j, y, 1, 65 - y, "#bc6270");
+    r(x + j, 60 + Math.round(2 * Math.sin(j / 6)), 1, 8, "#76516a");
+  }
+  for (const a of [x + 6, x + 41]) {
+    r(a, 49, 2, 17, ink);
+    r(a - 4, 50, 10, 1, ink);
+  }
+  r(x, 65, 60, 5, "#5f5865");
+  for (let j = 0; j < 4; j++) r(x + 15 * j, 67, 8, 1, cream);
+}
+
+function harborView(x: number) {
+  r(x, 34, 60, 38, "#73cbd5");
+  r(x, 46, 60, 9, "#ffe4ba");
+  for (const k of [6, 33]) {
+    r(x + k, 41, 17, 2, cream);
+    r(x + k + 4, 39, 8, 2, cream);
+    r(x + k + 1, 48, 3, 1, ink);
+    r(x + k + 5, 48, 3, 1, ink);
+    r(x + k + 4, 49, 1, 1, ink);
+  }
+  r(x, 54, 60, 17, "#368899");
+  r(x, 54, 60, 2, "#a2e3d8");
+  for (let k = 0; k < 14; k++)
+    r(
+      x + ((k * 17) % 53),
+      57 + ((k * 5) % 12),
+      7,
+      1,
+      k % 2 ? "#68c5c6" : "#27647f",
+    );
+  if (x === 324) {
+    oval(x + 23, 54, 30, 6, "#275364");
+    box(x + 18, 44, 10, 12, cream);
+    r(x + 19, 48, 8, 4, "#ea5143");
+    box(x + 17, 38, 12, 7, gold);
+    box(x + 16, 36, 14, 4, "#df4634");
+    r(x + 22, 39, 2, 5, ink);
+  } else if (x === 9) {
+    oval(x + 25, 42, 11, 11, "#fff8cd");
+    r(x + 15, 55, 18, 1, cream);
+  } else {
+    const mast = x + 25;
+    r(mast, 39, 1, 21, ink);
+    for (let i = 0; i < 16; i++) {
+      r(mast - i, 43 + i, i, 1, cream);
+      r(mast + 2, 43 + i, 1 + i / 2, 1, "#f87b53");
+    }
+    box(mast - 15, 59, 30, 4, ink);
+    r(mast - 11, 60, 23, 2, "#fba454");
+    r(mast - 12, 63, 26, 1, cream);
+  }
+}
+
+function skyline(x: number) {
+  r(x, 34, 60, 36, "#30203f");
+  r(x, 46, 60, 22, "#574176");
+  r(x, 55, 60, 13, "#be6381");
+  for (let i = 0; i < 11; i++)
+    r(x + 1 + ((i * 11) % 55), 35 + ((i * 7) % 14), 1, 1, i % 2 ? gold : cream);
+  if (x === 143) crescent(x + 20, 36, 13);
+  for (let n = 0; n < 9; n++) {
+    const a = x + 7 * n;
+    const y = 46 + ((n * 17 + x) % 13);
+    const color = n % 2 ? "#293154" : "#3f3563";
+    r(a, y, 7, 70 - y, color);
+    if (n % 3 === 0) {
+      r(a + 3, y - 6, 1, 6, color);
+      r(a + 3, y - 6, 1, 1, "#ff7b82");
+    }
+    for (let j = y + 2; j < 67; j += 4) {
+      r(a + 1, j, 2, 2, j % 3 ? gold : "#957ba3");
+      r(a + 4, j, 1, 2, j % 4 ? "#dda481" : "#d7e6fb");
+    }
+  }
+}
+
+function ring(x: number, y: number) {
+  oval(x, y, 18, 18, ink);
+  oval(x, y + 1, 16, 16, "#ee6241");
+  r(x - 2, y + 1, 4, 16, cream);
+  r(x - 8, y + 7, 16, 4, cream);
+  oval(x, y + 5, 8, 8, ink);
+  oval(x, y + 6, 6, 6, "#345f6a");
+}
+
+export function venueWall(shop: Equipment) {
+  const v = shop.venue;
+  const { wood, trim, cloth } = finishes[v];
+  const wall = v === 0 ? "#a44443" : v === 2 ? "#23616a" : "#392946";
+  r(0, 28, 480, 56, wood);
+  for (let x = 0; x < 480; x += 8) {
+    r(x, 30, 7, 50, shop.decor ? wall : wood);
+    r(x, 31, 1, 49, "#ffffff25");
+  }
+  box(0, 74, 480, 9, wood);
+  r(0, 75, 480, 2, trim);
+  for (const x of [9, 143, 324, 414]) {
+    box(x - 1, 31, 64, 43, wood);
+    if (v === 0) highway(x);
+    else if (v === 2) harborView(x);
+    else skyline(x);
+    for (const dx of [0, 57]) {
+      r(x + dx, 34, 3, 36, wood);
+      r(x + dx + 1, 34, 1, 36, trim);
+    }
+    r(x + 36, 34, 2, 36, wood);
+    r(x + 2, 35, 55, 2, "#131c4f30");
+    box(x - 3, 69, 67, 5, trim);
+    if (!shop.windows) {
+      r(x, 34, 60, 35, "#33273968");
+      for (let j = 0; j < 58; j++) {
+        const y = 58 + Math.round((j - 29) * (x % 2 ? 0.21 : -0.21));
+        r(x + j, y, 1, 7, ink);
+        r(x + j, y + 1, 1, 5, "#96614a");
+        r(x + j, y + 1, 1, 1, "#d69d64");
+        if (j === 5 || j === 50) r(x + j, y + 3, 2, 2, ink);
+      }
+    }
+  }
+  if (v === 0) {
+    for (let k = 0; k < 120; k++) r(k * 4, 75 + (k % 2) * 4, 4, 4, cream);
+  } else if (v === 2) {
+    for (const x of [77, 202, 376, 468]) ring(x, 44);
+  } else {
+    for (const x of [78, 206, 327, 467]) {
+      if (shop.decor)
+        for (let j = 0; j < 39; j++) {
+          const w = Math.round(5 + 11 * (1 - Math.sin(j * 0.06)));
+          r(x - w, 33 + j, w * 2, 1, j === 22 ? trim : "#8a294d");
+          r(
+            x - Math.round(w * 0.66),
+            33 + j,
+            3,
+            1,
+            j === 22 ? cream : "#c24b65",
+          );
+          r(
+            x + Math.round(w * 0.6),
+            33 + j,
+            2,
+            1,
+            j === 22 ? cream : "#bc466b",
+          );
+        }
+      box(x - 4, 29, 9, 53, wood);
+      r(x - 2, 30, 1, 50, trim);
+      diamond(x, 56, 4, trim);
+    }
+  }
+  if (shop.decor) {
+    r(0, 31, 480, 2, v === 0 ? "#ff8b89" : trim);
+    for (let x = 3; x < 480; x += 7) r(x, 32, 2, 2, cream);
+  }
+  if (!shop.roof) {
+    for (const x of [74, 192, 361, 458]) {
+      r(x - 3, 29, 7, 9, ink);
+      r(x - 1, 32, 3, 10, "#462939");
+      r(x, 43, 1, 3, cloth);
+    }
+  }
+}
+
+export function pendant(venue: number, x: number) {
+  const { wood, trim, cloth } = finishes[venue];
+  oval(x, 35, 35, 31, "#ffcd6630");
+  r(x - 1, 29, 2, 14, wood);
+  if (venue === 3) {
+    for (const i of [-8, -4, 0, 4, 8]) {
+      const y = 50 - Math.abs(i);
+      r(x + i, 39, 1, y - 38, trim);
+      diamond(x + i, y, 3, cream);
+    }
+    r(x - 9, 38, 19, 2, gold);
+    diamond(x, 36, 3, gold);
+  } else if (venue === 2) {
+    box(x - 6, 42, 12, 14, wood);
+    r(x - 4, 44, 8, 10, gold);
+    r(x - 2, 45, 4, 8, cream);
+    for (const y of [41, 48, 55]) r(x - 7, y, 14, 2, wood);
+    r(x - 4, 40, 8, 1, trim);
+  } else {
+    oval(x, 40, 18, 14, cloth);
+    box(x - 11, 47, 22, 5, trim);
+    r(x - 5, 52, 10, 2, cream);
+    r(x - 4, 42, 5, 2, "#ffa06a");
+  }
+}
+
+// A single length of laminate. Only its end caps move as new stools are added.
+export function counterSurface(tables: number, career: Career) {
+  const x = 109,
+    width = 58 * tables;
+  const { decor, floor, windows, rugs } = career;
+  const chrome = windows ? "#bcf4ee" : "#91afa8";
+  const vinyl = decor ? "#f24749" : "#b44344";
+  const mint = decor ? "#59d1be" : "#569e95";
+  if (rugs) {
+    // One long cherry runner, matching the front panels.
+    box(x - 3, 172, width + 6, 30, "#8c2f42");
+    box(x, 174, width, 26, "#b44344", "#ffc27d");
+    for (let i = 0; i < tables; i++)
+      for (const dx of [-20, 20])
+        diamond(x + 29 + i * 58 + dx, 191, 3, "#ffb662");
+  }
+  r(x + 2, 170, width - 2, 18, "#41213455");
+  box(x + 3, 163, width - 6, 21, "#255559");
+  for (let i = 6; i < width - 6; i += 4) r(x + i, 170, 2, 11, mint);
+  r(x + 4, 172, width - 8, 3, "#341c4066");
+  // Polished foot rail and continuous chrome band below the red lip.
+  box(x + 2, 180, width - 4, 4, chrome);
+  box(x, 151, width, 22, chrome);
+  r(x + 1, 167, width - 2, 4, vinyl);
+  r(x + 1, 167, width - 2, 1, decor ? "#ffa072" : "#df7a59");
+  r(x + 1, 152, width - 2, 14, floor ? "#fff6d8" : "#d1ceae");
+  r(x + 2, 153, width - 4, 2, windows ? "#ffffff" : "#e4deb7");
+  if (decor) {
+    for (let i = 2; i < width - 4; i += 6) {
+      r(x + i, 153, 3, 2, vinyl);
+      r(x + i + 3, 155, 3, 2, vinyl);
+    }
+    r(x + 1, 171, width - 2, 1, "#bffff0");
+    r(x + 4, 173, width - 8, 4, "#83fff16e");
+  }
+  for (let i = 0; i < tables; i++) {
+    const cx = x + 29 + i * 58;
+    // Place setting and a folded napkin. Condiments alternate with dispensers.
+    r(cx - 13, 157, 26, 9, decor ? "#8bd7c5" : "#97b3a5");
+    r(cx - 13, 157, 26, 1, mint);
+    r(cx - 11, 159, 4, 6, cream);
+    r(cx - 10, 159, 2, 4, chrome);
+    if (i % 2 === 0) {
+      for (const j of [0, 1]) {
+        const a = cx + 14 + 6 * j;
+        box(a, 150, 6, 10, j ? gold : "#e34c45");
+        box(a + 1, 147, 4, 4, cream);
+        r(a + 1, 154, 4, 3, cream);
+      }
+    } else {
+      box(cx + 15, 150, 10, 10, chrome);
+      r(cx + 17, 152, 6, 5, ink);
+      r(cx + 18, 153, 4, 5, cream);
+    }
+    if (!floor) {
+      r(cx - 22, 161, 5, 1, "#b49879");
+      r(cx - 19, 160, 2, 1, "#b49879");
+    }
+    oval(cx, 193, 25, 5, "#36203660");
+    oval(cx, 191, 18, 6, ink);
+    oval(cx, 192, 16, 3, chrome);
+    box(cx - 4, 181, 8, 13, chrome);
+    r(cx - 2, 184, 1, 8, cream);
+    oval(cx, 175, 24, 14, ink);
+    oval(cx, 176, 22, 12, chrome);
+    oval(cx, 176, 22, 10, "#982c3a");
+    oval(cx, 176, 20, 7, vinyl);
+    r(cx - 6, 177, 7, 1, decor ? cream : "#ff9b71");
+    if (decor) diamond(cx, 180, 2, gold);
+  }
+}
+
+export function dinerFloor(neon: boolean) {
+  const red = neon ? "#ed4e54" : "#954a41",
+    lit = neon ? "#98fff2" : "#a69b78";
+  // The floor emblem stays clear of the stool row and its patience meters.
+  c.save();
+  c.globalAlpha = neon ? 0.9 : 0.6;
+  for (let i = 0; i < 3; i++) {
+    r(128 + i * 5, 223 + i * 4, 88 - i * 10, 3, red);
+    r(128 + i * 5, 223 + i * 4, 88 - i * 10, 1, cream);
+  }
+  oval(172, 214, 65, 27, ink);
+  oval(172, 215, 63, 25, cream);
+  oval(172, 217, 59, 21, red);
+  oval(172, 219, 55, 17, "#22666a");
+  text("Penny's", 172, 227, 16, cream);
+  c.restore();
+
+  // An arched jukebox with a vinyl record and backlit grille.
+  c.save();
+  c.translate(368, 241);
+  c.scale(0.75, 0.75);
+  oval(0, -5, 50, 10, "#36203660");
+  if (neon) oval(0, -55, 62, 60, "#ffdf6124");
+  for (let k = 0; k < 4; k++) {
+    const d = 19 - k * 2;
+    const shade = [ink, red, lit, ink][k];
+    oval(0, -29 - d, 2 * d, 2 * d, shade);
+    r(-d, -29, 2 * d, 28, shade);
+  }
+  oval(0, -39, 19, 19, "#35505a");
+  oval(0, -36, 13, 13, ink);
+  oval(0, -33, 7, 7, red);
+  r(0, -31, 1, 2, cream);
+  box(-13, -28, 26, 8, cream);
+  for (let i = -10; i < 12; i += 4) r(i, -26, 2, 4, red);
+  for (let i = -10; i <= 10; i += 4) r(i, -19, 2, 15, lit);
+  for (const i of [-18, 12]) {
+    box(i, -31, 6, 26, red);
+    r(i + 2, -29, 2, 21, neon ? gold : "#b78355");
+  }
+  box(-21, -6, 42, 6, red);
+  r(-18, -5, 36, 1, lit);
+  c.restore();
+}
+
+// A faded compass in the deck, clear of the two server lanes.
+export function compass(polished: boolean) {
+  c.save();
+  c.translate(264, 207);
+  c.globalAlpha = polished ? 0.68 : 0.33;
+  const brass = "#f7cf82",
+    blue = "#244858";
+  oval(0, -18, 36, 36, blue);
+  oval(0, -16, 32, 32, brass);
+  oval(0, -14, 28, 28, "#ae895f");
+  for (let turn = 0; turn < 4; turn++) {
+    c.rotate(Math.PI / 2);
+    for (let i = 0; i < 6; i++) {
+      r(-i, -19 + i * 3, i + 1, 3, cream);
+      r(1, -19 + i * 3, i, 3, blue);
+    }
+    diamond(10, 10, 2, blue);
+  }
+  diamond(0, 0, 6, blue);
+  diamond(0, 0, 4, brass);
+  c.restore();
+}

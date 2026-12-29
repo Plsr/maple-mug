@@ -4,7 +4,7 @@ import { Game } from "../src/game.ts";
 import assert from "node:assert/strict";
 
 // Deterministic late-shift snapshot with two dishes, simultaneous tasks and a full lobby.
-const session = fresh();
+const session = fresh(1);
 Object.assign(session.career, {
   completed: 6,
   tables: 4,

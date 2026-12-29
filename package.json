@@ -1,7 +1,7 @@
 {
   "name": "maple-mug",
   "version": "1.0.0",
-  "description": "A pixel-art café game with eight shifts and persistent upgrades",
+  "description": "A pixel-art restaurant career across four venues and 40 shifts",
   "engines": {
     "node": "22.x"
   },
@@ -12,7 +12,8 @@
     "test": "node --experimental-strip-types --test tests/*.test.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "check": "node tests/browser.mjs"
+    "check": "node tests/browser.mjs",
+    "check:career": "node tests/district.mjs"
   },
   "keywords": [],
   "author": "",

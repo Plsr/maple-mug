@@ -1,7 +1,16 @@
 import { Departures } from "../src/departures.ts";
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { shifts } from "../src/career.ts";
+import {
+  shifts,
+  venues,
+  newCareer,
+  completeShift,
+  purchase,
+  canStartShift,
+  buyVenue,
+  canBuyVenue,
+} from "../src/career.ts";
 import { Game } from "../src/game.ts";
 function tick(g, seconds) {
   for (let i = 0; i < Math.round(seconds * 40); i++) g.update(0.025);
@@ -148,11 +157,9 @@ test("coffee restores patience; expired orders release hands", () => {
   tick(g, 1);
   assert.equal(g.free, 2);
 });
-function playShift(level, tables, step) {
-  const g = new Game(level);
-  g.equipment.tables = tables;
+function playShift(g, step) {
   for (let i = 0; i < 1200 && !g.done; i++) {
-    for (let j = g.line.length - 1; j >= 0; j--) {
+    for (let j = g.line.length - 1; !g.counter && j >= 0; j--) {
       const k = [0, 2, 1, 3].find(
         (k) =>
           g.open(k) &&
@@ -176,19 +183,162 @@ function playShift(level, tables, step) {
     assert.ok(g.free >= 0);
   }
   assert.ok(g.done);
-  assert.ok(g.score >= g.shift.goal, g.score + " vs " + g.shift.goal);
+  assert.ok(
+    g.score >= g.shift.goal,
+    g.shift.name + ": " + g.score + " vs " + g.shift.goal,
+  );
 }
 
-for (const [level, shift] of shifts.entries())
+for (const level of shifts.keys())
   test("shift " + (level + 1) + " can be won through normal actions", () => {
-    playShift(level, shift.tables, 0.25);
+    playShift(new Game(level), 0.25);
   });
 
 for (const level of [6, 7])
   for (const tables of [2, 3])
     test(`shift ${level + 1} with ${tables} tables and no upgrades`, () => {
-      playShift(level, tables, 0.5);
+      playShift(new Game(level, { ...newCareer(1), tables }), 0.5);
     });
+
+test("a new career can earn every required upgrade and restaurant through service", () => {
+  const c = newCareer(0);
+  function work(level) {
+    assert.ok(canStartShift(c, level));
+    const g = new Game(level, c);
+    playShift(g, 0.25);
+    completeShift(c, level, g.tips, g.score);
+  }
+  for (const [index, venue] of venues.entries()) {
+    assert.equal(c.venue, index);
+    for (const [level, shift] of venue.shifts.entries()) {
+      for (const id of ["tables", "rugs", "roof", "windows", "floor"]) {
+        if (canStartShift(c, level)) break;
+        if (id === "tables" ? c.tables >= shift.tables : c[id]) continue;
+        for (let i = 0; i < 5 && !purchase(c, id); i++) work(level - 1);
+      }
+      work(level);
+    }
+    if (index + 1 === venues.length) break;
+    for (let i = 0; i < 10 && !canBuyVenue(c, index + 1); i++)
+      work(venue.shifts.length - 1);
+    assert.ok(buyVenue(c, index + 1));
+  }
+});
+
+test("counter service waits for the first tap, then fills cleared spots in arrival order", () => {
+  const g = new Game(0, newCareer(0));
+  const t = g.tables[0];
+  assert.equal(t.capacity, 1);
+  assert.equal(t.phase, "Walking");
+  tick(g, 2);
+  assert.equal(t.phase, "Order");
+  assert.equal(t.party.size, 1);
+  tick(g, 60);
+  assert.equal(g.elapsed, 0);
+  g.send(0);
+  g.send("Kitchen");
+  tick(g, 4);
+  assert.equal(t.phase, "Ready");
+  g.arrive();
+  assert.equal(g.line[0].id, 1);
+  g.send("Kitchen");
+  g.send(0);
+  tick(g, 3);
+  g.send(0);
+  g.send(0);
+  g.send("Sink");
+  assert.equal(g.forecast().tables[0].party.id, 1);
+  assert.equal(g.line.length, 1);
+  tick(g, 5);
+  assert.equal(g.served, 1);
+  assert.equal(t.phase, "Order");
+  assert.equal(t.party.id, 1);
+  assert.equal(g.free, 2);
+});
+
+test("clearing between courses keeps guests, reserves tray space and pays only at the end", () => {
+  const level = venues[3].shifts.findIndex((s) => s.courses === 3);
+  const g = new Game(level, newCareer(3));
+  const paid = [];
+  g.onPayment = (t) => paid.push(t.party.id);
+  seat(g, 1);
+  const t = g.tables[1];
+  const party = t.party;
+  tick(g, 6);
+  for (let course = 1; course <= 3; course++) {
+    assert.equal(t.course ?? 1, course);
+    const dish = t.dish;
+    g.send(1);
+    g.send("Kitchen");
+    tick(g, 6);
+    assert.equal(t.phase, "Ready");
+    g.send("Kitchen");
+    g.send(1);
+    tick(g, 8);
+    assert.deepEqual(paid, []);
+    assert.equal(g.tips, 0);
+    if (course === 3) break;
+    assert.equal(t.phase, "Clear");
+    party.patience = 45;
+    g.send(1);
+    const future = g.forecast();
+    assert.equal(future.tables[1].phase, "Order");
+    assert.equal(future.free, 1);
+    assert.equal(future.tables[1].party.patience, 75);
+    assert.equal(party.patience, 45);
+    g.send("Sink");
+    tick(g, 3);
+    assert.equal(g.free, 2);
+    assert.equal(t.party, party);
+    assert.equal(t.phase, "Order");
+    assert.notEqual(t.dish, dish);
+    assert.equal(t.dish, future.tables[1].dish);
+    assert.ok(party.patience > 45 && party.patience < 100);
+  }
+  assert.equal(t.phase, "Pay");
+  g.send(1);
+  g.send(1);
+  g.send("Sink");
+  tick(g, 5);
+  assert.deepEqual(paid, [party.id]);
+  assert.equal(g.served, 1);
+  assert.ok(g.tips > 0);
+  assert.equal(t.phase, "Empty");
+  assert.equal(t.course, undefined);
+});
+
+test("two tables can order different courses on the same kitchen trip", () => {
+  const g = new Game(0, newCareer(3));
+  const [first, second] = g.tables;
+  seat(g, 0);
+  tick(g, 4);
+  g.send(0);
+  g.send("Kitchen");
+  tick(g, 5);
+  g.send("Kitchen");
+  g.send(0);
+  tick(g, 6);
+  seat(g, 1);
+  g.send(0);
+  g.send("Sink");
+  g.send(0);
+  tick(g, 5);
+  assert.equal(first.course, 2);
+  assert.equal(first.phase, "Ticket");
+  assert.equal(second.course ?? 1, 1);
+  assert.equal(second.phase, "Order");
+  assert.notEqual(first.dish, second.dish);
+  g.send(1);
+  g.send("Kitchen");
+  tick(g, 10);
+  g.send("Kitchen");
+  g.send(0);
+  g.send(1);
+  tick(g, 8);
+  assert.equal(first.phase, "Pay");
+  assert.equal(second.phase, "Clear");
+  assert.equal(g.served, 0);
+});
 
 test("late shifts ease waiting in line and at the bar, with lemonade still halving loss", () => {
   for (const [level, rate] of [
@@ -503,4 +653,22 @@ test("five-stop limit and future capacity prevent overbooking the tray", () => {
     g.hands.map((h) => h.table),
     [2, 3],
   );
+});
+
+test("the final diner rush uses all six stools and sends the server to the chosen guest", () => {
+  const game = new Game(9, { ...newCareer(0), tables: 6 });
+  tick(game, 2);
+  game.send(0);
+  game.send("Kitchen");
+  tick(game, 24);
+  assert.deepEqual(
+    game.tables.map((t) => t.party?.id),
+    [0, 1, 2, 3, 4, 5],
+  );
+  assert.equal(new Set(game.tables.map((t) => t.dish)).size, 6);
+  game.send(5);
+  tick(game, 1);
+  assert.equal(game.tables[5].phase, "Ticket");
+  assert.equal(game.server.x, game.tables[5].x);
+  assert.ok(game.server.y < game.tables[5].y);
 });
