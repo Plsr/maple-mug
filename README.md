@@ -2,7 +2,7 @@
 
 [Play Maple & Mug](https://maple-mug.vercel.app)
 
-A pixel-art restaurant career with 40 shifts for landscape browsers. See the [decision log and roadmap](docs/game-scope.md).
+A pixel-art restaurant career with 40 shifts for landscape browsers. See the [game design decisions](docs/game-scope.md) and [proposed restaurants and feature roadmap](docs/restaurant-roadmap.md).
 
 ## Restaurant row
 

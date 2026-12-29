@@ -1,0 +1,193 @@
+# Where Maple & Mug could go next
+
+This is a design proposal. [The current game](../README.md) has four restaurants, 40 shifts and a four-stop Grand Tour. The eight additions below would bring the total to **12 restaurants and up to 120 shifts** if each earns a full ten-shift chapter.
+
+## How the map grows
+
+Keep the existing route from Penny’s through Maple & Mug and Harbor Grill to Moonrise. Give each location two nearby businesses that players can buy after winning its finale. For example, a player who finishes Penny’s can save for Maple & Mug, open Sunny Side or try takeaway at Taco Truck. Buying one keeps the other choices open.
+
+Show the four original storefronts on the town map. Selecting one reveals its two neighbors with their service style, price and unlock condition. This keeps the map readable on a landscape phone. Reveal new businesses as they ship.
+
+| Finish | Original route | Additional purchase options |
+| --- | --- | --- |
+| Penny’s | Maple & Mug | Sunny Side and Taco Truck |
+| Maple & Mug | Harbor Grill | Little Italy and Sakura Sushi |
+| Harbor Grill | Moonrise | The Old Oak and Sunset Beach |
+| Moonrise | Grand Tour after all four original finales | The Dining Car and Grand Royale |
+
+The player carries coins and keeps each room’s equipment, repairs and best scores. Start each purchase with a worn room and a clear visual goal. Keep paid replays available. Test each buy-in against the cost of the next main restaurant so a side trip never strands the player. Preserve the original Grand Tour and its records. A separate twelve-stop tour could be a later reward.
+
+## Eight releases, one at a time
+
+The order below is a recommendation. Start with Sunny Side because it reuses the counter and coffee systems and tests whether one new decision can make a familiar room feel different. Each linked issue has its own layout, capacity, shift progression and playtest question.
+
+### 1. [Sunny Side #18](https://github.com/Plsr/maple-mug/issues/18)
+
+**Easy · After Penny’s**
+
+Morning light falls across butter-yellow tiles, chrome stools and a fogged window overlooking a bus stop. Repair the griddle hood and striped awning, then watch the sun catch a polished six-seat counter.
+
+Grow from two stools to six. Start with pancakes and eggs, then pair plates with coffee. Commuters value a complete breakfast before their bus. Reuse the coffee refill timer and show both items on one ticket.
+
+*Do you use the last tray slot for a refill or a new breakfast?*
+
+### 2. [Taco Truck #19](https://github.com/Plsr/maple-mug/issues/19)
+
+**Medium · After Penny’s**
+
+A dented turquoise van parks beneath a freeway mural. Roll up the serving hatch, repaint the menu board and hang warm bulbs over a fold-out pickup shelf. Customers queue along the curb.
+
+Expand from two pickup spots to five, with no dining tables. Workers order tacos, bowls and lime drinks in bursts. Reuse the automatic queue, kitchen tickets and payment timer. Hand over a labeled bag and free its spot without a dish return.
+
+*Do you pack another order or hand off a finished bag to make shelf space?*
+
+### 3. [Little Italy #20](https://github.com/Plsr/maple-mug/issues/20)
+
+**Medium · After Maple & Mug**
+
+A narrow brick storefront opens onto red gingham tables and a tiled oven. Patch the cracked mosaic, replace soot-darkened lamps and uncover a second glowing oven mouth.
+
+Grow from two family tables to four. Serve salads, margheritas and mushroom pizzas. Families expect hot pies together. Keep the shared ticket queue and add a second timed oven slot with an audible and visible ready cue.
+
+*Do you load both ovens now or stagger them so you can also take payment?*
+
+### 4. [Sakura Sushi #21](https://github.com/Plsr/maple-mug/issues/21)
+
+**Medium · After Maple & Mug**
+
+A pale cedar counter wraps around a loop of small ceramic plates. Paper lanterns reflect in a rain-streaked shopfront. Restore the lacquer, replace chipped plates and bring the belt back to life section by section.
+
+Begin with two belt seats and grow to four plus two small booths. Serve rolls, nigiri and miso soup. Solo diners take matching plates as they pass. Booth guests and special requests use familiar tray delivery.
+
+*Should a plate travel around the belt or go directly to a guest whose patience is low?*
+
+### 5. [The Old Oak #22](https://github.com/Plsr/maple-mug/issues/22)
+
+**Hard · After Harbor Grill**
+
+An old neighborhood pub has a warped oak bar, amber windows and a cold fireplace. Restore brass taps, relight the hearth and fill the walls with framed team photos.
+
+Expand from two snug tables to four, including a long shared bench for one large party. Serve pies, cider and lemonade. Groups linger and may ask for another round. Reuse the course system and keep a single running bill.
+
+*Accept a profitable extra round or close the tab to seat a waiting group?*
+
+### 6. [Sunset Beach #23](https://github.com/Plsr/maple-mug/issues/23)
+
+**Hard · After Harbor Grill**
+
+A sun-bleached boardwalk café faces animated surf. Sand drifts across the deck, umbrellas flap and the sky turns coral at closing. Repair the decking and unfurl a striped canopy over exposed tables.
+
+Start with two sheltered tables and add two terrace tables. Serve grilled fish, fruit and iced drinks. Families prefer shade. Use normal drag seating and mark exposed seats with a weather icon and countdown.
+
+*Fill the terrace now or hold a sheltered table for a large group before the shower?*
+
+### 7. [The Dining Car #24](https://github.com/Plsr/maple-mug/issues/24)
+
+**Hard · After Moonrise**
+
+Narrow booths flank a brass-trimmed aisle. Fields slide past the windows, lamps come on in tunnels and station signs drift into view. Restore velvet seats and a clock above the galley.
+
+Expand from two booths to four. Serve soup, roast dinners and tarts. Tickets show each party’s destination. Use the existing multi-course flow, with station departures adding a shared deadline for some passengers.
+
+*Finish dessert for a high-tipping table or settle two bills before the next platform?*
+
+### 8. [Grand Royale #25](https://github.com/Plsr/maple-mug/issues/25)
+
+**Expert · After Moonrise**
+
+A midnight supper club overlooks a casino floor. Art deco arches, emerald booths and a brass dessert cart frame the dining room. Repair the chandelier and open a velvet-rope alcove for the final gala.
+
+Grow from two dining tables to four, including one reservable booth. Serve seafood starters, steak and elaborate desserts. VIPs have visible arrival windows and course preferences. Regular diners still matter to the score.
+
+*Hold the booth for a reservation or fit in a walk-in who might finish in time?*
+
+## What each release needs
+
+1. **Prototype one shift.** Use the shared kitchen, tray, patience, payment and cleanup rules. Add the venue’s special behavior only where needed. Compare it with the original restaurant in [issue #8](https://github.com/Plsr/maple-mug/issues/8). Ask players which decision they changed during a rush.
+2. **Prove the economics.** Teach the mechanic in a quiet opening, introduce a complication midway and test a busy finale with basic and upgraded equipment. Start with the existing repair milestones and six-coin bonus per repair. Check that improvements feel worthwhile before the next purchase.
+3. **Protect existing progress.** Today, `src/career.ts` checks the previous venue by array position, `src/tour.ts` visits every venue and saves store progress by index. Before adding a branch, give venues stable IDs, explicit prerequisites and a separate list of tour stops. Migrate old saves without moving purchases or scores. Test active shifts, shop receipts and tours.
+4. **Review the experience.** Check touch and mouse input, small-screen labels, walkouts, saved timers and duplicate payments. Share a preview and screenshots of the starting and restored rooms. Decide whether to expand the prototype to ten shifts after the playtest.
+
+## Feature backlog
+
+These ideas can be explored independently. The priority order follows the original brainstorm and is separate from the proposed restaurant release order.
+
+| Priority | Feature | Impact | Effort |
+| --- | --- | --- | --- |
+| 1 | Guest personalities | Very high | Medium |
+| 2 | Tiered upgrades | Very high | Medium |
+| 3 | Special shifts and events | Very high | Medium |
+| 4 | Reputation and reviews | High | Medium |
+| 5 | Interior customization | High | High |
+| 6 | Endless mode | Very high | Medium |
+| 7 | Staff | Very high | High |
+| 8 | More restaurants | Very high | High |
+| 9 | Daily challenges | High | Medium |
+| 10 | Restaurant empire | High | High |
+
+### Guests and reputation
+
+Give each guest a readable silhouette and a small cue for their needs. Mix a few types at a time so players can learn whom to prioritize.
+
+| Guest | Behavior and decision |
+| --- | --- |
+| Businessperson | Short patience and strong tips reward fast service. |
+| Retired couple | Patient diners eat slowly. Seat them early or save the table for the rush. |
+| Family | Restless children and extra dishes make cleanup timing important. |
+| Students | Groups with modest tips reward efficient service chains. |
+| Influencer | Takes photos before eating and values the room’s appearance. |
+| Food critic | Judges the whole visit, from waiting time to cleanup. |
+| Regular | Returns across shifts and remembers good service. |
+| Birthday party | Requests cake after dinner. Leave time for an extra course. |
+
+Give each venue a one-to-five-star reputation based on speed, satisfaction, cleanliness, décor and walkouts. Keep it distinct from the three stars earned for a shift score. Higher reputation could attract wealthier guests and unlock menu items, events and upgrades.
+
+Use actual shift events to write short reviews. A regular might praise a timely refill. A walkout might mention the wait and a blocked table. Show one action that could have changed the outcome.
+
+### Upgrade paths
+
+Experiment with portable character skills and equipment that stays in the room. These figures are starting points for balance tests. Preserve the value of previously purchased upgrades, especially the existing half-second reader.
+
+| Upgrade | First tier | Second tier | Third tier |
+| --- | --- | --- | --- |
+| Shoes | 10% faster | 20% faster | 30% faster |
+| Tray | 3 items | 4 items | 5 items |
+| Card reader | 0.75 seconds | 0.5 seconds | 0.25 seconds |
+| Dishwasher | Quicker cleanup | Automatic washing | Automatic collection |
+| Stove | Faster cooking | Second cooking slot | Third cooking slot |
+| Coffee machine | Faster refill | Two cups | Automatic brewing |
+
+Comfortable chairs could slow seated patience loss. Benches help the line, air conditioning helps in hot weather and a jukebox periodically restores patience. Better lighting could improve tips, a children’s corner could calm families and luxury tableware could raise spending by wealthy guests.
+
+### Special shifts and surprises
+
+- **Scheduled shifts** could include a concentrated lunch rush, couples on Valentine’s Day, a kids-eat-free cleanup challenge, a food festival, opening night with critics, synchronized courses for a private party and drinks during happy hour.
+- **Unexpected events** could include a dishwasher failure, a rainstorm driving people inside, a spill, a tour bus, a surprise VIP or a temporary power outage. Warn players, show a response and allow recovery. Test that an unlucky event cannot make the advertised goal impossible.
+
+### Staff and ownership
+
+A limited staffing budget makes hiring a choice. A busboy clears and carries dishes, a host seats groups, a barista handles drinks, an assistant chef cooks in parallel and a junior waiter takes selected tasks. Give staff individual looks and skills. Check that players still have rewarding work to do after hiring.
+
+Later, managers could generate passive income in completed venues. Test a cap and compare the earnings with an active shift before letting that income affect buy-ins.
+
+### Making a room your own
+
+Offer rustic, retro, modern, industrial, luxury and botanical styles. Let players name a restaurant and choose flooring, wallpaper, counters, chairs, tablecloths, lighting, plants, exterior signs and uniforms. A before-and-after animation and a photo album could preserve the story of each restoration.
+
+### Endgame
+
+- **Endless service** brings escalating waves to any owned room. Every few waves, pick one of three temporary perks. Candidates include 20% faster eating, double tips, another tray slot, free coffee for every fifth guest and occasional instant cooking.
+- **Daily challenges** give everyone the same setup. Try “Penny’s Panic” with six stools, 25 diners, no reader, double tips and a 2,000-point target. Consider leaderboards once scoring is comparable.
+- **Prestige** offers an opt-in new career with permanent perks, exclusive decorations and more demanding guests. Protect the original career and explain exactly what resets.
+- **Restaurant empire** gives finished venues a continuing role through managers and reinvestment.
+
+### Small improvements worth keeping
+
+Animate coins traveling to the balance, reward service chains, celebrate perfect shifts and show guest expressions or speech bubbles. Add steam, weather outside the windows and daylight changing through a shift. Offer a pre-shift briefing, a detailed results report, achievements, trophies, unlockable uniforms and optional fast-forward during quiet periods.
+
+## Questions for the next design session
+
+- Should side venues open after a finale or earlier, when a player needs a change of pace?
+- Which skills travel with the player without making a worn new restaurant too easy?
+- Does Sunny Side feel different enough when coffee is optional, or should a few breakfast tickets require it?
+- When does a short specialty chapter work better than ten shifts?
