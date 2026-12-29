@@ -66,4 +66,8 @@ Other candidates include seating bonuses, additional customer personalities, cri
 
 ## Stage 3 — Wider game
 
-Candidates include multiple restaurants, further customization, original characters and story, endless play and new mechanics unique to our game.
+The [career](../README.md#restaurant-row) links a counter diner, neighborhood café, waterfront grill and rooftop restaurant. The original eight-shift balance table above applies to Maple & Mug.
+
+Keep service rules in `src/game.ts`. All restaurants share one simulation, route forecast, kitchen queue, tray, patience system, payment timer and cleanup logic. Configure each venue’s shifts, service mode, menu by course count, equipment and prices in `src/career.ts`. A menu needs as many distinct dishes as there are open spots. Art lives in `src/art.ts` and `src/venueArt.ts`. The map and awards use `src/district.ts`. The Grand Tour reuses each final shift through `src/tour.ts`.
+
+Playtest the transition from automatic seating to manual seating, the time it takes to afford the next restaurant after optional repairs, and whether players notice they can queue dishes and the next ticket together. Scripted wins establish reachability. They do not measure how difficult the pacing feels on a phone.

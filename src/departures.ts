@@ -7,8 +7,8 @@ export function seatPosition(
   guest: number,
 ) {
   return {
-    x: x + (guest % 2 ? 1 : -1) * (capacity === 2 ? 32 : 40),
-    y: y + (capacity === 2 ? 10 : guest < 2 ? 0 : 20),
+    x: x + (guest % 2 ? 1 : -1) * (capacity <= 2 ? 32 : 40),
+    y: y + (capacity <= 2 ? 10 : guest < 2 ? 0 : 20),
   };
 }
 

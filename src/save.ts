@@ -5,13 +5,15 @@ import {
   newCareer,
   nextLevel,
   shifts,
+  venues,
+  venueProgress,
   type Career,
 } from "./career.ts";
 import { Game, menu, maxStops } from "./game.ts";
 import { Departures } from "./departures.ts";
 
 export const saveKey = "maple-mug.save";
-const version = 7;
+const version = 8;
 const count = z.int().nonnegative();
 const index = count.max(3);
 const dish = z.enum(menu);
@@ -24,7 +26,8 @@ const party = z.object({
   tipCap: z.number().min(0).max(100).optional(),
 });
 const table = point.extend({
-  capacity: z.union([z.literal(2), z.literal(4)]),
+  capacity: z.union([z.literal(1), z.literal(2), z.literal(4)]),
+  course: z.int().min(1).max(3).optional(),
   phase: z.enum([
     "Empty",
     "Walking",
@@ -121,9 +124,21 @@ const careerSchema = z.object({
   rugs: z.boolean(),
   layout: z.array(z.enum(styles).nullable()).length(spots.length),
 });
+const progress = careerSchema.omit({ coins: true }).extend({
+  scores: z.array(count).max(shifts.length),
+});
+const venueIndex = count.max(venues.length - 1);
+const careerV8 = progress.extend({
+  coins: count,
+  venue: venueIndex,
+  tourBest: count,
+  others: z.array(progress.nullable()).length(venues.length),
+});
 const schema = z.object({
   version: z.literal(version),
-  career: careerSchema,
+  career: careerV8,
+  shopping: z.boolean().optional(),
+  tour: z.object({ leg: venueIndex, score: count }).nullable().optional(),
   receipt: z
     .object({
       level: count.max(shifts.length - 1).optional(),
@@ -144,13 +159,15 @@ export type Receipt = z.infer<typeof schema>["receipt"];
 export type Session = {
   career: Career;
   receipt: Receipt;
+  shopping?: boolean;
+  tour?: { leg: number; score: number } | null;
   music: boolean;
   muted: boolean;
   game: Game;
   departures: Departures;
 };
-export function fresh(): Session {
-  const career = newCareer();
+export function fresh(venue = 0): Session {
+  const career = newCareer(venue);
   return {
     career,
     receipt: null,
@@ -162,20 +179,23 @@ export function fresh(): Session {
 }
 
 export function encode(s: Session) {
+  const shopping = !!(s.shopping || s.receipt);
   return JSON.stringify({
     version,
+    shopping,
+    tour: s.tour ?? null,
     career: s.career,
     receipt: s.receipt,
     music: s.music,
     muted: s.muted,
-    run: s.receipt ? null : run.parse(s.game),
-    walkers: s.receipt ? [] : s.departures.walkers,
+    run: shopping ? null : run.parse(s.game),
+    walkers: shopping ? [] : s.departures.walkers,
   });
 }
 
 // Restore repairs bundled with tables before version 4. Version 1 is the progress-only
 // format. Unknown versions must never be treated as an empty café.
-function migrate(data: unknown): unknown {
+function migrateCafe(data: unknown): unknown {
   if (
     data &&
     typeof data === "object" &&
@@ -185,7 +205,7 @@ function migrate(data: unknown): unknown {
     const legacy = careerSchema
       .pick({ completed: true, coins: true, tables: true, coffee: true })
       .parse(data);
-    return migrate({
+    return migrateCafe({
       version: 3,
       career: { ...newCareer(), ...legacy },
       receipt: null,
@@ -213,7 +233,7 @@ function migrate(data: unknown): unknown {
         rugs: true,
       })
       .parse(data.career);
-    return migrate({
+    return migrateCafe({
       ...data,
       version: 3,
       career: { ...newCareer(), ...legacy },
@@ -243,7 +263,7 @@ function migrate(data: unknown): unknown {
     const repaired = c.tables >= 2 || c.decor;
     return {
       ...legacy,
-      version,
+      version: 7,
       career: {
         ...c,
         reader: false,
@@ -264,7 +284,7 @@ function migrate(data: unknown): unknown {
     "career" in data
   ) {
     const old = careerSchema.omit({ reader: true }).parse(data.career);
-    return { ...data, version, career: { ...old, reader: false } };
+    return { ...data, version: 7, career: { ...old, reader: false } };
   }
   if (
     data &&
@@ -273,7 +293,7 @@ function migrate(data: unknown): unknown {
     (data.version === 5 || data.version === 6) &&
     "run" in data
   ) {
-    if (!data.run) return { ...data, version };
+    if (!data.run) return { ...data, version: 7 };
     const previous = run
       .extend({
         tables: z.array(
@@ -321,35 +341,89 @@ function migrate(data: unknown): unknown {
       previous.target = undefined;
       previous.route = [];
     }
-    return { ...data, version, run: previous };
+    return { ...data, version: 7, run: previous };
   }
   return data;
+}
+
+function migrate(raw: unknown) {
+  const data = migrateCafe(raw);
+  if (
+    !data ||
+    typeof data !== "object" ||
+    !("version" in data) ||
+    data.version !== 7
+  )
+    return data;
+  const legacy = schema
+    .extend({ version: z.literal(7), career: careerSchema })
+    .parse(data);
+  const career = { ...newCareer(1), ...legacy.career };
+  // Older saves recorded wins, but only retained the score on the last receipt.
+  for (let i = 0; i < career.completed; i++) career.scores[i] = shifts[i].goal;
+  if (legacy.receipt) {
+    const level = legacy.receipt.level ?? career.completed - 1;
+    if (level >= 0 && level < career.completed)
+      career.scores[level] = Math.max(
+        career.scores[level],
+        legacy.receipt.score,
+      );
+  }
+  return { ...legacy, version, career, shopping: !!legacy.receipt, tour: null };
 }
 
 export function decode(raw: string): Session {
   const {
     career,
     receipt,
+    shopping,
+    tour,
     music,
     muted,
     run: saved,
     walkers,
   } = schema.parse(migrate(JSON.parse(raw)));
+  if (career.others[career.venue]) throw Error("Duplicate venue");
+  for (const [i, venue] of venues.entries()) {
+    const state = venueProgress(career, i);
+    if (!state) continue;
+    if (
+      state.completed > venue.shifts.length ||
+      state.scores.length !== venue.shifts.length ||
+      (venue.counter && (state.tables > 2 || state.bar || state.coffee)) ||
+      (i > 0 && !venueProgress(career, i - 1))
+    )
+      throw Error("Invalid venue progress");
+  }
   const level = saved?.level ?? nextLevel(career);
+  if (level > nextLevel(career) || (shopping && saved))
+    throw Error("Invalid shift");
+  if (
+    tour &&
+    (!saved ||
+      tour.leg !== career.venue ||
+      level !== venues[career.venue].shifts.length - 1 ||
+      !venues.every(
+        (v, i) => venueProgress(career, i)?.completed === v.shifts.length,
+      ))
+  )
+    throw Error("Invalid tour");
   if (receipt && (!career.completed || saved)) throw Error("Invalid shop save");
 
   const game = new Game(level, career);
   const departures = new Departures();
   if (saved) {
     if (
-      level > nextLevel(career) ||
       (saved.atBar &&
         (!career.bar || saved.line.some((p) => p.id === saved.atBar?.id))) ||
       (saved.lemonade && !saved.atBar) ||
       saved.arrivals > game.shift.sizes.length ||
       saved.tables.some(
         (t, i) =>
-          (t.phase === "Empty") !== !t.party || (t.party && !game.open(i)),
+          (t.phase === "Empty") !== !t.party ||
+          (t.party && !game.open(i)) ||
+          (t.course ?? 1) > (game.shift.courses ?? 1) ||
+          t.capacity !== game.tables[i].capacity,
       ) ||
       saved.kitchen.some((i) => !saved.tables[i].party) ||
       saved.ready.some((i) => saved.tables[i].phase !== "Ready") ||
@@ -368,7 +442,7 @@ export function decode(raw: string): Session {
     if (active?.type === "Meal") game.selectMeal(active);
     departures.walkers = walkers;
   }
-  return { career, receipt, music, muted, game, departures };
+  return { career, receipt, shopping, tour, music, muted, game, departures };
 }
 
 export class LocalSave {

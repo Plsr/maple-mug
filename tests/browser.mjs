@@ -1,6 +1,7 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
-const browser = await chromium.launch();
+import { fresh, encode } from "../src/save.ts";
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
 try {
   const page = await browser.newPage({
     viewport: { width: 1200, height: 720 },
@@ -8,6 +9,15 @@ try {
   });
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  // Exercise the original café after moving up from the counter.
+  await page.addInitScript(
+    (raw) => {
+      if (sessionStorage.cafeFixture) return;
+      sessionStorage.cafeFixture = "yes";
+      localStorage.setItem("maple-mug.save", raw);
+    },
+    encode(fresh(1)),
+  );
   await page.addInitScript(() => {
     const start = AudioBufferSourceNode.prototype.start;
     AudioBufferSourceNode.prototype.start = function (...args) {
@@ -264,15 +274,15 @@ try {
   await see("Served 0/4");
   await tap(461, 13);
   await tap(295, 176);
-  await see("Delete saved café?");
+  await see("Delete entire career?");
   await tap(295, 170);
   assert.equal((await progress()).career.tables, 2);
   await tap(295, 176);
   await tap(166, 170);
-  await see("SHIFT 1 / 8");
+  await see("SHIFT 1 / 4");
   assert.equal(await progress(), null);
   await page.reload();
-  await see("SHIFT 1 / 8");
+  await see("SHIFT 1 / 4");
   assert.deepEqual(errors, []);
   console.log(
     "Gameplay, hard reload, shop payment, purchase, restart and save deletion passed",

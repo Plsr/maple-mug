@@ -4,7 +4,9 @@ import {
   newCareer,
   shifts,
   shiftPace,
+  venues,
   type Equipment,
+  type Dish,
 } from "./career.ts";
 export const stations = { Kitchen: 264, Sink: 409, Coffee: 120 };
 type Station = keyof typeof stations;
@@ -16,8 +18,7 @@ type Party = {
   patience: number;
   tipCap?: number;
 };
-export const menu = ["Burger", "Pizza", "Salad", "Cake"] as const;
-export type Dish = (typeof menu)[number];
+export { menu, type Dish } from "./career.ts";
 type Phase =
   | "Empty"
   | "Walking"
@@ -35,6 +36,7 @@ type Phase =
   | "Clearing";
 export type Table = Point & {
   capacity: number;
+  course?: number;
   phase: Phase;
   time: number;
   duration: number;
@@ -61,7 +63,7 @@ export type Stop =
     };
 export class Game {
   level: number;
-  shift: (typeof shifts)[number];
+  shift: (typeof venues)[number]["shifts"][number];
   line: Party[] = [];
   tables: Table[] = [0, 1, 2, 3].map((i) => ({
     x: i % 2 ? 354 : 174,
@@ -114,21 +116,35 @@ export class Game {
   constructor(
     level = 0,
     equipment: Equipment = {
-      ...newCareer(),
+      ...newCareer(1),
       tables: shifts[level].tables,
     },
   ) {
     this.equipment = equipment;
     this.level = level;
-    this.shift = shifts[level];
+    this.shift = venues[equipment.venue ?? 1].shifts[level];
+    if (this.counter) {
+      for (const t of this.tables) t.capacity = 1;
+    }
     this.arrive();
   }
+  get counter() {
+    return !!venues[this.equipment.venue ?? 1].counter;
+  }
+  get courses() {
+    return this.shift.courses ?? 1;
+  }
+  moreCourses(t: Table) {
+    return (t.course ?? 1) < this.courses;
+  }
   get pace() {
-    return shiftPace(this.level);
+    return this.shift.pace ?? shiftPace(this.level);
   }
   arrivalTime(id: number) {
     const first = this.shift.interval;
-    if (this.level === 0) return id === 0 ? 0 : first + (id - 1) * 7;
+    if (this.level === 0 && this.equipment.venue === 1)
+      return id === 0 ? 0 : first + (id - 1) * 7;
+    if (this.counter) return id * first;
     // Compress the last two gaps into a closing rush.
     const short = Math.max(0, id - (this.shift.sizes.length - 3));
     return first * (id - 0.3 * short);
@@ -142,13 +158,20 @@ export class Game {
       Math.ceil((this.closingTime - this.elapsed) / this.pace - 1e-9),
     );
   }
-  private chooseDish(): Dish {
+  private chooseDish(t: Table): Dish {
     // A shuffled menu gives variety without two live orders looking identical.
     const available = (dish: Dish) => !this.tables.some((t) => t.dish === dish);
-    if (!this.choices.some(available))
-      this.choices = [...menu].filter(available);
+    const dishes =
+      venues[this.equipment.venue ?? 1].menus[this.courses - 1][
+        (t.course ?? 1) - 1
+      ];
+    this.choices = this.choices.filter((dish) => dishes.includes(dish));
+    if (!this.choices.some(available)) this.choices = dishes.filter(available);
     const options = this.choices.filter(available);
-    const dish = options[Math.floor(Math.random() * options.length)];
+    // Keep a queued next course stable as the route is forecast each frame.
+    const dish = t.dish
+      ? options[0]
+      : options[Math.floor(Math.random() * options.length)];
     this.choices.splice(this.choices.indexOf(dish), 1);
     return dish;
   }
@@ -170,7 +193,8 @@ export class Game {
     this.set(
       t,
       "Cooking",
-      (2 + t.party!.size * 0.7) * (this.equipment.stove ? 0.8 : 1),
+      (this.counter ? 1.5 : 2 + t.party!.size * 0.7) *
+        (this.equipment.stove ? 0.8 : 1),
     );
   }
   private cancelOrder(i: number) {
@@ -188,13 +212,23 @@ export class Game {
     }
     this.line.push({
       id,
-      size:
-        this.equipment.tables === 1
+      size: this.counter
+        ? 1
+        : this.equipment.tables === 1
           ? Math.min(2, this.shift.sizes[id])
           : this.shift.sizes[id],
       fast: this.level >= 4 && id % 3 === 1,
       patience: 100,
     });
+    if (this.counter) this.fillCounter();
+  }
+  private fillCounter() {
+    for (let i = 0; this.open(i) && this.line.length; i++) {
+      const t = this.tables[i];
+      if (t.phase !== "Empty") continue;
+      t.party = this.line.shift();
+      this.set(t, "Order");
+    }
   }
   message(text: string) {
     this.notice = text;
@@ -229,15 +263,18 @@ export class Game {
     this.ttl = 0;
   }
   select(i: number) {
+    if (this.counter) return;
     this.selected = this.selected === this.line[i] ? undefined : this.line[i];
     this.ttl = 0;
   }
   open(i: number) {
-    return i < this.equipment.tables;
+    return i < this.equipment.tables && (!this.counter || i < 2);
   }
   set(t: Table, phase: Phase, time = 0) {
-    if (phase === "Order") t.dish ??= this.chooseDish();
-    if (phase === "Empty" || phase === "Clear") t.dish = undefined;
+    if (phase === "Order") t.dish = this.chooseDish(t);
+    if (phase === "Empty" || (phase === "Clear" && !this.moreCourses(t)))
+      t.dish = undefined;
+    if (phase === "Empty") t.course = undefined;
     t.phase = phase;
     t.time = t.duration = time;
   }
@@ -292,10 +329,12 @@ export class Game {
       return "Coffee";
     return tasks.find((task) => task === t.phase) ?? "";
   }
-  private waitHint(phase: Phase) {
-    switch (phase) {
+  private waitHint(t: Table) {
+    switch (t.phase) {
       case "Empty":
-        return "Drag a waiting party here";
+        return this.counter
+          ? "Walk-ins order here automatically"
+          : "Drag a waiting party here";
       case "Ticket":
         return "Tap Kitchen to send the ticket";
       case "Ready":
@@ -305,7 +344,9 @@ export class Game {
       case "Cooking":
         return "Still cooking • Pick up at Kitchen when ready";
       case "Eating":
-        return "Still eating • Collect payment when they finish";
+        return this.moreCourses(t)
+          ? "Still eating • Clear dishes for the next course"
+          : "Still eating • Collect payment when they finish";
       default:
         return "Wait for the guests to choose their order";
     }
@@ -314,7 +355,7 @@ export class Game {
     if (typeof dest === "number") {
       const t = this.tables[dest];
       const action = this.action(dest);
-      if (!action || !t.party) return this.waitHint(t.phase);
+      if (!action || !t.party) return this.waitHint(t);
       if (this.needsSpace(dest)) return this.fullHint;
       return {
         dest,
@@ -367,6 +408,8 @@ export class Game {
   forecast(): Game {
     if (!this.stops.length && this.busyTable === -1) return this;
     const future = new Game(this.level, this.equipment);
+    future.line = this.line.map((party) => ({ ...party }));
+    future.choices = [...this.choices];
     future.tables = this.tables.map((t) => ({
       ...t,
       party: t.party && { ...t.party },
@@ -409,6 +452,7 @@ export class Game {
     const stop = this.forecast().plan(dest);
     if (typeof stop === "string") return this.message(stop);
     this.stops.push(stop);
+    if (this.counter) this.started = true;
     this.startNext();
   }
   undo() {
@@ -501,7 +545,7 @@ export class Game {
       return;
     }
     if (a === "Clear") {
-      this.set(t, "Clearing", 1.25);
+      this.set(t, "Clearing", this.counter ? 0.65 : 1.25);
       return;
     }
     this.completeService(dest, a);
@@ -531,7 +575,7 @@ export class Game {
     if (a === "Serve") {
       this.drop("Meal", dest);
       this.ttl = 0;
-      this.set(t, "Eating", 3 + p.size);
+      this.set(t, "Eating", this.counter ? 2 : 3 + p.size);
     }
     if (a === "Pay") {
       const tip =
@@ -546,8 +590,15 @@ export class Game {
     }
     if (a === "Clear") {
       this.hands.push({ type: "Dishes", table: dest });
-      t.party = undefined;
-      this.set(t, "Empty");
+      if (this.moreCourses(t)) {
+        t.course = (t.course ?? 1) + 1;
+        this.restorePatience(p, 30, t.x, t.y);
+        this.set(t, "Order");
+      } else {
+        t.party = undefined;
+        this.set(t, "Empty");
+        if (this.counter) this.fillCounter();
+      }
     }
     this.score += points;
     this.feedback(
@@ -561,9 +612,10 @@ export class Game {
       0,
       p.patience -
         dt *
-          (this.level === 0 && this.arrivals >= 2
-            ? 2
-            : patienceRates[this.level]) *
+          (this.shift.patience ??
+            (this.level === 0 && this.arrivals >= 2
+              ? 2
+              : patienceRates[this.level])) *
           (p.fast ? 1.45 : 1),
     );
     if (p.patience > 0) return false;
@@ -587,8 +639,8 @@ export class Game {
       this.elapsed >= this.arrivalTime(this.arrivals)
     )
       this.arrive();
-    // The final two rushes add parties faster than a small café can turn tables.
-    const waitingTime = this.level >= 6 ? dt * 0.6 : dt;
+    // Let guests wait longer for multi-course tables and the last two café rushes.
+    const waitingTime = this.level >= 6 ? dt * 0.6 : dt / this.courses;
     this.line = this.line.filter((p) => !this.decay(p, waitingTime));
     if (
       this.atBar &&
@@ -606,7 +658,8 @@ export class Game {
           if (t.phase === "Walking")
             this.set(t, "Reading", 1 + t.party.size * 0.5);
           else if (t.phase === "Reading") this.set(t, "Order");
-          else if (t.phase === "Eating") this.set(t, "Pay");
+          else if (t.phase === "Eating")
+            this.set(t, this.moreCourses(t) ? "Clear" : "Pay");
           else if (t.phase === "Clearing" || t.phase === "Paying")
             this.finishTimedService(i);
           else if (t.phase === "Cooking") {
@@ -615,7 +668,10 @@ export class Game {
             this.ready.push(i);
           }
         }
-      } else if (t.phase !== "Clear" && this.decay(t.party, dt)) {
+      } else if (
+        (t.phase !== "Clear" || this.moreCourses(t)) &&
+        this.decay(t.party, dt)
+      ) {
         this.cancelOrder(i);
         if (this.target === i) {
           this.target = undefined;
@@ -627,6 +683,7 @@ export class Game {
         t.party = undefined;
       }
     });
+    if (this.counter && this.line.length) this.fillCounter();
     if (this.kitchen.length && this.tables[this.kitchen[0]].phase === "Queued")
       this.startCooking();
     this.startNext();
