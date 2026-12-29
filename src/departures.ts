@@ -6,6 +6,7 @@ export function seatPosition(
   capacity: number,
   guest: number,
 ) {
+  if (capacity === 1) return { x, y: y + 30 };
   return {
     x: x + (guest % 2 ? 1 : -1) * (capacity <= 2 ? 32 : 40),
     y: y + (capacity <= 2 ? 10 : guest < 2 ? 0 : 20),
@@ -31,7 +32,7 @@ export class Departures {
       this.walkers.push({
         ...seat,
         id: party.id + i,
-        aisle: y + (y < 180 ? 40 : 35),
+        aisle: capacity === 1 ? 227 : y + (y < 180 ? 40 : 35),
         exit: x < 264 ? 256 : 272,
         distance: 0,
       });

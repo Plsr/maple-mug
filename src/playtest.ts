@@ -5,6 +5,28 @@ import { beginTour } from "./tour.ts";
 
 // Optional shortcuts for preview builds. Play entirely in memory, even on pagehide.
 export function playtest(name: string | null) {
+  if (name === "rush" || name === "workshop") {
+    const s = fresh();
+    const c = s.career;
+    const final = name === "rush";
+    Object.assign(c, {
+      tables: final ? 6 : 3,
+      completed: final ? 9 : 5,
+      coins: 140,
+      roof: true,
+      windows: final,
+      rugs: final,
+      floor: final,
+      reader: true,
+      decor: final,
+      stove: final,
+    });
+    for (let i = 0; i < c.completed; i++)
+      c.scores[i] = venues[0].shifts[i].goal;
+    s.shopping = !final;
+    s.game = new Game(c.completed, c);
+    return s;
+  }
   const destination = ["counter", "cafe", "harbor", "moonrise", "tour"].indexOf(
     name ?? "",
   );
@@ -15,6 +37,15 @@ export function playtest(name: string | null) {
     visitVenue(career, i);
     const shifts = venues[i].shifts;
     career.tables = shifts.at(-1)!.tables;
+    Object.assign(career, {
+      roof: true,
+      rugs: true,
+      floor: true,
+      windows: true,
+      reader: true,
+      decor: true,
+      stove: true,
+    });
     shifts.forEach((_, level) => completeShift(career, level, 0));
   }
   if (destination === venues.length) {

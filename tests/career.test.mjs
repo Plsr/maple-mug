@@ -14,17 +14,23 @@ import {
 } from "../src/career.ts";
 import { fresh, encode, decode, LocalSave } from "../src/save.ts";
 
-test("guaranteed wages support all eight shifts even without tips", () => {
+test("guaranteed wages support all ten café shifts with repairs and replays", () => {
   const c = newCareer();
   assert.equal(purchase(c, "tables"), false);
   for (const [level, shift] of shifts.entries()) {
+    for (const id of ["rugs", "roof", "windows", "floor"]) {
+      if (canStartShift(c, level)) break;
+      if (c[id]) continue;
+      for (let i = 0; i < 5 && !purchase(c, id); i++) completeShift(c, 0, 0);
+    }
     assert.equal(c.tables, shift.tables);
     assert.ok(canStartShift(c, level));
     const game = new Game(level, c);
     assert.equal(game.tables.filter((_, i) => game.open(i)).length, c.tables);
 
     completeShift(c, level, 0);
-    purchase(c, "tables");
+    if (shifts[level + 1]?.tables > c.tables)
+      for (let i = 0; i < 5 && !purchase(c, "tables"); i++) completeShift(c, 0, 0);
     assert.ok(c.coins >= 0);
   }
   assert.equal(c.tables, 4);
@@ -32,7 +38,8 @@ test("guaranteed wages support all eight shifts even without tips", () => {
 
 test("new shifts require their tables and cannot be skipped", () => {
   const c = newCareer();
-  for (const [level, required] of [1, 2, 2, 3, 3, 3, 4, 4].entries()) {
+  Object.assign(c, { roof: true, windows: true, rugs: true, floor: true });
+  for (const [level, required] of [1, 2, 2, 3, 3, 3, 4, 4, 4, 4].entries()) {
     c.completed = level;
     for (const tables of [1, 2, 3, 4]) {
       c.tables = tables;
@@ -75,6 +82,10 @@ test("paid replays can fund the required table after spending all coins", () => 
     }
     assert.equal(canStartShift(c, completed), false);
     assert.ok(purchase(c, "tables"));
+    if (completed === 6) {
+      assert.ok(!canStartShift(c, completed));
+      Object.assign(c, { roof: true, rugs: true });
+    }
     assert.ok(canStartShift(c, completed));
     assert.equal(c.coins, 0);
   }
@@ -169,7 +180,7 @@ test("version 1 progress migrates to the current format", () => {
   );
   assert.equal(s.game.level, 2);
   assert.equal(s.career.decor, false);
-  assert.equal(JSON.parse(encode(s)).version, 8);
+  assert.equal(JSON.parse(encode(s)).version, 9);
   assert.equal(decode(encode(s)).career.coins, 50);
 });
 
@@ -369,7 +380,7 @@ test("service patience loss ramps every shift", () => {
     game.decay(p, 10);
     return 100 - p.patience;
   });
-  assert.deepEqual(rates, [12, 28, 31, 34, 36, 40, 42, 44]);
+  assert.deepEqual(rates, [12, 28, 31, 34, 36, 40, 42, 44, 45, 46]);
 });
 
 test("payment holds the server, survives a reload and settles once", () => {
@@ -482,7 +493,7 @@ test("v4 players keep every replay even with too few tables for a new shift", ()
   const replay = decode(encode(migrated));
   assert.equal(replay.game.level, 2);
   completeShift(replay.career, replay.game.level, 0);
-  assert.equal(replay.career.coins, 35);
+  assert.equal(replay.career.coins, 41);
   assert.equal(replay.career.completed, 3);
   assert.equal(canStartShift(replay.career, 3), false);
 });

@@ -211,7 +211,11 @@ test("a new career can earn every required upgrade and restaurant through servic
   for (const [index, venue] of venues.entries()) {
     assert.equal(c.venue, index);
     for (const [level, shift] of venue.shifts.entries()) {
-      if (c.tables < shift.tables) assert.ok(purchase(c, "tables"));
+      for (const id of ["tables", "rugs", "roof", "windows", "floor"]) {
+        if (canStartShift(c, level)) break;
+        if (id === "tables" ? c.tables >= shift.tables : c[id]) continue;
+        for (let i = 0; i < 5 && !purchase(c, id); i++) work(level - 1);
+      }
       work(level);
     }
     if (index + 1 === venues.length) break;
@@ -225,6 +229,8 @@ test("counter service waits for the first tap, then fills cleared spots in arriv
   const g = new Game(0, newCareer(0));
   const t = g.tables[0];
   assert.equal(t.capacity, 1);
+  assert.equal(t.phase, "Walking");
+  tick(g, 2);
   assert.equal(t.phase, "Order");
   assert.equal(t.party.size, 1);
   tick(g, 60);
@@ -243,7 +249,7 @@ test("counter service waits for the first tap, then fills cleared spots in arriv
   g.send("Sink");
   assert.equal(g.forecast().tables[0].party.id, 1);
   assert.equal(g.line.length, 1);
-  tick(g, 4);
+  tick(g, 5);
   assert.equal(g.served, 1);
   assert.equal(t.phase, "Order");
   assert.equal(t.party.id, 1);
@@ -647,4 +653,22 @@ test("five-stop limit and future capacity prevent overbooking the tray", () => {
     g.hands.map((h) => h.table),
     [2, 3],
   );
+});
+
+test("the final diner rush uses all six stools and sends the server to the chosen guest", () => {
+  const game = new Game(9, { ...newCareer(0), tables: 6 });
+  tick(game, 2);
+  game.send(0);
+  game.send("Kitchen");
+  tick(game, 24);
+  assert.deepEqual(
+    game.tables.map((t) => t.party?.id),
+    [0, 1, 2, 3, 4, 5],
+  );
+  assert.equal(new Set(game.tables.map((t) => t.dish)).size, 6);
+  game.send(5);
+  tick(game, 1);
+  assert.equal(game.tables[5].phase, "Ticket");
+  assert.equal(game.server.x, game.tables[5].x);
+  assert.ok(game.server.y < game.tables[5].y);
 });

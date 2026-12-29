@@ -43,7 +43,7 @@ type Controls = {
 };
 
 const descriptions = [
-  ["Counter diner", "Walk-ins take a stool. Serve burgers and salads."],
+  ["Counter diner", "Grow from one stool to six. Serve solo diners."],
   [
     "Neighborhood café",
     "Drag groups to tables. Unlock coffee and the juice bar.",

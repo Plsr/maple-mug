@@ -2,31 +2,32 @@
 
 [Play Maple & Mug](https://maple-mug.vercel.app)
 
-A pixel-art restaurant career with 24 shifts for landscape browsers. See the [decision log and roadmap](docs/game-scope.md).
+A pixel-art restaurant career with 40 shifts for landscape browsers. See the [decision log and roadmap](docs/game-scope.md).
 
 ## Restaurant row
 
-[View the town map](docs/career/town.png) · [See all four restaurants before and after repairs](docs/career/venue-comparison.png)
+[View the town map](docs/career/town.png) · [See the finished six-stool counter](docs/career/full-counter.png) · [Compare the renovations](docs/career/venue-comparison.png)
 
-
-Start with a single stool at Penny’s. Walk-ins seat themselves. Tap **Take order** to begin, then use the kitchen, payment and cleanup controls below. Buy a second stool after the first shift. Tap the restaurant name or **Town map** to browse the neighborhood.
+Start with a single stool at Penny’s. Walk-ins seat themselves. Tap **Take order** to begin, then use the kitchen, payment and cleanup controls below. Extend the counter after shifts 1, 3, 5, 7 and 9. Each purchase adds a stool and lengthens the same worktop. The finale brings in 18 diners for six stools. Tap the restaurant name or **Town map** to browse the neighborhood.
 
 | Restaurant | Buy-in | Shifts | Base wage | Service |
 | --- | ---: | ---: | ---: | --- |
-| Penny’s | Free | 4 | 35 | Counter service for solo diners |
-| Maple & Mug | 110 | 8 | 35 | Seat groups and manage the waiting line |
-| Harbor Grill | 210 | 6 | 60 | Seafood and two-course dinners |
-| Moonrise | 300 | 6 | 75 | Rooftop dining with up to three courses |
+| Penny’s | Free | 10 | 35 | Counter service for solo diners |
+| Maple & Mug | 110 | 10 | 35 | Seat groups and manage the waiting line |
+| Harbor Grill | 210 | 10 | 60 | Seafood and two-course dinners |
+| Moonrise | 300 | 10 | 75 | Rooftop dining with up to three courses |
+
+Choose repairs in any order. Shifts 5, 7, 9 and 10 require one, two, three and four completed repairs respectively. Each repair adds six coins to every future win here, including replays. A fully restored restaurant earns 24 extra coins per win.
 
 Finish a restaurant’s last shift to unlock the next purchase. Coins travel with you. Each restaurant starts worn and keeps its own tables, equipment, repairs, furnishings and results. Visit an earlier restaurant to earn more coins. Replays always pay on a win.
 
 For multiple courses, tap **Next course** to clear plates while the guests stay seated. The small counter beside the patience bar shows the course. Take the next order and take payment only after the final course.
 
-Finish all 24 shifts and open **Town map → Awards** to take the **Grand Tour**. Play the four final shifts in order with each restaurant’s upgrades. Miss a goal and the tour ends. The best complete tour score stays on the board. Tour legs improve shift records but pay no coins. For full completion, collect 72 stars and finish 16 repairs. Each shift awards one, two or three stars at 100%, 110% or 125% of its goal.
+Finish all 40 shifts and open **Town map → Awards** to take the **Grand Tour**. Play the four final shifts in order with each restaurant’s upgrades. Miss a goal and the tour ends. The best complete tour score stays on the board. Tour legs improve shift records but pay no coins. For full completion, collect 120 stars and finish 16 repairs. Each shift awards one, two or three stars at 100%, 110% or 125% of its goal.
 
 ## Maple & Mug café
 
-Start with one two-seat table. A successful shift pays 35 coins plus one coin per ten tip points. Buy tables after shifts 1, 3 and 6. The shop also sells coffee equipment, a café makeover and a faster stove. The last shift can be replayed. Open **Repairs** to patch the roof (55), replace the windows (75), lay oak flooring (100) or add rugs (45). These purchases are separate from tables. The first shift opens slowly and adds a third party. From shift 2, the last two arrival gaps shrink by 30%. Seated guests lose patience faster each shift. On shifts 7 and 8, guests in line or at the juice bar lose patience 40% more slowly than at a table. Coffee is free. The machine refills for 30 seconds of active play after each pickup. Coffee restores up to 38 patience, but the tip cannot exceed what the guests would have paid before the refill. The closing clock counts down to the last arrival. You can finish service after the doors close.
+Start with one two-seat table. A successful shift pays 35 coins plus repair bonuses and one coin per ten tip points. Buy tables after shifts 1, 3 and 6. The shop also sells coffee equipment, a café makeover and a faster stove. The last shift can be replayed. Open **Repairs** to patch the roof (55), replace the windows (75), lay oak flooring (100) or add rugs (45). These purchases are separate from tables. The first shift opens slowly and adds a third party. From shift 2, the last two arrival gaps shrink by 30%. Seated guests lose patience faster each shift. From shift 7, guests in line or at the juice bar lose patience 40% more slowly than at a table. Coffee is free. The machine refills for 30 seconds of active play after each pickup. Coffee restores up to 38 patience, but the tip cannot exceed what the guests would have paid before the refill. The closing clock counts down to the last arrival. You can finish service after the doors close.
 
 Open **Furnish** between shifts to buy ferns, tulips, lamps and aquariums. Tap a + to place an item. Tap a placed piece to move it, swap it or sell it at full price. Spend the entire balance on any unlocked items. New shifts require two tables from shift 2, three from shift 4 and four from shift 7. Use **Shifts** or **Choose a shift to replay** to replay any completed shift for wages and tips. Winning a replay keeps your highest progress. With one table, parties are limited to two guests.
 
@@ -42,7 +43,7 @@ Tap up to five stops in order, including the current walk. For example, tap two 
 
 Tap **Take payment** once when a party finishes eating. The server spends one second at the table while the [**Paying** bar](docs/table-payment.png) fills. The card reader costs 65 coins after shift 3 and halves this time. You can queue cleanup during payment. Clear each table and take dirty dishes to the sink. Gold signs show available actions. Green signs show what the table is waiting for. The question mark opens help and pauses play.
 
-- `npm test` exercises the simulation and plays all 24 shifts with a scripted strategy.
+- `npm test` exercises the simulation and plays all 40 shifts with a scripted strategy.
 - `npm run build` type-checks and writes the production site to `dist/`.
 - `npm run check` uses headless Chromium against the running dev server at http://127.0.0.1:5173/. Install the browser with `npx playwright install chromium` if needed.
 - `npm run check:career` checks the counter, town map, purchases, saved visits and tour transitions. Set `CHECK_DEMOS=1` on a dev or preview server to check the later menus and save isolation too.
@@ -52,7 +53,7 @@ Tap **Take payment** once when a party finishes eating. The server spends one se
 
 Vercel builds the repository root with the Vite preset, Node.js 22.x and `npm run build`, then serves `dist/`. No environment variables are required. Push to `main` for production or use a feature branch for a preview.
 
-Development and Vercel preview builds accept `?demo=harbor`, `?demo=moonrise` and `?demo=tour` for direct playtesting. These sessions reset on reload and leave your regular save alone. Production builds omit the shortcuts.
+Development and Vercel preview builds accept `?demo=workshop` (buy a fourth stool), `?demo=rush` (six-stool finale), `?demo=harbor`, `?demo=moonrise` and `?demo=tour` for direct playtesting. These sessions reset on reload and leave your regular save alone. Production builds omit the shortcuts.
 
 To run the browser check against a deployed build, use `GAME_URL=https://maple-mug.vercel.app npm run check`.
 
@@ -66,6 +67,6 @@ Launch from the mug icon and rotate to landscape if needed. The game requests fu
 
 ## Save compatibility
 
-The game uses the localStorage key `maple-mug.save`. The current schema is version 8. Existing saves through version 7 keep their café progress at Maple & Mug and can also visit Penny’s. Earlier completed shifts receive at least one star. Versions 5 and 6 keep queued payments and drop obsolete cashier stops. Earlier saves keep completed payouts and start with a ready coffee machine. Existing payment requests can be settled directly. Earlier saves keep previously bundled repairs. Version 2 saves retain the current shift and shop progress and start with empty decoration spots and no juice bar. Version 1 is a progress-only migration fixture with `completed`, `coins`, `tables` and `coffee`. The original three-shift release had no saves to import.
+The game uses the localStorage key `maple-mug.save`. The current schema is version 9. Version 8 saves keep money, ownership, upgrades and completed shifts. An active old counter run returns to the shop because the seating layout changed. Other active tour legs become regular shifts. The expanded Grand Tour opens after all 40 wins. Existing saves through version 7 keep their café progress at Maple & Mug and can also visit Penny’s. Earlier completed shifts receive at least one star. Versions 5 and 6 keep queued payments and drop obsolete cashier stops. Earlier saves keep completed payouts and start with a ready coffee machine. Existing payment requests can be settled directly. Earlier saves keep previously bundled repairs. Version 2 saves retain the current shift and shop progress and start with empty decoration spots and no juice bar. Version 1 is a progress-only migration fixture with `completed`, `coins`, `tables` and `coffee`. The original three-shift release had no saves to import.
 
 When changing saved fields or shift rules, bump the version in [save.ts](src/save.ts), add a migration from the preceding version and extend [the compatibility tests](tests/career.test.mjs). Restore current rules and callbacks from code. If a change makes a running shift impossible to restore, migrate the career and start that shift again. Test shop saves separately so a completed shift cannot pay twice. An incompatible save blocks automatic writes until the user explicitly deletes it or a compatible version loads it.

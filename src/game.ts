@@ -65,15 +65,7 @@ export class Game {
   level: number;
   shift: (typeof venues)[number]["shifts"][number];
   line: Party[] = [];
-  tables: Table[] = [0, 1, 2, 3].map((i) => ({
-    x: i % 2 ? 354 : 174,
-    y: i < 2 ? 137 : 211,
-    capacity: i % 2 ? 4 : 2,
-    phase: "Empty",
-    time: 0,
-    duration: 0,
-    from: 0,
-  }));
+  tables: Table[];
   selected?: Party;
   atBar?: Party;
   lemonade = false;
@@ -123,9 +115,17 @@ export class Game {
     this.equipment = equipment;
     this.level = level;
     this.shift = venues[equipment.venue ?? 1].shifts[level];
-    if (this.counter) {
-      for (const t of this.tables) t.capacity = 1;
-    }
+    const counter = this.counter;
+    this.tables = Array.from({ length: counter ? 6 : 4 }, (_, i) => ({
+      x: counter ? 138 + i * 58 : i % 2 ? 354 : 174,
+      y: counter ? 167 : i < 2 ? 137 : 211,
+      capacity: counter ? 1 : i % 2 ? 4 : 2,
+      phase: "Empty",
+      time: 0,
+      duration: 0,
+      from: 0,
+    }));
+    if (counter) this.server.y = 120;
     this.arrive();
   }
   get counter() {
@@ -226,8 +226,11 @@ export class Game {
     for (let i = 0; this.open(i) && this.line.length; i++) {
       const t = this.tables[i];
       if (t.phase !== "Empty") continue;
-      t.party = this.line.shift();
-      this.set(t, "Order");
+      t.party = this.line.shift()!;
+      t.from = 99;
+      // Walk from the head of the line, along the front aisle, then up to the stool.
+      const distance = 227 - (t.from + 12) + (t.x - 45) + 30;
+      this.set(t, "Walking", distance / 155);
     }
   }
   message(text: string) {
@@ -268,7 +271,7 @@ export class Game {
     this.ttl = 0;
   }
   open(i: number) {
-    return i < this.equipment.tables && (!this.counter || i < 2);
+    return i >= 0 && i < this.equipment.tables && i < this.tables.length;
   }
   set(t: Table, phase: Phase, time = 0) {
     if (phase === "Order") t.dish = this.chooseDish(t);
@@ -471,7 +474,14 @@ export class Game {
     }
     if (!this.stops.length) return;
     const dest = this.stops[0].dest;
-    if (typeof dest === "number") {
+    if (this.counter) {
+      // The service side of the counter is one unobstructed aisle.
+      this.route = [
+        typeof dest === "number"
+          ? { x: this.tables[dest].x, y: 120 }
+          : { x: stations[dest], y: 103 },
+      ];
+    } else if (typeof dest === "number") {
       const t = this.tables[dest];
       this.route = [{ x: dest % 2 ? 300 : 228, y: t.y + 13 }];
     } else {
@@ -481,7 +491,7 @@ export class Game {
       ];
     }
     // Return along the counter before entering the central aisle.
-    if (this.server.x < 228 || this.server.x > 300)
+    if (!this.counter && (this.server.x < 228 || this.server.x > 300))
       this.route.unshift({ x: 264, y: 103 });
     this.target = dest;
   }
@@ -627,7 +637,18 @@ export class Game {
   }
   update(dt: number) {
     this.ttl -= dt;
-    if (!this.started || this.done) return;
+    if (this.done) return;
+    if (!this.started) {
+      // The first guest can arrive before the first tap. Keep the clock,
+      // patience and subsequent arrivals frozen until service begins.
+      if (this.counter) {
+        for (const t of this.tables) {
+          if (t.phase === "Walking" && (t.time -= dt) <= 1e-8)
+            this.set(t, "Order");
+        }
+      }
+      return;
+    }
     this.elapsed += dt;
     // The refill lasts the same amount of active play time on every shift.
     if (this.coffeeRemaining > 0) {
@@ -639,8 +660,11 @@ export class Game {
       this.elapsed >= this.arrivalTime(this.arrivals)
     )
       this.arrive();
-    // Let guests wait longer for multi-course tables and the last two café rushes.
-    const waitingTime = this.level >= 6 ? dt * 0.6 : dt / this.courses;
+    // Let guests wait longer for multi-course tables and the late café rushes.
+    const waitingTime =
+      this.equipment.venue === 1 && this.level >= 6
+        ? dt * 0.6
+        : dt / this.courses;
     this.line = this.line.filter((p) => !this.decay(p, waitingTime));
     if (
       this.atBar &&
@@ -655,9 +679,10 @@ export class Game {
       if (t.time > 0) {
         t.time -= dt;
         if (t.time <= 1e-8) {
-          if (t.phase === "Walking")
-            this.set(t, "Reading", 1 + t.party.size * 0.5);
-          else if (t.phase === "Reading") this.set(t, "Order");
+          if (t.phase === "Walking") {
+            if (this.counter) this.set(t, "Order");
+            else this.set(t, "Reading", 1 + t.party.size * 0.5);
+          } else if (t.phase === "Reading") this.set(t, "Order");
           else if (t.phase === "Eating")
             this.set(t, this.moreCourses(t) ? "Clear" : "Pay");
           else if (t.phase === "Clearing" || t.phase === "Paying")

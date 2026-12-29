@@ -66,7 +66,7 @@ Other candidates include seating bonuses, additional customer personalities, cri
 
 ## Stage 3 — Wider game
 
-The [career](../README.md#restaurant-row) links a counter diner, neighborhood café, waterfront grill and rooftop restaurant. The original eight-shift balance table above applies to Maple & Mug.
+The [career](../README.md#restaurant-row) links a counter diner, neighborhood café, waterfront grill and rooftop restaurant. The original balance table above covers the first eight shifts at Maple & Mug. Each restaurant now has ten shifts. Penny’s grows from a single stool to six along one continuous counter. Later shifts mix impatient walk-ins with regulars. Each restaurant requires one completed repair before shift 5, two before shift 7, three before shift 9 and all four before shift 10. A repair earns six extra coins per win in that restaurant. Completing the final shift unlocks the next purchase.
 
 Keep service rules in `src/game.ts`. All restaurants share one simulation, route forecast, kitchen queue, tray, patience system, payment timer and cleanup logic. Configure each venue’s shifts, service mode, menu by course count, equipment and prices in `src/career.ts`. A menu needs as many distinct dishes as there are open spots. Art lives in `src/art.ts` and `src/venueArt.ts`. The map and awards use `src/district.ts`. The Grand Tour reuses each final shift through `src/tour.ts`.
 

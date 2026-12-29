@@ -10,6 +10,9 @@ import {
   newCareer,
   nextLevel,
   offers,
+  repairBonus,
+  repairCount,
+  requiredRepairs,
   purchase,
   stars,
   venueProgress,
@@ -20,19 +23,19 @@ import { fresh, encode, decode } from "../src/save.ts";
 import { beginTour, finishLeg, tourUnlocked } from "../src/tour.ts";
 import { Game, menu } from "../src/game.ts";
 
-test("new saves open at the counter and cap upgrades at two spots", () => {
+test("new saves open at the counter and unlock a second stool after the first shift", () => {
   const s = fresh();
   const c = s.career;
   assert.equal(c.venue, 0);
   assert.equal(s.game.tables[0].capacity, 1);
-  assert.equal(s.game.tables[0].phase, "Order");
+  assert.equal(s.game.tables[0].phase, "Walking");
   assert.equal(venueProgress(c, 1), undefined);
   completeShift(c, 0, 0);
   assert.equal(canStartShift(c, 1), false);
   assert.ok(purchase(c, "tables"));
   assert.equal(c.coins, 0);
   assert.ok(canStartShift(c, 1));
-  assert.equal(decode(encode(s)).game.tables[0].phase, "Order");
+  assert.equal(decode(encode(s)).game.tables[0].phase, "Walking");
   c.coins = 500;
   assert.equal(purchase(c, "tables"), false);
   assert.equal(purchase(c, "coffee"), false);
@@ -45,7 +48,7 @@ test("venue purchases need a finished predecessor and the full price, even from 
   assert.equal(visitVenue(c, 1), false);
   assert.equal(buyVenue(c, 1), false);
   assert.equal(c.coins, 500);
-  c.completed = 4;
+  c.completed = 10;
   assert.equal(buyVenue(c, 2), false);
   c.coins = 109;
   assert.equal(buyVenue(c, 1), false);
@@ -53,7 +56,7 @@ test("venue purchases need a finished predecessor and the full price, even from 
   assert.ok(buyVenue(c, 1));
   assert.equal(c.coins, 0);
   assert.equal(c.venue, 1);
-  c.completed = 8;
+  c.completed = 10;
   c.coins = 210;
   assert.ok(visitVenue(c, 0));
   assert.equal(buyVenue(c, 1), false);
@@ -69,17 +72,26 @@ test("guaranteed wages and replays cover all tables and venues, even with no tip
   for (const [index, venue] of venues.entries()) {
     assert.equal(c.venue, index);
     for (const [level, shift] of venue.shifts.entries()) {
-      if (!canStartShift(c, level)) assert.ok(purchase(c, "tables"));
+      for (const id of ["tables", "rugs", "roof", "windows", "floor"]) {
+        if (canStartShift(c, level)) break;
+        if (id === "tables" ? c.tables >= shift.tables : c[id]) continue;
+        for (let i = 0; i < 5 && !purchase(c, id); i++) completeShift(c, 0, 0);
+      }
       assert.ok(canStartShift(c, level));
       assert.equal(c.tables, shift.tables);
-      assert.equal(completeShift(c, level, 0, shift.goal), venue.wage);
+      assert.equal(
+        completeShift(c, level, 0, shift.goal),
+        venue.wage + repairBonus * repairCount(c),
+      );
     }
     assert.equal(c.completed, venue.shifts.length);
     assert.equal(nextLevel(c), c.completed - 1);
     // Simulate spending everything on optional improvements before moving on.
     c.coins = 0;
     if (index === venues.length - 1) break;
-    const runs = Math.ceil(venues[index + 1].price / venue.wage);
+    const runs = Math.ceil(
+      venues[index + 1].price / (venue.wage + repairBonus * repairCount(c)),
+    );
     for (let i = 0; i < runs; i++) {
       assert.equal(canBuyVenue(c, index + 1), false);
       assert.ok(canStartShift(c, 0));
@@ -142,7 +154,7 @@ test("best scores never decrease, and integer star thresholds apply to every shi
       total += stars(c.scores[level], goal);
     }
   }
-  assert.equal(total, 72);
+  assert.equal(total, 120);
 });
 
 test("v7 café saves keep runs, equipment, settings, and completed stars without paying twice", () => {
@@ -197,7 +209,7 @@ test("a saved tour resumes its current course, score, and venue", () => {
     s.career.completed = venue.shifts.length;
     s.career.tables = venue.shifts.at(-1).tables;
   }
-  s.game = new Game(5, s.career);
+  s.game = new Game(9, s.career);
   s.game.select(0);
   s.game.send(1);
   const t = s.game.tables[1];
@@ -207,7 +219,7 @@ test("a saved tour resumes its current course, score, and venue", () => {
   const loaded = decode(encode(s));
   assert.deepEqual(loaded.tour, s.tour);
   assert.equal(loaded.game.tables[1].course, 3);
-  assert.equal(loaded.game.shift, venues[3].shifts[5]);
+  assert.equal(loaded.game.shift, venues[3].shifts[9]);
   s.tour.leg = 0;
   assert.throws(() => decode(encode(s)), /Invalid tour/);
 });
@@ -270,5 +282,26 @@ test("Grand Tour requires every win, keeps the high score and never duplicates w
     record = Math.max(record, total);
     assert.equal(c.tourBest, record);
     assert.equal(c.coins, balance);
+  }
+});
+
+test("repair milestones pay back locally and always leave a replay available", () => {
+  for (const [venue, v] of venues.entries()) {
+    const c = newCareer(venue);
+    c.tables = v.shifts.at(-1).tables;
+    c.coins = 1000;
+    for (const [i, level] of [4, 6, 8, 9].entries()) {
+      c.completed = level;
+      assert.equal(requiredRepairs(level), i + 1);
+      assert.equal(canStartShift(c, level), false);
+      assert.equal(canStartShift(c, level - 1), true);
+      assert.ok(purchase(c, ["floor", "rugs", "windows", "roof"][i]));
+      assert.ok(canStartShift(c, level));
+      assert.equal(completeShift(c, level - 1, 20), v.wage + 2 + 6 * (i + 1));
+    }
+    if (venue) {
+      visitVenue(c, 0);
+      assert.equal(completeShift(c, 0, 0), venues[0].wage);
+    }
   }
 });

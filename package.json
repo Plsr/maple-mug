@@ -1,7 +1,7 @@
 {
   "name": "maple-mug",
   "version": "1.0.0",
-  "description": "A pixel-art restaurant career across four venues and 24 shifts",
+  "description": "A pixel-art restaurant career across four venues and 40 shifts",
   "engines": {
     "node": "22.x"
   },

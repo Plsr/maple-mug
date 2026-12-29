@@ -13,9 +13,12 @@ import { Game, menu, maxStops } from "./game.ts";
 import { Departures } from "./departures.ts";
 
 export const saveKey = "maple-mug.save";
-const version = 8;
+const version = 9;
+// The diner can grow to six stools. Validate the specific room after parsing.
+const maxPlaces = 6;
+const maxShifts = Math.max(...venues.map((v) => v.shifts.length));
 const count = z.int().nonnegative();
-const index = count.max(3);
+const index = count.max(maxPlaces - 1);
 const dish = z.enum(menu);
 const point = z.object({ x: z.number(), y: z.number() });
 const party = z.object({
@@ -73,17 +76,17 @@ const stop = z.union([
 // Only these fields may be restored onto a fresh simulation. Rebuild callbacks,
 // equipment, rules and object references from the current release.
 const run = z.object({
-  level: count.max(shifts.length - 1),
+  level: count.max(maxShifts - 1),
   line: z.array(party).max(4),
-  tables: z.array(table).length(4),
+  tables: z.array(table).min(4).max(maxPlaces),
   selected: party.optional(),
   atBar: party.optional(),
   lemonade: z.boolean().default(false),
   hands: z.array(item).max(2),
   selectedMeal: meal.optional(),
-  kitchen: z.array(index).max(4),
-  ready: z.array(index).max(4),
-  choices: z.array(dish).max(4),
+  kitchen: z.array(index).max(maxPlaces),
+  ready: z.array(index).max(maxPlaces),
+  choices: z.array(dish).max(maxPlaces),
   server: point,
   target: z.union([index, station]).optional(),
   stops: z.array(stop).max(maxStops),
@@ -125,10 +128,12 @@ const careerSchema = z.object({
   layout: z.array(z.enum(styles).nullable()).length(spots.length),
 });
 const progress = careerSchema.omit({ coins: true }).extend({
-  scores: z.array(count).max(shifts.length),
+  tables: z.int().min(1).max(maxPlaces),
+  completed: count.max(maxShifts),
+  scores: z.array(count).max(maxShifts),
 });
 const venueIndex = count.max(venues.length - 1);
-const careerV8 = progress.extend({
+const careerSchemaCurrent = progress.extend({
   coins: count,
   venue: venueIndex,
   tourBest: count,
@@ -136,12 +141,12 @@ const careerV8 = progress.extend({
 });
 const schema = z.object({
   version: z.literal(version),
-  career: careerV8,
+  career: careerSchemaCurrent,
   shopping: z.boolean().optional(),
   tour: z.object({ leg: venueIndex, score: count }).nullable().optional(),
   receipt: z
     .object({
-      level: count.max(shifts.length - 1).optional(),
+      level: count.max(maxShifts - 1).optional(),
       score: count,
       tips: count,
       earned: count,
@@ -348,13 +353,36 @@ function migrateCafe(data: unknown): unknown {
 
 function migrate(raw: unknown) {
   const data = migrateCafe(raw);
-  if (
-    !data ||
-    typeof data !== "object" ||
-    !("version" in data) ||
-    data.version !== 7
-  )
-    return data;
+  if (!data || typeof data !== "object" || !("version" in data)) return data;
+  if (data.version === 8) {
+    const legacy = schema.extend({ version: z.literal(8) }).parse(data);
+    const { career } = legacy;
+    const formerShiftCounts = [4, 8, 6, 6];
+    for (const [i, venue] of venues.entries()) {
+      const state = venueProgress(career, i);
+      if (!state) continue;
+      if (
+        state.scores.length !== formerShiftCounts[i] ||
+        state.completed > state.scores.length ||
+        state.tables > (venue.counter ? 2 : 4)
+      )
+        throw Error("Invalid v8 venue");
+      // Keep old wins even when a rebalanced target now exceeds the old best.
+      state.scores = venue.shifts.map(({ goal }, level) =>
+        Math.max(state.scores[level] ?? 0, level < state.completed ? goal : 0),
+      );
+    }
+    // Old routes point to disconnected counters. Rebuild that room in the shop.
+    // Other venues can resume the same shift, including former tour legs,
+    // but no longer qualify for a tour until the new finales are cleared.
+    if (venues[career.venue].counter && legacy.run) {
+      legacy.run = null;
+      legacy.walkers = [];
+      legacy.shopping = true;
+    }
+    return { ...legacy, version, tour: null };
+  }
+  if (data.version !== 7) return data;
   const legacy = schema
     .extend({ version: z.literal(7), career: careerSchema })
     .parse(data);
@@ -390,7 +418,7 @@ export function decode(raw: string): Session {
     if (
       state.completed > venue.shifts.length ||
       state.scores.length !== venue.shifts.length ||
-      (venue.counter && (state.tables > 2 || state.bar || state.coffee)) ||
+      (venue.counter ? state.bar || state.coffee : state.tables > 4) ||
       (i > 0 && !venueProgress(career, i - 1))
     )
       throw Error("Invalid venue progress");
@@ -408,7 +436,11 @@ export function decode(raw: string): Session {
       ))
   )
     throw Error("Invalid tour");
-  if (receipt && (!career.completed || saved)) throw Error("Invalid shop save");
+  if (
+    receipt &&
+    (!career.completed || saved || (receipt.level ?? 0) >= career.completed)
+  )
+    throw Error("Invalid shop save");
 
   const game = new Game(level, career);
   const departures = new Departures();
@@ -418,6 +450,13 @@ export function decode(raw: string): Session {
         (!career.bar || saved.line.some((p) => p.id === saved.atBar?.id))) ||
       (saved.lemonade && !saved.atBar) ||
       saved.arrivals > game.shift.sizes.length ||
+      saved.tables.length !== game.tables.length ||
+      (typeof saved.target === "number" && !game.open(saved.target)) ||
+      saved.stops.some(
+        (s) => typeof s.dest === "number" && !game.open(s.dest),
+      ) ||
+      saved.hands.some((h) => h.type !== "Coffee" && !game.open(h.table)) ||
+      (saved.selectedMeal && !game.open(saved.selectedMeal.table)) ||
       saved.tables.some(
         (t, i) =>
           (t.phase === "Empty") !== !t.party ||
@@ -425,8 +464,8 @@ export function decode(raw: string): Session {
           (t.course ?? 1) > (game.shift.courses ?? 1) ||
           t.capacity !== game.tables[i].capacity,
       ) ||
-      saved.kitchen.some((i) => !saved.tables[i].party) ||
-      saved.ready.some((i) => saved.tables[i].phase !== "Ready") ||
+      saved.kitchen.some((i) => !saved.tables[i]?.party) ||
+      saved.ready.some((i) => saved.tables[i]?.phase !== "Ready") ||
       (saved.target !== saved.stops[0]?.dest && saved.route.length > 0)
     )
       throw Error("Incompatible shift");

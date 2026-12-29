@@ -1,4 +1,4 @@
-import type { Equipment } from "./career.ts";
+import type { Career, Equipment } from "./career.ts";
 // Artwork uses a 480 × 270 grid. Text gets two physical pixels per grid unit.
 export let c: CanvasRenderingContext2D;
 export function use(ctx: CanvasRenderingContext2D) {
@@ -475,49 +475,99 @@ export function pendant(venue: number, x: number) {
   }
 }
 
-export function counterSpot(x: number, y: number) {
-  oval(x, y + 12, 87, 11, "#42254248");
-  box(x - 25, y - 4, 61, 23, "#35797b");
-  for (let i = 0; i < 8; i++) r(x - 21 + i * 7, y + 6, 3, 11, "#67b6ac");
-  panel(x - 28, y - 12, 67, 19, "#a2dcd2", "#468d88");
-  r(x - 26, y - 10, 63, 8, "#e3f2d9");
-  r(x - 26, y, 63, 4, "#dc4846");
-  for (const i of [19, 26]) {
-    box(x + i, y - 17, 6, 10, i === 19 ? "#ee5445" : gold);
-    r(x + i + 2, y - 19, 2, 3, cream);
-    r(x + i + 1, y - 13, 4, 3, cream);
+// A single length of laminate. Only its end caps move as new stools are added.
+export function counterSurface(tables: number, career: Career) {
+  const x = 109,
+    width = 58 * tables;
+  const { decor, floor, windows, rugs } = career;
+  const chrome = windows ? "#bcf4ee" : "#91afa8";
+  const vinyl = decor ? "#f24749" : "#b44344";
+  const mint = decor ? "#59d1be" : "#569e95";
+  if (rugs) {
+    // One long cherry runner, matching the front panels.
+    box(x - 3, 172, width + 6, 30, "#8c2f42");
+    box(x, 174, width, 26, "#b44344", "#ffc27d");
+    for (let i = 0; i < tables; i++)
+      for (const dx of [-20, 20])
+        diamond(x + 29 + i * 58 + dx, 191, 3, "#ffb662");
   }
-  // One chrome pedestal and red vinyl cushion per counter order.
-  box(x - 36, y + 7, 8, 13, "#81aab0");
-  box(x - 40, y + 17, 16, 4, "#b6d2d2");
-  oval(x - 32, y + 2, 20, 12, ink);
-  oval(x - 32, y + 3, 18, 9, "#c1383b");
-  oval(x - 32, y + 3, 16, 6, "#fa654b");
-  r(x - 37, y + 4, 6, 1, "#ffd09b");
+  r(x + 2, 170, width - 2, 18, "#41213455");
+  box(x + 3, 163, width - 6, 21, "#255559");
+  for (let i = 6; i < width - 6; i += 4) r(x + i, 170, 2, 11, mint);
+  r(x + 4, 172, width - 8, 3, "#341c4066");
+  // Polished foot rail and continuous chrome band below the red lip.
+  box(x + 2, 180, width - 4, 4, chrome);
+  box(x, 151, width, 22, chrome);
+  r(x + 1, 167, width - 2, 4, vinyl);
+  r(x + 1, 167, width - 2, 1, decor ? "#ffa072" : "#df7a59");
+  r(x + 1, 152, width - 2, 14, floor ? "#fff6d8" : "#d1ceae");
+  r(x + 2, 153, width - 4, 2, windows ? "#ffffff" : "#e4deb7");
+  if (decor) {
+    for (let i = 2; i < width - 4; i += 6) {
+      r(x + i, 153, 3, 2, vinyl);
+      r(x + i + 3, 155, 3, 2, vinyl);
+    }
+    r(x + 1, 171, width - 2, 1, "#bffff0");
+    r(x + 4, 173, width - 8, 4, "#83fff16e");
+  }
+  for (let i = 0; i < tables; i++) {
+    const cx = x + 29 + i * 58;
+    // Place setting and a folded napkin. Condiments alternate with dispensers.
+    r(cx - 13, 157, 26, 9, decor ? "#8bd7c5" : "#97b3a5");
+    r(cx - 13, 157, 26, 1, mint);
+    r(cx - 11, 159, 4, 6, cream);
+    r(cx - 10, 159, 2, 4, chrome);
+    if (i % 2 === 0) {
+      for (const j of [0, 1]) {
+        const a = cx + 14 + 6 * j;
+        box(a, 150, 6, 10, j ? gold : "#e34c45");
+        box(a + 1, 147, 4, 4, cream);
+        r(a + 1, 154, 4, 3, cream);
+      }
+    } else {
+      box(cx + 15, 150, 10, 10, chrome);
+      r(cx + 17, 152, 6, 5, ink);
+      r(cx + 18, 153, 4, 5, cream);
+    }
+    if (!floor) {
+      r(cx - 22, 161, 5, 1, "#b49879");
+      r(cx - 19, 160, 2, 1, "#b49879");
+    }
+    oval(cx, 193, 25, 5, "#36203660");
+    oval(cx, 191, 18, 6, ink);
+    oval(cx, 192, 16, 3, chrome);
+    box(cx - 4, 181, 8, 13, chrome);
+    r(cx - 2, 184, 1, 8, cream);
+    oval(cx, 175, 24, 14, ink);
+    oval(cx, 176, 22, 12, chrome);
+    oval(cx, 176, 22, 10, "#982c3a");
+    oval(cx, 176, 20, 7, vinyl);
+    r(cx - 6, 177, 7, 1, decor ? cream : "#ff9b71");
+    if (decor) diamond(cx, 180, 2, gold);
+  }
 }
 
-// The diner has a small dance floor where the larger venues put tables.
 export function dinerFloor(neon: boolean) {
   const red = neon ? "#ed4e54" : "#954a41",
     lit = neon ? "#98fff2" : "#a69b78";
-  // A worn enamel floor emblem. Keep it flatter than the tappable counter.
+  // The floor emblem stays clear of the stool row and its patience meters.
   c.save();
   c.globalAlpha = neon ? 0.9 : 0.6;
   for (let i = 0; i < 3; i++) {
-    r(124 + i * 6, 205 + i * 5, 100 - i * 12, 3, red);
-    r(124 + i * 6, 205 + i * 5, 100 - i * 12, 1, cream);
+    r(128 + i * 5, 223 + i * 4, 88 - i * 10, 3, red);
+    r(128 + i * 5, 223 + i * 4, 88 - i * 10, 1, cream);
   }
-  oval(174, 190, 76, 40, ink);
-  oval(174, 191, 74, 38, cream);
-  oval(174, 193, 70, 34, red);
-  oval(174, 195, 66, 30, "#22666a");
-  text("Penny's", 174, 206, 18, cream);
-  for (const x of [161, 174, 187]) diamond(x, 217, x === 174 ? 3 : 2, gold);
+  oval(172, 214, 65, 27, ink);
+  oval(172, 215, 63, 25, cream);
+  oval(172, 217, 59, 21, red);
+  oval(172, 219, 55, 17, "#22666a");
+  text("Penny's", 172, 227, 16, cream);
   c.restore();
 
   // An arched jukebox with a vinyl record and backlit grille.
   c.save();
-  c.translate(353, 230);
+  c.translate(368, 241);
+  c.scale(0.75, 0.75);
   oval(0, -5, 50, 10, "#36203660");
   if (neon) oval(0, -55, 62, 60, "#ffdf6124");
   for (let k = 0; k < 4; k++) {

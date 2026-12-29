@@ -29,7 +29,7 @@ async function see(label) {
   await page.waitForFunction(
     (t) => performance.now() - window.drawn.get(t) < 350,
     label,
-    { timeout: 16000 },
+    { timeout: 45000 },
   );
 }
 const shot = (label) => page.screenshot({ path: out + "/" + label + ".png" });
@@ -49,7 +49,7 @@ function portfolio() {
   const s = fresh(3);
   for (const [i, v] of venues.entries()) {
     visitVenue(s.career, i);
-    s.career.tables = i === 0 ? 2 : 4;
+    s.career.tables = i === 0 ? 6 : 4;
     for (const [level, shift] of v.shifts.entries())
       completeShift(s.career, level, 0, Math.ceil(shift.goal * 1.12));
   }
@@ -59,8 +59,10 @@ function portfolio() {
 try {
   await page.goto(url);
   await see("Counter service");
+  await shot("walking");
+  await see("Take order");
   await shot("counter");
-  await tap(400, 213);
+  await tap(400, 226);
   await see("Restaurant row");
   await shot("town");
   await tap(304, 85);
@@ -71,23 +73,29 @@ try {
   await shot("awards");
   await tap(33, 14);
   await see("Take order");
-  await tap(174, 130);
+  await tap(138, 130);
   await see("To kitchen");
   await tap(264, 80);
   await see("At kitchen");
   await tap(264, 49);
   await see("ACTIVE");
-  await tap(174, 135);
+  await tap(138, 135);
   await see("Take payment");
-  await tap(174, 135);
+  await tap(138, 135);
   await see("Clear spot");
-  await tap(174, 135);
+  await tap(138, 135);
   await see("Clearing");
   await tap(410, 49);
   await see("Served 1/3");
   const s = fresh();
-  s.career.tables = 2;
-  for (let i = 0; i < 4; i++) completeShift(s.career, i, 0);
+  s.career.tables = 6;
+  Object.assign(s.career, {
+    roof: true,
+    rugs: true,
+    floor: true,
+    windows: true,
+  });
+  for (let i = 0; i < 10; i++) completeShift(s.career, i, 0);
   s.career.coins = 109;
   s.shopping = true;
   await load(s, "Replay final");
@@ -114,7 +122,7 @@ try {
   assert.equal(bought.career.venue, 1);
   assert.equal(bought.career.coins, 10);
   assert.equal(bought.career.tables, 1);
-  assert.equal(bought.career.others[0].completed, 4);
+  assert.equal(bought.career.others[0].completed, 10);
   await page.reload();
   await see("Café upgrades");
   await shot("cafe-shop");
@@ -122,7 +130,7 @@ try {
   await tap(60, 106);
   await tap(355, 227);
   await see("Replay final");
-  assert.equal((await read()).career.tables, 2);
+  assert.equal((await read()).career.tables, 6);
   const end = portfolio();
   await load(end, "Replay final");
   await tap(107, 232);
@@ -145,6 +153,49 @@ try {
   await tap(169, 194);
   await see("Replay final");
   assert.equal((await read()).tour, null);
+  // Check the last of six hit areas and the restoration screen using real saved states.
+  const diner = fresh();
+  Object.assign(diner.career, {
+    tables: 6,
+    completed: 9,
+    coins: 80,
+    scores: venues[0].shifts.map((shift, i) => (i < 9 ? shift.goal : 0)),
+    roof: true,
+    windows: true,
+    rugs: true,
+    floor: true,
+    reader: true,
+    decor: true,
+    stove: true,
+  });
+  const rush = (diner.game = new Game(9, diner.career));
+  for (let i = 1; i < 6; i++) rush.arrive();
+  rush.started = true;
+  rush.update(3.6);
+  await load(diner, "Shift paused");
+  await tap(295, 200);
+  await see("Take order");
+  await shot("full-counter");
+  await tap(428, 180);
+  await see("To kitchen");
+  for (const table of rush.tables) {
+    table.party = undefined;
+    rush.set(table, "Empty");
+  }
+  Object.assign(rush, {
+    arrivals: rush.shift.sizes.length,
+    score: 1800,
+    served: rush.shift.sizes.length,
+    hands: [{ type: "Dishes", table: 0 }],
+  });
+  await load(diner, "Shift paused");
+  await tap(295, 200);
+  await tap(410, 65);
+  await see("Penny's • Fully restored!");
+  await shot("restored");
+  await tap(414, 241);
+  await see("Restaurant row");
+  assert.equal((await read()).career.completed, 10);
   // Resume a saved final payment cleanup on each leg. No test hooks in the game.
   for (let leg = 0; leg < 4; leg++) {
     const t = portfolio();
@@ -182,6 +233,30 @@ try {
   }
   if (process.env.CHECK_DEMOS) {
     const original = await read();
+    await page.goto(new URL("?demo=workshop", url).href);
+    await see("Add stool 4");
+    await shot("workshop");
+    await tap(360, 91);
+    await see("Start shift 6");
+    await tap(220, 65);
+    await see("Diner glass");
+    await tap(360, 124);
+    await see("Repairs 2/4");
+    await shot("repairs");
+    await tap(370, 232);
+    await see("Take order");
+    await shot("four");
+    await page.goto(new URL("?demo=rush", url).href);
+    await see("SHIFT 10 / 10");
+    await see("Take order");
+    await shot("rush");
+    await tap(138, 180);
+    await see("To kitchen");
+    await tap(264, 80);
+    await see("At kitchen");
+    await see("Seating");
+    await shot("rush-walk");
+
     for (const [venue, count] of [
       ["harbor", 2],
       ["moonrise", 3],

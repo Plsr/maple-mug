@@ -16,7 +16,6 @@ import {
   finishes,
   venueFloor,
   venueWall,
-  counterSpot,
   dinerFloor,
   compass,
   pendant,
@@ -35,6 +34,7 @@ export {
   gold,
   pine,
   storefront,
+  counterSurface,
 } from "./venueArt.ts";
 
 function sprite(x: number, y: number, rows: string[], colors: string[]) {
@@ -245,7 +245,9 @@ export function room(shop: Equipment) {
     opening ? "#3b344a66" : boarded ? "#50293635" : "#50293610",
   );
   if (!shop.roof) {
-    // A leaking pipe and a dented pail beside the packing crates.
+    // Leave the full counter and its guest aisle unobstructed.
+    c.save();
+    if (venue === 0) c.translate(-95, 34);
     oval(409, 201, 45, 11, "#4f756e");
     oval(419, 206, 29, 6, "#659292");
     r(395, 204, 8, 1, "#bbe1cf");
@@ -255,6 +257,7 @@ export function room(shop: Equipment) {
     r(402, 192, 3, 10, "#989782");
     r(407, 174, 2, 6, "#99e3ea");
     r(406, 177, 4, 3, "#99e3ea");
+    c.restore();
   }
   for (const x of opening ? [] : boarded ? [49, 459] : [49, 176, 348, 459])
     for (let i = 0; i < 87; i++)
@@ -397,7 +400,7 @@ export function room(shop: Equipment) {
   for (const x of [174, 354])
     for (const y of [137, 211]) {
       const index = (y === 137 ? 0 : 2) + (x === 174 ? 0 : 1);
-      if (venue === 0 && (index >= shop.tables || index >= 2)) continue;
+      if (venue === 0) continue;
       if (index >= shop.tables) {
         // Leftover packing crates disappear as the floor is furnished.
         for (let j = 0; j < (index === 1 ? 2 : 1); j++) {
@@ -416,7 +419,7 @@ export function room(shop: Equipment) {
         continue;
       }
       if (!shop.rugs) continue;
-      const w = venue === 0 || x === 174 ? 86 : 102;
+      const w = x === 174 ? 86 : 102;
       const a = x - w / 2;
       for (let i = 0; i < 42; i += 3) r(a - 3, y - 17 + i, w + 6, 2, "#fcc474");
       box(a, y - 18, w, 44, trim, wood);
@@ -875,7 +878,10 @@ function seatedGuest(t: Table, seat: number, time: number) {
     ? Math.sin(time * 16) > 0
     : chewing && Math.sin(time * 12) > 0;
   c.save();
-  c.translate(x, y + (t.capacity <= 2 ? 2 : pair ? 3 : 5));
+  c.translate(
+    x,
+    y + (t.capacity === 1 ? -5 : t.capacity === 2 ? 2 : pair ? 3 : 5),
+  );
   if (right) c.scale(-1, 1);
   // Bent knees and a short seated torso. The feet stay planted.
   box(-4, -5, 12, 6, "#483348");
@@ -965,8 +971,7 @@ export function table(t: Table, time: number, venue = 1) {
   const clearing = phase === "Clear" || phase === "Clearing";
   const seated = party && phase !== "Walking" && (!clearing || !!t.dish);
   const w = n <= 2 ? 52 : 68;
-  if (venue === 0) counterSpot(x, y);
-  else {
+  if (venue !== 0) {
     const { wood, cloth, shine, trim } = finishes[venue];
     oval(x, y + 11, w + 25, 14, "#71323855");
     for (let i = 0; i < n; i++) {
@@ -1013,7 +1018,7 @@ export function table(t: Table, time: number, venue = 1) {
   // Dishes arrive with the food. Clearing lifts the stack off a bare runner.
   if (party && ["Eating", "Pay", "Paying", "Clear"].includes(phase))
     for (let i = 0; i < party.size; i++) {
-      const a = x + (i % 2 ? 1 : -1) * (w / 2 - 9),
+      const a = n === 1 ? x : x + (i % 2 ? 1 : -1) * (w / 2 - 9),
         b = y + (n <= 2 ? -2 : i < 2 ? -7 : 8);
       oval(a, b - 3, 12, 8, "#a05c42");
       oval(a, b - 4, 12, 8, "#fffee0");

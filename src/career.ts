@@ -80,8 +80,41 @@ export const shifts: Shift[] = [
     interval: 6.3,
     sizes: [3, 2, 1, 4, 2, 3, 2, 1, 4, 2, 1, 3],
   },
+  {
+    name: "Book Club",
+    tables: 4,
+    goal: 1340,
+    interval: 6.2,
+    sizes: [2, 4, 1, 3, 2, 2, 4, 1, 3, 2, 2, 4, 1],
+  },
+  {
+    name: "Garden Party",
+    tables: 4,
+    goal: 1440,
+    interval: 6.1,
+    sizes: [2, 4, 1, 3, 2, 2, 4, 1, 3, 2, 2, 4, 1, 3],
+  },
 ];
 
+function counterShift(
+  name: string,
+  tables: number,
+  guests: number,
+  goal: number,
+  interval: number,
+  pace: number,
+  patience: number,
+): Shift {
+  return {
+    name,
+    tables,
+    goal,
+    interval,
+    pace,
+    patience,
+    sizes: Array(guests).fill(1),
+  };
+}
 export const wage = 35;
 const starters: Dish[] = ["Salad", "Soup", "Rolls", "Shrimp"];
 const mains: Dish[] = ["Fish", "Steak", "Pasta", "Risotto"];
@@ -99,45 +132,19 @@ export const venues: {
     name: "Penny's",
     price: 0,
     counter: true,
-    menus: [[["Burger", "Salad"]]],
+    menus: [[["Burger", "Salad", "Cake", "Soup", "Pizza", "Sundae"]]],
     wage,
     shifts: [
-      {
-        name: "First Orders",
-        tables: 1,
-        goal: 170,
-        interval: 13,
-        sizes: [1, 1, 1],
-        pace: 0.65,
-        patience: 1.2,
-      },
-      {
-        name: "Morning Regulars",
-        tables: 2,
-        goal: 270,
-        interval: 9,
-        sizes: [1, 1, 1, 1],
-        pace: 0.7,
-        patience: 1.6,
-      },
-      {
-        name: "Lunch Line",
-        tables: 2,
-        goal: 360,
-        interval: 8,
-        sizes: [1, 1, 1, 1, 1],
-        pace: 0.75,
-        patience: 2,
-      },
-      {
-        name: "Last Call",
-        tables: 2,
-        goal: 455,
-        interval: 7,
-        sizes: [1, 1, 1, 1, 1, 1],
-        pace: 0.8,
-        patience: 2.4,
-      },
+      counterShift("First Orders", 1, 3, 200, 11, 0.68, 1.3),
+      counterShift("Morning Regulars", 2, 4, 300, 7, 0.72, 1.9),
+      counterShift("Lunch Line", 2, 6, 460, 5.8, 0.76, 2.4),
+      counterShift("Third Stool", 3, 7, 525, 5, 0.8, 2.7),
+      counterShift("Matinee", 3, 8, 610, 4.7, 0.84, 2.9),
+      counterShift("After School", 4, 9, 685, 4.3, 0.86, 3.1),
+      counterShift("Friday Night", 4, 10, 750, 4.1, 0.89, 3.2),
+      counterShift("Game Day", 5, 12, 945, 4.2, 0.91, 3.3),
+      counterShift("Weekend Rush", 5, 14, 1090, 4.1, 0.94, 3.4),
+      counterShift("Six in a Row", 6, 18, 1390, 4, 0.96, 3.6),
     ],
   },
   {
@@ -210,6 +217,46 @@ export const venues: {
         patience: 3.8,
         courses: 2,
       },
+      {
+        name: "Beach Picnic",
+        tables: 4,
+        goal: 1280,
+        interval: 10.4,
+        sizes: [2, 4, 1, 3, 2, 2, 4, 1, 3],
+        courses: 2,
+        pace: 0.91,
+        patience: 3.8,
+      },
+      {
+        name: "Regatta",
+        tables: 4,
+        goal: 1420,
+        interval: 10.2,
+        sizes: [2, 4, 1, 3, 2, 2, 4, 1, 3, 2],
+        courses: 2,
+        pace: 0.93,
+        patience: 3.9,
+      },
+      {
+        name: "Port of Call",
+        tables: 4,
+        goal: 1550,
+        interval: 10,
+        sizes: [2, 4, 1, 3, 2, 2, 4, 1, 3, 2, 2],
+        courses: 2,
+        pace: 0.95,
+        patience: 4.0,
+      },
+      {
+        name: "Harbor Lights",
+        tables: 4,
+        goal: 1680,
+        interval: 9.8,
+        sizes: [2, 4, 1, 3, 2, 2, 4, 1, 3, 2, 2, 4],
+        courses: 2,
+        pace: 0.97,
+        patience: 4.1,
+      },
     ],
   },
   {
@@ -277,6 +324,46 @@ export const venues: {
         pace: 0.94,
         patience: 3.8,
         courses: 3,
+      },
+      {
+        name: "Starlight",
+        tables: 4,
+        goal: 1460,
+        interval: 15.5,
+        sizes: [2, 4, 1, 3, 2, 2, 4, 1, 3],
+        courses: 3,
+        pace: 0.91,
+        patience: 3.8,
+      },
+      {
+        name: "Midnight Menu",
+        tables: 4,
+        goal: 1600,
+        interval: 15,
+        sizes: [2, 4, 1, 3, 2, 2, 4, 1, 3, 2],
+        courses: 3,
+        pace: 0.93,
+        patience: 3.9,
+      },
+      {
+        name: "Opening Act",
+        tables: 4,
+        goal: 1760,
+        interval: 14.8,
+        sizes: [2, 4, 1, 3, 2, 2, 4, 1, 3, 2, 2],
+        courses: 3,
+        pace: 0.95,
+        patience: 4.0,
+      },
+      {
+        name: "City of Stars",
+        tables: 4,
+        goal: 1910,
+        interval: 14.5,
+        sizes: [2, 4, 1, 3, 2, 2, 4, 1, 3, 2, 2, 4],
+        courses: 3,
+        pace: 0.97,
+        patience: 4.1,
       },
     ],
   },
@@ -359,12 +446,20 @@ export function stars(score: number, goal: number) {
 }
 export const nextLevel = (career: Career) =>
   Math.min(career.completed, venues[career.venue].shifts.length - 1);
+export const repairBonus = 6;
+export const repairCount = (c: Career) => repairs.filter((r) => c[r.id]).length;
+export function requiredRepairs(level: number) {
+  return [4, 6, 8, 9].filter((threshold) => level >= threshold).length;
+}
 export function canStartShift(c: Career, level: number) {
   const shift = venues[c.venue].shifts[level];
   if (!shift) return false;
   // Completed shifts stay available even if an old save has fewer tables.
   return (
-    level < c.completed || (level === c.completed && c.tables >= shift.tables)
+    level < c.completed ||
+    (level === c.completed &&
+      c.tables >= shift.tables &&
+      repairCount(c) >= requiredRepairs(level))
   );
 }
 export const coffeeRefillSeconds = 30;
@@ -376,7 +471,7 @@ export function completeShift(
   tips: number,
   score = 0,
 ) {
-  const earned = earnings(tips, c.venue);
+  const earned = earnings(tips, c.venue) + repairBonus * repairCount(c);
   c.scores[level] = Math.max(
     c.scores[level],
     venues[c.venue].shifts[level].goal,
@@ -386,7 +481,7 @@ export function completeShift(
   c.completed = Math.max(c.completed, level + 1);
   return earned;
 }
-export const patienceRates = [1.2, 2.8, 3.1, 3.4, 3.6, 4, 4.2, 4.4];
+export const patienceRates = [1.2, 2.8, 3.1, 3.4, 3.6, 4, 4.2, 4.4, 4.5, 4.6];
 
 const equipment = [
   {
@@ -573,18 +668,26 @@ export function offers(c: Career) {
       id: "tables" as const,
       name: counter
         ? expanded
-          ? "Both spots"
-          : "Counter spot 2"
+          ? "Full counter"
+          : "Add stool " + (c.tables + 1)
         : expanded
           ? "All four tables"
           : "Table " + (c.tables + 1),
       description: counter
-        ? "Serve two walk-ins at once"
+        ? expanded
+          ? "Six stools installed"
+          : "Extend the counter to " + (c.tables + 1) + " seats"
         : c.tables === 2
           ? "Two seats"
           : "Four seats",
       after: expanded ? 0 : after,
-      cost: expanded ? 0 : c.tables === 1 ? 35 : 70,
+      cost: expanded
+        ? 0
+        : counter
+          ? 30 + c.tables * 5
+          : c.tables === 1
+            ? 35
+            : 70,
       owned: expanded,
     },
     ...projects[c.venue].map((item) => ({

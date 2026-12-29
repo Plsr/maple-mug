@@ -257,7 +257,7 @@ try {
   assert.equal((await progress()).career.coins, 50);
   await tap(430, 25);
   await tap(367, 231);
-  await see("SHIFT 2 / 8");
+  await see("SHIFT 2 / 10");
   await page.screenshot({ path: "/tmp/mm-second.png" });
   await drag(queue, bar, "touch");
   await see("Serve drink");
@@ -279,10 +279,10 @@ try {
   assert.equal((await progress()).career.tables, 2);
   await tap(295, 176);
   await tap(166, 170);
-  await see("SHIFT 1 / 4");
+  await see("SHIFT 1 / 10");
   assert.equal(await progress(), null);
   await page.reload();
-  await see("SHIFT 1 / 4");
+  await see("SHIFT 1 / 10");
   assert.deepEqual(errors, []);
   console.log(
     "Gameplay, hard reload, shop payment, purchase, restart and save deletion passed",
