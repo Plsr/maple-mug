@@ -635,7 +635,10 @@ function hud() {
   for (let i = 0; i < 2; i++) {
     const h = g.hands[i],
       x = 258 + i * 66;
-    const selected = h?.type === "Meal" && h === g.activeMeal;
+    const selected =
+      h?.type === "Coffee"
+        ? !g.activeMeal
+        : h?.type === "Meal" && h === g.activeMeal;
     panel(
       x,
       2,
@@ -647,6 +650,7 @@ function hud() {
     if (h) {
       hit(x - 1, 0, 66, 33, () => {
         if (h.type === "Meal") g.selectMeal(h);
+        if (h.type === "Coffee") g.selectCoffee();
         g.message(itemHint(h));
       });
       const dish =
@@ -758,6 +762,15 @@ function hint() {
   if (party) return "Drag the party of " + party.size + " to a free table";
   if (g.tables.some((t) => t.phase === "Cooking"))
     return "Chef is cooking • Pick up at Kitchen when ready";
+  if (
+    career.coffee &&
+    !g.coffeeRemaining &&
+    g.free &&
+    g.tables.some(
+      (t) => t.phase === "Eating" && t.party && t.party.patience < 65,
+    )
+  )
+    return "Tap Coffee, then the table to refill patience while they eat";
   if (g.tables.some((t) => t.phase === "Eating"))
     return "Guests are eating • Visit again when they finish";
   if (g.counter && g.tables.some((t) => t.phase === "Walking"))
@@ -928,8 +941,8 @@ function dining(t: Table, i: number, time: number, planned: Game) {
     // Keep the visible request tied to the table. The route forecasts
     // what can be queued next, which can be several steps ahead of it.
     const queued = g.stops.some((stop) => stop.dest === i);
-    const [icon, label] =
-      action === "Coffee" && !queued ? requests.Coffee : requests[phase];
+    const offeringCoffee = action === "Coffee" && !queued;
+    const [icon, label] = offeringCoffee ? requests.Coffee : requests[phase];
     const dish = t.dish;
     const serving = phase === "Serve" && dish;
     const blocked = planned.needsSpace(i);
@@ -951,20 +964,22 @@ function dining(t: Table, i: number, time: number, planned: Game) {
     sign(
       x,
       y - 26,
-      foodPhase && dish && action !== "Coffee" ? dish : icon,
-      serving
-        ? dish === "Party cake"
-          ? "Serve cake"
-          : "Serve " + dish
-        : phase === "Clear" && !paid
-          ? p.personality === "birthday" && (t.course ?? 1) === g.courses
-            ? "Cake next"
-            : "Next course"
-          : phase === "Eating" &&
-              p.personality === "influencer" &&
-              t.duration - t.time < 1.5
-            ? "Photo"
-            : label,
+      foodPhase && dish && !offeringCoffee ? dish : icon,
+      offeringCoffee
+        ? label
+        : serving
+          ? dish === "Party cake"
+            ? "Serve cake"
+            : "Serve " + dish
+          : phase === "Clear" && !paid
+            ? p.personality === "birthday" && (t.course ?? 1) === g.courses
+              ? "Cake next"
+              : "Next course"
+            : phase === "Eating" &&
+                p.personality === "influencer" &&
+                t.duration - t.time < 1.5
+              ? "Photo"
+              : label,
       actionable,
       i + 1,
     );
@@ -1042,12 +1057,16 @@ function counters(planned: Game) {
       badge(
         labelX,
         y,
-        refilling ? "Refill " + Math.ceil(g.coffeeRemaining) + "s" : station,
+        refilling
+          ? "Brew " + Math.ceil(g.coffeeRemaining) + "s"
+          : station === "Coffee"
+            ? "Coffee ready"
+            : station,
         station === "Coffee" &&
           planned.coffeeRemaining === 0 &&
           !!planned.free &&
           !planned.has("Coffee"),
-        54,
+        station === "Coffee" ? 62 : 54,
       );
       if (refilling)
         bar(
@@ -1597,7 +1616,9 @@ function overlay() {
         ? "Clear between courses. Take payment after the last."
         : "Take payment once, then clear dishes and tap Sink.",
       career.coffee
-        ? "Coffee is free. Refilling takes " + coffeeRefillSeconds + " seconds."
+        ? "Offer coffee even while guests eat. A new cup brews in " +
+          coffeeRefillSeconds +
+          "s."
         : "At closing, finish serving the guests already here.",
       g.counter
         ? "Extend the counter and make repairs between shifts."

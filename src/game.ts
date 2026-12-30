@@ -203,7 +203,11 @@ export class Game {
     this.choices = this.choices.filter((d) => d !== dish);
     return dish;
   }
+  selectCoffee() {
+    if (this.has("Coffee")) this.selectedMeal = undefined;
+  }
   get activeMeal() {
+    if (!this.selectedMeal && this.has("Coffee")) return undefined;
     return (
       this.selectedMeal ??
       this.hands.find((item): item is Meal => item.type === "Meal")
@@ -348,19 +352,19 @@ export class Game {
   has(type: Item["type"]) {
     return this.hands.some((h) => h.type === type);
   }
-  action(i: number) {
+  action(i: number, servingMeal = !!this.activeMeal) {
     const t = this.tables[i];
     if (
-      this.activeMeal &&
+      servingMeal &&
       ["Queued", "Cooking", "Ready", "Serve"].includes(t.phase)
     )
       return "Serve";
+    // A party stays through intermediate clears, but leaves when payment finishes.
     if (
       this.has("Coffee") &&
       t.party &&
-      !["Walking", "Paying", "Clear", "Clearing", "Eating", "Serve"].includes(
-        t.phase,
-      )
+      t.phase !== "Paying" &&
+      ((t.phase !== "Clear" && t.phase !== "Clearing") || this.moreCourses(t))
     )
       return "Coffee";
     return tasks.find((task) => task === t.phase) ?? "";
@@ -420,17 +424,21 @@ export class Game {
   }
   // Validate the original intent, even if a table has since been reseated.
   private valid(stop: Stop) {
-    const current = this.plan(stop.dest);
-    if (typeof current === "string" || current.action !== stop.action)
-      return false;
+    // Tray selection can change while the server is walking.
     if ("party" in stop && this.tables[stop.dest].party?.id !== stop.party)
       return false;
-    return (
-      !("dish" in stop && stop.dish) ||
-      this.hands.some((h) => h.type === "Meal" && h.dish === stop.dish)
-    );
+    if ("party" in stop && stop.action === "Coffee")
+      return this.action(stop.dest, false) === "Coffee";
+    if ("party" in stop && stop.action === "Serve")
+      return (
+        this.action(stop.dest, true) === "Serve" &&
+        this.hands.some((h) => h.type === "Meal" && h.dish === stop.dish)
+      );
+    const current = this.plan(stop.dest);
+    return typeof current !== "string" && current.action === stop.action;
   }
   private perform(stop: Stop) {
+    if ("party" in stop && stop.action === "Coffee") this.selectCoffee();
     if ("dish" in stop && stop.dish) {
       const meal = this.hands.find(
         (h) => h.type === "Meal" && h.dish === stop.dish,
@@ -546,6 +554,7 @@ export class Game {
       this.cups++;
       this.coffeeRemaining = coffeeRefillSeconds;
       this.hands.push({ type: "Coffee", table: -1 });
+      this.selectCoffee();
       return;
     }
     if (dest === "Kitchen") {
@@ -578,9 +587,7 @@ export class Game {
     if (a === "Coffee") {
       this.drop("Coffee");
       p.tipCap = Math.min(p.tipCap ?? 100, p.patience);
-      const gain = Math.min(38, 100 - p.patience);
-      p.patience += gain;
-      this.feedback("+" + Math.round(gain) + " ♥", t.x, t.y);
+      this.restorePatience(p, 38, t.x, t.y);
       return;
     }
     if (a === "Pay") {

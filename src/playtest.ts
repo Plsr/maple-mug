@@ -6,6 +6,18 @@ import { beginTour } from "./tour.ts";
 
 // Optional shortcuts for preview builds. Play entirely in memory, even on pagehide.
 export function playtest(name: string | null) {
+  if (name === "coffee") {
+    const s = fresh(1);
+    s.career.coffee = true;
+    const g = s.game;
+    g.select(0);
+    g.send(0);
+    const table = g.tables[0];
+    table.party!.patience = 3;
+    table.dish = "Burger";
+    g.set(table, "Eating", 12);
+    return s;
+  }
   if (name === "reviews") {
     const s = fresh();
     const c = s.career;
