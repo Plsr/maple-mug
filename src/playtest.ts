@@ -1,5 +1,5 @@
 import { fresh } from "./save.ts";
-import { venues, visitVenue, completeShift } from "./career.ts";
+import { roomProjects, venues, visitVenue, completeShift } from "./career.ts";
 import { Game } from "./game.ts";
 import { beginTour } from "./tour.ts";
 
@@ -51,6 +51,49 @@ export function playtest(name: string | null) {
     if (name === "bonus") c.loyalty = 1;
     s.game = new Game(c.completed, c);
     if (name === "bonus") s.game.set(s.game.tables[0], "Pay");
+    return s;
+  }
+  const finishVenue = [
+    "finishes",
+    "finishes-cafe",
+    "finishes-harbor",
+    "finishes-moonrise",
+  ].indexOf(name ?? "");
+  if (finishVenue >= 0) {
+    const s = fresh(finishVenue);
+    const c = s.career;
+    Object.assign(c, {
+      tables: venues[finishVenue].shifts[9].tables,
+      roof: true,
+      windows: true,
+      rugs: true,
+      reader: true,
+      stove: true,
+    });
+    for (let i = 0; i < 9; i++) completeShift(c, i, 0);
+    c.coins =
+      roomProjects(c).find((p) => p.id === "floor")!.cost +
+      roomProjects({ ...c, floor: true }).reduce((sum, p) => sum + p.cost, 0);
+    s.shopping = true;
+    s.game = new Game(9, c);
+    return s;
+  }
+  if (name === "restore") {
+    const s = fresh();
+    const c = s.career;
+    Object.assign(c, {
+      tables: 6,
+      roof: true,
+      windows: true,
+      floor: true,
+      reader: true,
+      stove: true,
+    });
+    const finale = venues[0].shifts.length - 1;
+    for (let i = 0; i < finale; i++) completeShift(c, i, 0);
+    c.coins = 140;
+    s.shopping = true;
+    s.game = new Game(finale, c);
     return s;
   }
   const destination = ["counter", "cafe", "harbor", "moonrise", "tour"].indexOf(

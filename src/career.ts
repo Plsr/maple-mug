@@ -391,6 +391,7 @@ function newVenue(venue: number) {
     decor: false,
     stove: false,
     bar: false,
+    finishes: [] as RepairId[],
     floor: false,
     roof: false,
     windows: false,
@@ -449,6 +450,9 @@ export function stars(score: number, goal: number) {
 export const nextLevel = (career: Career) =>
   Math.min(career.completed, venues[career.venue].shifts.length - 1);
 export const repairBonus = 6;
+export const finishBonus = 2;
+export const restorationIncome = (c: Career) =>
+  repairCount(c) * repairBonus + c.finishes.length * finishBonus;
 export const repairCount = (c: Career) => repairs.filter((r) => c[r.id]).length;
 export function requiredRepairs(level: number) {
   return [4, 6, 8, 9].filter((threshold) => level >= threshold).length;
@@ -473,7 +477,7 @@ export function completeShift(
   tips: number,
   score = 0,
 ) {
-  const earned = earnings(tips, c.venue) + repairBonus * repairCount(c);
+  const earned = earnings(tips, c.venue) + restorationIncome(c);
   c.scores[level] = Math.max(
     c.scores[level],
     venues[c.venue].shifts[level].goal,
@@ -504,8 +508,7 @@ const equipment = [
     id: "decor",
     name: "Café makeover",
     description: "Fresh paint and +5 tips per party",
-    after: 5,
-    cost: 90,
+    after: 0,
   },
   {
     id: "stove",
@@ -526,19 +529,19 @@ export const repairs = [
     id: "windows",
     name: "Replace windows",
     description: "Remove boards and let the sun in",
-    cost: 75,
+    cost: 95,
   },
   {
     id: "floor",
     name: "Lay oak flooring",
     description: "Replace the broken planks",
-    cost: 100,
+    cost: 150,
   },
   {
     id: "rugs",
     name: "Woven rugs",
     description: "Add a rug beneath each table",
-    cost: 45,
+    cost: 50,
   },
 ] as const;
 // Each project uses the same repair flag as its corresponding room artwork.
@@ -548,25 +551,25 @@ const projects = [
       id: "roof",
       name: "Seal the roof",
       description: "Keep rain off the counter",
-      cost: 15,
+      cost: 50,
     },
     {
       id: "windows",
       name: "Diner glass",
       description: "Reopen the street windows",
-      cost: 20,
+      cost: 75,
     },
     {
       id: "floor",
       name: "Checker tiles",
       description: "Lay a checkered floor",
-      cost: 25,
+      cost: 100,
     },
     {
       id: "rugs",
       name: "Cherry mats",
       description: "Bright mats at the counter",
-      cost: 15,
+      cost: 35,
     },
   ],
   repairs,
@@ -575,25 +578,25 @@ const projects = [
       id: "roof",
       name: "Seal the canopy",
       description: "Keep the harbor spray out",
-      cost: 60,
+      cost: 90,
     },
     {
       id: "windows",
       name: "Bay windows",
       description: "Open up the waterfront view",
-      cost: 80,
+      cost: 125,
     },
     {
       id: "floor",
       name: "Teak deck",
       description: "Refinish the worn deck",
-      cost: 110,
+      cost: 170,
     },
     {
       id: "rugs",
       name: "Nautical mats",
       description: "Fit mats beneath the tables",
-      cost: 50,
+      cost: 75,
     },
   ],
   [
@@ -601,33 +604,33 @@ const projects = [
       id: "roof",
       name: "Seal the roof",
       description: "Keep the dining room dry",
-      cost: 75,
+      cost: 150,
     },
     {
       id: "windows",
       name: "Skyline glass",
       description: "Reveal the city lights",
-      cost: 95,
+      cost: 200,
     },
     {
       id: "floor",
       name: "Marble floor",
       description: "Polish the dining room floor",
-      cost: 130,
+      cost: 230,
     },
     {
       id: "rugs",
       name: "Velvet rugs",
       description: "Dress each table in velvet",
-      cost: 70,
+      cost: 120,
     },
   ],
 ] as const;
-const decorNames = [
-  "Neon trim",
-  "Café makeover",
-  "Harbor lights",
-  "Chandeliers",
+const makeovers = [
+  { name: "Neon trim", cost: 95 },
+  { name: "Café makeover", cost: 140 },
+  { name: "Harbor lights", cost: 175 },
+  { name: "Chandeliers", cost: 210 },
 ];
 
 export function furnish(
@@ -695,23 +698,28 @@ export function offers(c: Career) {
     ...projects[c.venue].map((item) => ({
       ...item,
       owned: c[item.id],
-      after: 1,
+      after: 0,
     })),
     ...equipment
       .filter((item) => !counter || item.id !== "coffee")
       .map((item) => ({
         ...item,
-        name: item.id === "decor" ? decorNames[c.venue] : item.name,
+        name: item.id === "decor" ? makeovers[c.venue].name : item.name,
         description:
           item.id === "decor" && c.venue !== 1
             ? "New lighting and +5 tips per party"
             : item.description,
         owned: c[item.id],
         after:
-          c.venue === 1
+          item.id === "decor" || c.venue === 1
             ? item.after
             : Math.min(item.after - 2, venues[c.venue].shifts.length - 1),
-        cost: counter ? Math.ceil(item.cost / 2) : item.cost,
+        cost:
+          item.id === "decor"
+            ? makeovers[c.venue].cost
+            : counter
+              ? Math.ceil(item.cost / 2)
+              : item.cost,
       })),
   ].map((item) => ({
     ...item,
@@ -727,5 +735,135 @@ export function purchase(
   c.coins -= offer.cost;
   if (id === "tables") c.tables++;
   else c[id] = true;
+  return true;
+}
+
+export type RepairId = (typeof repairs)[number]["id"];
+const venueFinishes = [
+  {
+    roof: {
+      name: "Marquee bulbs",
+      cost: 40,
+      description: "Sealed roof • String warm lights",
+    },
+    windows: {
+      name: "Striped awnings",
+      cost: 45,
+      description: "New glass • Shade the windows",
+    },
+    floor: {
+      name: "Jade inlay",
+      cost: 65,
+      description: "Tiles laid • Add brass diamonds",
+    },
+    rugs: {
+      name: "Sunburst runner",
+      cost: 30,
+      description: "Mats fitted • Weave a gold border",
+    },
+  },
+  {
+    roof: {
+      name: "Garden garlands",
+      cost: 50,
+      description: "Hang vines and warm fairy lights",
+    },
+    windows: {
+      name: "Flower boxes",
+      cost: 60,
+      description: "Plant flowers along the sills",
+    },
+    floor: {
+      name: "Honey parquet",
+      cost: 90,
+      description: "Set oak in a basket weave",
+    },
+    rugs: {
+      name: "Fern borders",
+      cost: 40,
+      description: "Weave leaves into mossy rugs",
+    },
+  },
+  {
+    roof: {
+      name: "Signal flags",
+      cost: 65,
+      description: "String pennants over the pass",
+    },
+    windows: {
+      name: "Brass portholes",
+      cost: 85,
+      description: "Frame the sea in riveted brass",
+    },
+    floor: {
+      name: "Yacht decking",
+      cost: 110,
+      description: "Fit teak with ivory seams",
+    },
+    rugs: {
+      name: "Tide runners",
+      cost: 55,
+      description: "Add crests of white surf",
+    },
+  },
+  {
+    roof: {
+      name: "Crystal drops",
+      cost: 95,
+      description: "Hang prisms on gold chains",
+    },
+    windows: {
+      name: "Gilded arches",
+      cost: 120,
+      description: "Frame the city in gold",
+    },
+    floor: {
+      name: "Midnight mosaic",
+      cost: 150,
+      description: "Set stars in midnight stone",
+    },
+    rugs: {
+      name: "Celestial rugs",
+      cost: 80,
+      description: "Stitch gold stars on plum velvet",
+    },
+  },
+] as const;
+
+// Keep structural repairs separate from optional finishes. Only the former
+// count toward the next shift and the restoration award.
+export function roomProjects(c: Career) {
+  return projects[c.venue].map((base) => {
+    const id = base.id;
+    const finish = c[id];
+    const item = finish ? venueFinishes[c.venue][id] : base;
+    const owned = finish ? c.finishes.includes(id) : c[id];
+    return {
+      ...item,
+      venue: c.venue,
+      id,
+      finish,
+      owned,
+      available: !owned && c.coins >= item.cost,
+    };
+  });
+}
+export type RoomProject = ReturnType<typeof roomProjects>[number];
+export function previewRoom(c: Career, project: RoomProject): Career {
+  return project.finish
+    ? { ...c, finishes: [...c.finishes, project.id] }
+    : { ...c, [project.id]: true };
+}
+export function buyProject(c: Career, project: RoomProject) {
+  const item = roomProjects(c).find((p) => p.id === project.id);
+  if (
+    project.venue !== c.venue ||
+    !item?.available ||
+    item.finish !== project.finish
+  )
+    return false;
+  if (!item.finish) return purchase(c, item.id);
+  c.coins -= item.cost;
+  c.finishes.push(item.id);
   return true;
 }

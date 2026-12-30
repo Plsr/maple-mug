@@ -30,7 +30,8 @@ test("guaranteed wages support all ten café shifts with repairs and replays", (
 
     completeShift(c, level, 0);
     if (shifts[level + 1]?.tables > c.tables)
-      for (let i = 0; i < 5 && !purchase(c, "tables"); i++) completeShift(c, 0, 0);
+      for (let i = 0; i < 5 && !purchase(c, "tables"); i++)
+        completeShift(c, 0, 0);
     assert.ok(c.coins >= 0);
   }
   assert.equal(c.tables, 4);
@@ -92,7 +93,7 @@ test("paid replays can fund the required table after spending all coins", () => 
 });
 
 test("upgrades can spend the entire balance without a table reservation", () => {
-  const c = { ...newCareer(), tables: 3, completed: 5, coins: 90 };
+  const c = { ...newCareer(), tables: 3, completed: 6, coins: 140 };
   assert.ok(purchase(c, "decor"));
   assert.equal(c.coins, 0);
   assert.equal(purchase(c, "tables"), false);
@@ -180,7 +181,7 @@ test("version 1 progress migrates to the current format", () => {
   );
   assert.equal(s.game.level, 2);
   assert.equal(s.career.decor, false);
-  assert.equal(JSON.parse(encode(s)).version, 11);
+  assert.equal(JSON.parse(encode(s)).version, 12);
   assert.equal(decode(encode(s)).career.coins, 50);
 });
 
@@ -318,7 +319,8 @@ test("repairs are independent, permanent, and compete with tables", () => {
   assert.ok(purchase(c, "tables"));
   assert.equal(c.coins, 0);
   assert.equal(c.windows, false);
-  c.coins = 220;
+  c.coins = 295;
+  c.completed = 9;
   assert.equal(purchase(c, "roof"), false);
   for (const id of ["floor", "windows", "rugs"]) assert.ok(purchase(c, id));
   assert.equal(c.coins, 0);

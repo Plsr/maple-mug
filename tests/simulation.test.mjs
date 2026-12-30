@@ -200,27 +200,24 @@ for (const level of [6, 7])
       playShift(new Game(level, { ...newCareer(1), tables }), 0.5);
     });
 
-test("a new career can earn every required upgrade and restaurant through service", () => {
+test("buying seating first and investing spare coins in repairs can finish all 40 shifts without replays", () => {
   const c = newCareer(0);
-  function work(level) {
-    assert.ok(canStartShift(c, level));
-    const g = new Game(level, c);
-    playShift(g, 0.25);
-    completeShift(c, level, g.tips, g.score);
-  }
   for (const [index, venue] of venues.entries()) {
     assert.equal(c.venue, index);
     for (const [level, shift] of venue.shifts.entries()) {
-      for (const id of ["tables", "rugs", "roof", "windows", "floor"]) {
-        if (canStartShift(c, level)) break;
-        if (id === "tables" ? c.tables >= shift.tables : c[id]) continue;
-        for (let i = 0; i < 5 && !purchase(c, id); i++) work(level - 1);
+      if (c.tables < shift.tables) assert.ok(purchase(c, "tables"), shift.name);
+      // Buy affordable projects early to collect the extra wages every shift.
+      for (const id of ["rugs", "roof", "windows", "floor"]) {
+        if (!c[id] && !purchase(c, id)) break;
       }
-      work(level);
+      assert.ok(canStartShift(c, level), venue.name + " / " + shift.name);
+      if (level === 4) assert.equal(c.floor, false, venue.name + " finished too early");
+      const g = new Game(level, c);
+      playShift(g, 0.25);
+      completeShift(c, level, g.tips, g.score);
     }
     if (index + 1 === venues.length) break;
-    for (let i = 0; i < 10 && !canBuyVenue(c, index + 1); i++)
-      work(venue.shifts.length - 1);
+    assert.ok(canBuyVenue(c, index + 1), venue.name);
     assert.ok(buyVenue(c, index + 1));
   }
 });

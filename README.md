@@ -17,7 +17,27 @@ Start with a single stool at Penny’s. Walk-ins seat themselves. Tap **Take ord
 | Harbor Grill | 210 | 10 | 60 | Seafood and two-course dinners |
 | Moonrise | 300 | 10 | 75 | Rooftop dining with up to three courses |
 
-Choose repairs in any order. Shifts 5, 7, 9 and 10 require one, two, three and four completed repairs respectively. Each repair adds six coins to every future win here, including replays. A fully restored restaurant earns 24 extra coins per win.
+Buy any repair or makeover as soon as you can afford it. The shop shows how much you still need. Savings carry over, so you can renovate a new restaurant immediately. Open **Projects → Before / After** to compare opening day with your room today.
+
+| Restaurant | Roof | Windows | Floor | Mats or rugs | All four | Optional makeover |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Penny’s | 50 | 75 | 100 | 35 | 260 | 95 |
+| Maple & Mug | 55 | 95 | 150 | 50 | 350 | 140 |
+| Harbor Grill | 90 | 125 | 170 | 75 | 460 | 175 |
+| Moonrise | 150 | 200 | 230 | 120 | 700 | 210 |
+
+Each repair opens a second project. Each optional finish adds two coins per win and one tip point from influencers. Only the four base repairs count toward shift requirements. Preview a project in your current room and toggle **Today** to compare without spending.
+
+| Restaurant | Roof finish | Window finish | Floor finish | Rug finish |
+| --- | --- | --- | --- | --- |
+| Penny’s | Marquee bulbs (40) | Striped awnings (45) | Jade inlay (65) | Sunburst runner (30) |
+| Maple & Mug | Garden garlands (50) | Flower boxes (60) | Honey parquet (90) | Fern borders (40) |
+| Harbor Grill | Signal flags (65) | Brass portholes (85) | Yacht decking (110) | Tide runners (55) |
+| Moonrise | Crystal drops (95) | Gilded arches (120) | Midnight mosaic (150) | Celestial rugs (80) |
+
+In a preview build, open `?demo=finishes`, `?demo=finishes-cafe`, `?demo=finishes-harbor` or `?demo=finishes-moonrise` to try both floor stages and all four finishes. Open `?demo=workshop` to choose between seating and repairs. Try `?demo=restore` to buy neon trim and the final repair at Penny’s.
+
+Shifts 5, 7, 9 and 10 require one, two, three and four completed repairs respectively. Each repair adds six coins to every future win here, including replays. All four repairs earn 24 extra coins per win. With all four finishes, that rises to 32.
 
 Finish a restaurant’s last shift to unlock the next purchase. Coins travel with you. Each restaurant starts worn and keeps its own tables, equipment, repairs, furnishings and results. Visit an earlier restaurant to earn more coins. Replays always pay on a win.
 
@@ -35,13 +55,13 @@ Penny’s serves solo guests. The other restaurants also host groups.
 
 - **Businesspeople** lose patience 45% faster and double the base tip. **Retired couples** lose patience 35% slower and spend two extra shift seconds eating each course.
 - **Families** lose patience faster below half and leave more dishes. **Students** tip 30% less on the base amount, but pay 12 extra tip points if you collect their bill right after another bill.
-- **Influencers** take a photo before eating. Each repair adds two tip points, the makeover adds four and each furnished spot adds one. **Food critics** add 25 if patience stays at 60 or higher from arrival through payment.
+- **Influencers** take a photo before eating. Each repair adds two tip points, each finish adds one, the makeover adds four and each furnished spot adds one. **Food critics** add 25 if patience stays at 60 or higher from arrival through payment.
 - **Regulars** return each shift. Keep patience at 50 or higher throughout to gain one loyalty point. Falling below 50 or walking out costs one. Each point adds five tip points on the next visit, up to 15. Winning saves loyalty separately for each restaurant.
 - **Birthday parties** stay for another course. Tap **Cake next**, clear the plates and serve the cake through the kitchen as usual. Collect one bill with 15 extra tip points.
 
 ## Maple & Mug café
 
-Start with one two-seat table. A successful shift pays 35 coins plus repair bonuses and one coin per ten tip points. Buy tables after shifts 1, 3 and 6. The shop also sells coffee equipment, a café makeover and a faster stove. The last shift can be replayed. Open **Repairs** to patch the roof (55), replace the windows (75), lay oak flooring (100) or add rugs (45). These purchases are separate from tables. The first shift opens slowly and adds a third party. From shift 2, the last two arrival gaps shrink by 30%. Seated guests lose patience faster each shift. From shift 7, guests in line or at the juice bar lose patience 40% more slowly than at a table. Coffee is free. The machine refills for 30 seconds of active play after each pickup. Coffee restores up to 38 patience, but the tip cannot exceed what the guests would have paid before the refill. The closing clock counts down to the last arrival. You can finish service after the doors close.
+Start with one two-seat table. A successful shift pays 35 coins plus repair bonuses and one coin per ten tip points. Buy tables after shifts 1, 3 and 6. The shop also sells coffee equipment, a café makeover and a faster stove. The last shift can be replayed. Open **Projects** to patch the roof (55), replace the windows (95), lay oak flooring (150) or add rugs (50). These purchases are separate from tables. The first shift opens slowly and adds a third party. From shift 2, the last two arrival gaps shrink by 30%. Seated guests lose patience faster each shift. From shift 7, guests in line or at the juice bar lose patience 40% more slowly than at a table. Coffee is free. The machine refills for 30 seconds of active play after each pickup. Coffee restores up to 38 patience, but the tip cannot exceed what the guests would have paid before the refill. The closing clock counts down to the last arrival. You can finish service after the doors close.
 
 Open **Furnish** between shifts to buy ferns, tulips, lamps and aquariums. Tap a + to place an item. Tap a placed piece to move it, swap it or sell it at full price. Spend the entire balance on any unlocked items. New shifts require two tables from shift 2, three from shift 4 and four from shift 7. Use **Shifts** or **Choose a shift to replay** to replay any completed shift for wages and tips. Winning a replay keeps your highest progress. With one table, parties are limited to two guests.
 
@@ -82,6 +102,6 @@ Launch from the mug icon and rotate to landscape if needed. The game requests fu
 
 ## Save compatibility
 
-The game uses the localStorage key `maple-mug.save`. The current schema is version 11. Version 10 retains tips and starts tracking the breakdown from the next payment. Version 9 saves keep active guests and start each restaurant at zero loyalty. Version 8 saves keep money, ownership, upgrades and completed shifts. An active old counter run returns to the shop because the seating layout changed. Other active tour legs become regular shifts. The expanded Grand Tour opens after all 40 wins. Existing saves through version 7 keep their café progress at Maple & Mug and can also visit Penny’s. Earlier completed shifts receive at least one star. Versions 5 and 6 keep queued payments and drop obsolete cashier stops. Earlier saves keep completed payouts and start with a ready coffee machine. Existing payment requests can be settled directly. Earlier saves keep previously bundled repairs. Version 2 saves retain the current shift and shop progress and start with empty decoration spots and no juice bar. Version 1 is a progress-only migration fixture with `completed`, `coins`, `tables` and `coffee`. The original three-shift release had no saves to import.
+The game uses the localStorage key `maple-mug.save`. The current schema is version 12. Version 11 keeps all existing repairs and starts with no optional finishes. Version 10 retains tips and starts tracking the breakdown from the next payment. Version 9 saves keep active guests and start each restaurant at zero loyalty. Version 8 saves keep money, ownership, upgrades and completed shifts. An active old counter run returns to the shop because the seating layout changed. Other active tour legs become regular shifts. The expanded Grand Tour opens after all 40 wins. Existing saves through version 7 keep their café progress at Maple & Mug and can also visit Penny’s. Earlier completed shifts receive at least one star. Versions 5 and 6 keep queued payments and drop obsolete cashier stops. Earlier saves keep completed payouts and start with a ready coffee machine. Existing payment requests can be settled directly. Earlier saves keep previously bundled repairs. Version 2 saves retain the current shift and shop progress and start with empty decoration spots and no juice bar. Version 1 is a progress-only migration fixture with `completed`, `coins`, `tables` and `coffee`. The original three-shift release had no saves to import.
 
 When changing saved fields or shift rules, bump the version in [save.ts](src/save.ts), add a migration from the preceding version and extend [the compatibility tests](tests/career.test.mjs). Restore current rules and callbacks from code. If a change makes a running shift impossible to restore, migrate the career and start that shift again. Test shop saves separately so a completed shift cannot pay twice. An incompatible save blocks automatic writes until the user explicitly deletes it or a compatible version loads it.

@@ -234,7 +234,7 @@ try {
   await tap(220, 65);
   await see("Patch the roof");
   await tap(366, 94);
-  await see("Repairs 1/4");
+  await see("Projects 1/8");
   await page.screenshot({ path: "/tmp/mm-repairs.png" });
   assert.equal((await progress()).career.roof, true);
   await tap(195, 232);

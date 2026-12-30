@@ -305,3 +305,40 @@ test("repair milestones pay back locally and always leave a replay available", (
     }
   }
 });
+
+test("any repair or makeover is available immediately at its price, in any order", () => {
+  for (const venue of venues.keys()) {
+    const c = newCareer(venue);
+    for (const id of ["floor", "decor", "rugs", "windows", "roof"]) {
+      const offer = offers(c).find((o) => o.id === id);
+      c.coins = offer.cost - 1;
+      assert.equal(purchase(c, id), false);
+      assert.equal(c.coins, offer.cost - 1);
+      c.coins++;
+      assert.ok(purchase(c, id));
+      assert.equal(c.coins, 0);
+    }
+    assert.equal(c.completed, 0);
+    assert.equal(repairCount(c), 4);
+  }
+});
+
+test("rooms from earlier saves keep every early purchase and the corresponding wages", () => {
+  const session = fresh(0);
+  Object.assign(session.career, {
+    completed: 4,
+    tables: 3,
+    decor: true,
+    roof: true,
+    windows: true,
+    rugs: true,
+    coins: 900,
+  });
+  session.shopping = true;
+  const c = decode(encode(session)).career;
+  assert.equal(repairCount(c), 3);
+  assert.equal(c.decor, true);
+  assert.equal(canStartShift(c, 4), true);
+  assert.equal(completeShift(c, 4, 0), venues[0].wage + 18);
+  assert.ok(purchase(c, "floor"));
+});

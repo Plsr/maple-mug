@@ -38,7 +38,7 @@ These are editable defaults for the first playtest. Numbers continue from the in
 | 21. How do chains work? | From shift 2, repeating a scored task increases its multiplier to a maximum of 4×. Changing scored tasks resets it to 1×. Station visits and seating preserve it. Plan repeated actions to build a chain. |
 | 22. When does time run? | Seat the first party to start. The closing clock counts down in real seconds until the final scheduled arrival. Service continues after closing. Help, pause, portrait orientation and a hidden tab suspend play. Returning from a hidden tab requires resuming. |
 | 23. How does a shift end? | Finish all arrivals, resolve every party and wash the last dishes. Meet or exceed the goal to advance. The summary shows score, tips, served parties, walkouts and turned-away groups. Retry freely. After a loss, players can retry or choose a completed shift to earn more coins. After a win, visit the upgrade shop. Shift 8 can be replayed. Reloading restores the shop or the current shift from local storage. |
-| 24. How does the room fit? | Maple & Mug uses a single 16:9 room with a left waiting area, top service counter and central tables. The Repairs tab offers the roof (55 coins), windows (75), floor (100) and rugs (45) independently of seating. Scale uniformly with margins and show a rotation prompt in portrait. |
+| 24. How does the room fit? | Maple & Mug uses a single 16:9 room with a left waiting area, top service counter and central tables. The Projects tab offers the roof (55 coins), windows (95), floor (150) and rugs (50) independently of seating. Scale uniformly with margins and show a rotation prompt in portrait. |
 | 25. What feedback is available? | Highlight fitting tables, label requests, show hearts and timers, display both carrying slots and provide a contextual hint. Use animated steps, floating point awards, brief synthesized sounds and a mute control. Music starts after the first tap. |
 | 26. How is it built? | Vite with Phaser 3 and a separate TypeScript simulation. Draw original pixel art and the HUD in the same canvas to keep touch targets aligned. HTML and CSS handle page sizing and the rotation prompt. |
 | 27. What counts as playable? | Complete a full service cycle with either input, play eight winnable shifts, retry, pause and inspect results. Test whether a second attempt improves through better scheduling. Human difficulty tuning remains open. |
@@ -51,7 +51,7 @@ These are editable defaults for the first playtest. Numbers continue from the in
 | 2 · Early Birds | 2 | 4 | 12.5 → 8.8 | 365 | Repairs and furnishings |
 | 3 · Family Brunch | 2 | 5 | 11.0 → 7.7 | 530 | Table 3 · 70 coins, reader · 65 coins |
 | 4 · Market Day | 3 | 6 | 9.7 → 6.8 | 550 | Coffee machine · 60 coins |
-| 5 · Coffee Break | 3 | 7 | 8.9 → 6.3 | 680 | Makeover · 90 coins, +5 tips per party |
+| 5 · Coffee Break | 3 | 7 | 8.9 → 6.3 | 680 | Save for table 4 |
 | 6 · Lunch Rush | 3 | 8 | 8.6 → 6.0 | 800 | Table 4 · 70 coins, stove · 120 coins |
 | 7 · Full House | 4 | 10 | 7.9 → 5.5 | 1,000 | Remaining upgrades |
 | 8 · Tea Time | 4 | 12 | 7.2 → 5.0 | 1,250 | Replay the final shift |
@@ -66,7 +66,7 @@ Other candidates include seating bonuses, additional customer personalities, cri
 
 ## Stage 3 — Wider game
 
-The [career](../README.md#restaurant-row) links a counter diner, neighborhood café, waterfront grill and rooftop restaurant. The original balance table above covers the first eight shifts at Maple & Mug. Each restaurant now has ten shifts. Penny’s grows from a single stool to six along one continuous counter. Later shifts mix impatient walk-ins with regulars. Each restaurant requires one completed repair before shift 5, two before shift 7, three before shift 9 and all four before shift 10. A repair earns six extra coins per win in that restaurant. Completing the final shift unlocks the next purchase.
+The [career](../README.md#restaurant-row) links a counter diner, neighborhood café, waterfront grill and rooftop restaurant. The original balance table above covers the first eight shifts at Maple & Mug. Each restaurant now has ten shifts. Penny’s grows from a single stool to six along one continuous counter. Later shifts mix impatient walk-ins with regulars. Players can buy repairs in any order and purchase the optional makeover whenever they can afford it. The shop shows the price and the remaining savings needed. Each restaurant requires one completed repair before shift 5, two before shift 7, three before shift 9 and all four before shift 10. A repair earns six extra coins per win in that restaurant. Each repair in every venue also offers an optional second stage worth two more coins per win. Players can preview each change before buying. Completing the final shift unlocks the next purchase.
 
 Keep service rules in `src/game.ts`. All restaurants share one simulation, route forecast, kitchen queue, tray, patience system, payment timer and cleanup logic. Configure each venue’s shifts, service mode, menu by course count, equipment and prices in `src/career.ts`. A menu needs as many distinct dishes as there are open spots. Art lives in `src/art.ts` and `src/venueArt.ts`. The map and awards use `src/district.ts`. The Grand Tour reuses each final shift through `src/tour.ts`.
 

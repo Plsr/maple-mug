@@ -20,10 +20,18 @@ import {
   repairs,
   repairCount,
   repairBonus,
+  finishBonus,
+  restorationIncome,
+  roomProjects,
+  previewRoom,
+  buyProject,
+  type RoomProject,
   requiredRepairs,
   offers,
   purchase,
   nextLevel,
+  newCareer,
+  type Career,
 } from "./career.ts";
 import { Departures, seatPosition } from "./departures.ts";
 import Phaser from "phaser";
@@ -1148,6 +1156,116 @@ function draw(time: number) {
     );
     return;
   }
+  if (shopping && comparison) {
+    emptyRoom(comparison);
+    if (comparison.bar) juiceCounter(false, false);
+    panel(0, 0, 480, 32, pine, "#133535");
+    if (preview) {
+      const item = preview;
+      text(item.name, 12, 15, 17, gold, "left");
+      button(
+        180,
+        5,
+        85,
+        "Today",
+        () => compareRoom(career),
+        comparison === career,
+      );
+      button(
+        270,
+        5,
+        96,
+        "Preview",
+        () => inspectProject(item),
+        comparison !== career,
+      );
+      button(372, 5, 98, "Back to shop", () => compareRoom());
+      panel(0, 246, 480, 24, pine, "#133535");
+      text(
+        career.coins +
+          " coins    •    " +
+          item.cost +
+          " to install    •    +" +
+          (item.finish ? finishBonus : repairBonus) +
+          " per win",
+        12,
+        258,
+        13,
+        cream,
+        "left",
+      );
+      if (item.available)
+        button(
+          355,
+          247,
+          113,
+          "Buy  " + item.cost,
+          () => {
+            if (buyProject(career, item)) compareRoom();
+          },
+          true,
+        );
+      else
+        text(
+          "Need " + (item.cost - career.coins) + " more",
+          464,
+          258,
+          13,
+          gold,
+          "right",
+        );
+      return;
+    }
+    text(current().name, 12, 15, 17, gold, "left");
+    button(
+      180,
+      5,
+      102,
+      "Opening day",
+      () => compareRoom(newCareer(career.venue)),
+      comparison !== career,
+    );
+    button(
+      288,
+      5,
+      78,
+      "Today",
+      () => compareRoom(career),
+      comparison === career,
+    );
+    button(372, 5, 98, "Back to shop", () => compareRoom());
+    const count = repairCount(comparison);
+    panel(0, 247, 480, 23, pine, "#133535");
+    text(
+      count +
+        " / " +
+        repairs.length +
+        " repairs   •   " +
+        comparison.tables +
+        " " +
+        (comparison.tables === 1
+          ? capacityName().slice(0, -1)
+          : capacityName()),
+      12,
+      258,
+      13,
+      cream,
+      "left",
+    );
+    text(
+      comparison.finishes.length +
+        " / 4 finishes   •   " +
+        "+" +
+        restorationIncome(comparison) +
+        " coins per win",
+      467,
+      258,
+      13,
+      gold,
+      "right",
+    );
+    return;
+  }
   if (shopping && showcase) {
     emptyRoom();
     chef(time / g.pace);
@@ -1523,9 +1641,21 @@ function overlay() {
 
 let designing = false;
 let choice: Accent | number | undefined;
-function emptyRoom() {
-  if (g.counter) counterSurface(career.tables, career);
-  for (let i = 0; i < career.tables; i++)
+// The opening-day view never replaces the live career or its saved progress.
+let comparison: Career | undefined;
+let preview: RoomProject | undefined;
+function inspectProject(item: RoomProject) {
+  preview = item;
+  compareRoom(previewRoom(career, item));
+}
+function compareRoom(snapshot?: Career) {
+  if (!snapshot) preview = undefined;
+  comparison = snapshot;
+  backgroundDirty = true;
+}
+function emptyRoom(snapshot = career) {
+  if (g.counter) counterSurface(snapshot.tables, snapshot);
+  for (let i = 0; i < snapshot.tables; i++)
     table(
       { ...g.tables[i], phase: "Empty", party: undefined },
       0,
@@ -1613,7 +1743,9 @@ function design() {
     });
   }
 }
-let renovating = false;
+let renovating =
+  !!demo &&
+  !!new URLSearchParams(location.search).get("demo")?.startsWith("finishes");
 function openShop() {
   receipt = null;
   tour = null;
@@ -1638,7 +1770,7 @@ function shiftPicker() {
   text(current().name, 210, 30, 14, gold, "left");
   text(
     "Win a replay for " +
-      (wage + repairCount(career) * repairBonus) +
+      (wage + restorationIncome(career)) +
       "+ coins. Keep your progress.",
     68,
     45,
@@ -1757,100 +1889,139 @@ function shop() {
     169,
     55,
     105,
-    "Repairs " + completed + "/" + repairs.length,
+    "Projects " + (completed + career.finishes.length) + "/8",
     () => (renovating = true),
     renovating,
   );
-  text(
-    storage.problem ||
-      (renovating
-        ? "+" + repairBonus + " coins per repair per win"
-        : current().name),
-    409,
-    69,
-    11,
-    storage.problem ? "#a1332d" : pine,
-    "right",
-  );
-  offers(career)
-    .filter((item) => repairs.some((r) => r.id === item.id) === renovating)
-    .forEach((item, i) => {
-      const y = 80 + i * (renovating ? 32 : 27);
-      box(
-        62,
-        y,
-        356,
-        renovating ? 30 : 26,
-        item.owned ? "#dce8b3" : "#ffdc9b",
-        "#bc8052",
-      );
-      box(67, y + 2, 25, 23, pine);
-      if (renovating) {
-        if (item.id === "roof") {
-          for (let j = 0; j < 9; j++)
-            r(
-              77 - j,
-              y + 6 + j,
-              4 + j * 2,
-              3,
-              j % 3 === 0 ? "#9f4235" : "#fa8254",
-            );
-          r(72, y + 17, 15, 5, cream);
-        } else if (item.id === "windows") {
-          box(70, y + 6, 19, 18, "#74cbdf");
-          r(78, y + 7, 2, 16, cream);
-          r(71, y + 14, 17, 2, cream);
-        } else if (item.id === "floor") {
-          for (let j = 0; j < 4; j++)
-            box(69, y + 5 + j * 5, 21, 5, j % 2 ? "#de8945" : "#ffba61");
-        } else {
-          box(69, y + 7, 21, 16, "#bf4f40", gold);
-          box(72, y + 10, 15, 10, "#b45141", cream);
-          r(78, y + 13, 3, 4, gold);
-        }
-      } else if (i === 0) {
-        box(70, y + 11, 19, 6, "#d7803c");
-        for (const x of [72, 84]) r(x, y + 17, 3, 6, "#eeae68");
-        r(75, y + 7, 9, 4, cream);
-      } else if (item.id === "reader") {
-        box(70, y + 6, 19, 14, "#85d5cc");
-        r(71, y + 9, 17, 3, ink);
-        r(73, y + 14, 5, 3, gold);
-      } else if (item.id === "decor") plant(79, y + 25, 1);
-      else serviceIcon(79, y + 15, item.id === "coffee" ? "Coffee" : "Pot");
-      text(item.name, 99, y + 9, 13, ink, "left");
+  if (renovating && !storage.problem)
+    button(279, 55, 139, "Before / After", () => compareRoom(career));
+  else
+    text(
+      storage.problem || current().name,
+      409,
+      69,
+      11,
+      storage.problem ? "#a1332d" : pine,
+      "right",
+    );
+  const items = renovating
+    ? roomProjects(career)
+    : offers(career).filter((item) => !repairs.some((r) => r.id === item.id));
+  items.forEach((item, i) => {
+    const y = 80 + i * (renovating ? 32 : 27);
+    box(
+      62,
+      y,
+      356,
+      renovating ? 30 : 26,
+      item.owned ? "#dce8b3" : "#ffdc9b",
+      "#bc8052",
+    );
+    box(67, y + 2, 25, 23, pine);
+    if (renovating) {
+      if (item.id === "roof") {
+        for (let j = 0; j < 9; j++)
+          r(
+            77 - j,
+            y + 6 + j,
+            4 + j * 2,
+            3,
+            j % 3 === 0 ? "#9f4235" : "#fa8254",
+          );
+        r(72, y + 17, 15, 5, cream);
+      } else if (item.id === "windows") {
+        box(70, y + 6, 19, 18, "#74cbdf");
+        r(78, y + 7, 2, 16, cream);
+        r(71, y + 14, 17, 2, cream);
+      } else if (item.id === "floor") {
+        for (let j = 0; j < 4; j++)
+          box(69, y + 5 + j * 5, 21, 5, j % 2 ? "#de8945" : "#ffba61");
+      } else {
+        box(69, y + 7, 21, 16, "#bf4f40", gold);
+        box(72, y + 10, 15, 10, "#b45141", cream);
+        r(78, y + 13, 3, 4, gold);
+      }
+    } else if (i === 0) {
+      box(70, y + 11, 19, 6, "#d7803c");
+      for (const x of [72, 84]) r(x, y + 17, 3, 6, "#eeae68");
+      r(75, y + 7, 9, 4, cream);
+    } else if (item.id === "reader") {
+      box(70, y + 6, 19, 14, "#85d5cc");
+      r(71, y + 9, 17, 3, ink);
+      r(73, y + 14, 5, 3, gold);
+    } else if (item.id === "decor") plant(79, y + 25, 1);
+    else serviceIcon(79, y + 15, item.id === "coffee" ? "Coffee" : "Pot");
+    text(item.name, 99, y + 9, 13, ink, "left");
+    if ("finish" in item) {
+      const steps = Number(item.finish) + Number(item.owned);
+      for (let j = 0; j < 2; j++) {
+        box(209 + 15 * j, y + 4, 13, 9, j < steps ? pine : "#bc8052");
+        r(211 + 15 * j, y + 6, 9, 5, j < steps ? "#a5eb92" : cream);
+      }
+      if (!item.owned)
+        button(246, y + 4, 63, "Preview", () => inspectProject(item));
+    }
+    text(
+      item.owned
+        ? "finish" in item && item.finish
+          ? "Fully upgraded"
+          : "Installed"
+        : item.description,
+      99,
+      y + 21,
+      10,
+      pine,
+      "left",
+    );
+    if (!item.owned && !item.available && (renovating || item.id === "decor")) {
+      text(item.cost + " coins", 363, y + 9, 12, ink);
       text(
-        item.owned ? "Installed" : item.description,
-        99,
-        y + 21,
-        10,
-        pine,
-        "left",
+        "Need " + (item.cost - career.coins) + " more",
+        363,
+        y + 20,
+        11,
+        "#883d35",
       );
-      if (item.available)
-        button(
-          314,
-          y + 1,
-          98,
-          "Buy  " + item.cost,
-          () => {
-            if (purchase(career, item.id)) backgroundDirty = true;
-          },
-          true,
-        );
-      else
-        text(
-          item.owned
-            ? "Owned"
-            : career.completed < item.after
-              ? "After shift " + item.after
-              : item.cost + " coins",
-          363,
-          y + 15,
-          12,
-          item.owned ? pine : "#883d35",
-        );
-    });
+    } else if (item.available)
+      button(
+        314,
+        y + 1,
+        98,
+        ("finish" in item ? (item.finish ? "Finish  " : "Repair  ") : "Buy  ") +
+          item.cost,
+        () => {
+          if (
+            "finish" in item
+              ? buyProject(career, item)
+              : purchase(career, item.id)
+          )
+            backgroundDirty = true;
+        },
+        true,
+      );
+    else
+      text(
+        item.owned
+          ? "Owned"
+          : "after" in item && career.completed < item.after
+            ? "After shift " + item.after
+            : item.cost + " coins",
+        363,
+        y + 15,
+        12,
+        item.owned ? pine : "#883d35",
+      );
+  });
+  if (renovating) {
+    const label =
+      completed +
+      "/4 repairs   •   " +
+      career.finishes.length +
+      "/4 finishes   •   Earning +" +
+      restorationIncome(career) +
+      " per win";
+    text(label, 240, 213, 12, pine);
+  }
   const next = nextLevel(career);
   button(63, 222, 91, "Town map", () => showMap());
   button(
@@ -1880,7 +2051,7 @@ function shop() {
             (next + 1) +
             " needs " +
             repairTarget(next) +
-            " • Open Repairs and choose any project"
+            " • Choose a repair in Projects"
         : "Shift " +
             (next + 1) +
             " needs " +
@@ -1980,7 +2151,7 @@ class Cafe extends Phaser.Scene {
       }
       if (backgroundDirty) {
         use(bg.getContext("2d")!);
-        room(career);
+        room(comparison ?? career);
         use(scene.context);
         backgroundDirty = false;
       }
