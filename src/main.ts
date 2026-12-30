@@ -20,6 +20,12 @@ import {
   repairs,
   repairCount,
   repairBonus,
+  finishBonus,
+  restorationIncome,
+  roomProjects,
+  previewRoom,
+  buyProject,
+  type RoomProject,
   requiredRepairs,
   offers,
   purchase,
@@ -1154,6 +1160,62 @@ function draw(time: number) {
     emptyRoom(comparison);
     if (comparison.bar) juiceCounter(false, false);
     panel(0, 0, 480, 32, pine, "#133535");
+    if (preview) {
+      const item = preview;
+      text(item.name, 12, 15, 17, gold, "left");
+      button(
+        180,
+        5,
+        85,
+        "Today",
+        () => compareRoom(career),
+        comparison === career,
+      );
+      button(
+        270,
+        5,
+        96,
+        "Preview",
+        () => inspectProject(item),
+        comparison !== career,
+      );
+      button(372, 5, 98, "Back to shop", () => compareRoom());
+      panel(0, 246, 480, 24, pine, "#133535");
+      text(
+        career.coins +
+          " coins    •    " +
+          item.cost +
+          " to install    •    +" +
+          (item.finish ? finishBonus : repairBonus) +
+          " per win",
+        12,
+        258,
+        13,
+        cream,
+        "left",
+      );
+      if (item.available)
+        button(
+          355,
+          247,
+          113,
+          "Buy  " + item.cost,
+          () => {
+            if (buyProject(career, item)) compareRoom();
+          },
+          true,
+        );
+      else
+        text(
+          "Need " + (item.cost - career.coins) + " more",
+          464,
+          258,
+          13,
+          gold,
+          "right",
+        );
+      return;
+    }
     text(current().name, 12, 15, 17, gold, "left");
     button(
       180,
@@ -1191,7 +1253,12 @@ function draw(time: number) {
       "left",
     );
     text(
-      "+" + count * repairBonus + " coins per win from repairs",
+      (comparison.venue === 0
+        ? comparison.finishes.length + " / 4 finishes   •   "
+        : "") +
+        "+" +
+        restorationIncome(comparison) +
+        " coins per win",
       467,
       258,
       13,
@@ -1577,7 +1644,13 @@ let designing = false;
 let choice: Accent | number | undefined;
 // The opening-day view never replaces the live career or its saved progress.
 let comparison: Career | undefined;
+let preview: RoomProject | undefined;
+function inspectProject(item: RoomProject) {
+  preview = item;
+  compareRoom(previewRoom(career, item));
+}
 function compareRoom(snapshot?: Career) {
+  if (!snapshot) preview = undefined;
   comparison = snapshot;
   backgroundDirty = true;
 }
@@ -1671,7 +1744,8 @@ function design() {
     });
   }
 }
-let renovating = false;
+let renovating =
+  !!demo && new URLSearchParams(location.search).get("demo") === "finishes";
 function openShop() {
   receipt = null;
   tour = null;
@@ -1696,7 +1770,7 @@ function shiftPicker() {
   text(current().name, 210, 30, 14, gold, "left");
   text(
     "Win a replay for " +
-      (wage + repairCount(career) * repairBonus) +
+      (wage + restorationIncome(career)) +
       "+ coins. Keep your progress.",
     68,
     45,
@@ -1815,7 +1889,9 @@ function shop() {
     169,
     55,
     105,
-    "Repairs " + completed + "/" + repairs.length,
+    career.venue === 0
+      ? "Projects " + (completed + career.finishes.length) + "/8"
+      : "Repairs " + completed + "/" + repairs.length,
     () => (renovating = true),
     renovating,
   );
@@ -1830,9 +1906,9 @@ function shop() {
       storage.problem ? "#a1332d" : pine,
       "right",
     );
-  const items = offers(career).filter(
-    (item) => repairs.some((r) => r.id === item.id) === renovating,
-  );
+  const items = renovating
+    ? roomProjects(career)
+    : offers(career).filter((item) => !repairs.some((r) => r.id === item.id));
   items.forEach((item, i) => {
     const y = 80 + i * (renovating ? 32 : 27);
     box(
@@ -1878,8 +1954,23 @@ function shop() {
     } else if (item.id === "decor") plant(79, y + 25, 1);
     else serviceIcon(79, y + 15, item.id === "coffee" ? "Coffee" : "Pot");
     text(item.name, 99, y + 9, 13, ink, "left");
+    if ("finish" in item) {
+      if (career.venue === 0) {
+        const steps = Number(item.finish) + Number(item.owned);
+        for (let j = 0; j < 2; j++) {
+          box(209 + 15 * j, y + 4, 13, 9, j < steps ? pine : "#bc8052");
+          r(211 + 15 * j, y + 6, 9, 5, j < steps ? "#a5eb92" : cream);
+        }
+      }
+      if (!item.owned)
+        button(246, y + 4, 63, "Preview", () => inspectProject(item));
+    }
     text(
-      item.owned ? "Installed" : item.description,
+      item.owned
+        ? "finish" in item && item.finish
+          ? "Fully upgraded"
+          : "Installed"
+        : item.description,
       99,
       y + 21,
       10,
@@ -1900,9 +1991,18 @@ function shop() {
         314,
         y + 1,
         98,
-        "Buy  " + item.cost,
+        ("finish" in item && career.venue === 0
+          ? item.finish
+            ? "Finish  "
+            : "Repair  "
+          : "Buy  ") + item.cost,
         () => {
-          if (purchase(career, item.id)) backgroundDirty = true;
+          if (
+            "finish" in item
+              ? buyProject(career, item)
+              : purchase(career, item.id)
+          )
+            backgroundDirty = true;
         },
         true,
       );
@@ -1910,7 +2010,7 @@ function shop() {
       text(
         item.owned
           ? "Owned"
-          : career.completed < item.after
+          : "after" in item && career.completed < item.after
             ? "After shift " + item.after
             : item.cost + " coins",
         363,
@@ -1921,9 +2021,18 @@ function shop() {
   });
   if (renovating) {
     const label =
-      completed === repairs.length
-        ? "Restored!  +" + completed * repairBonus + " coins per win"
-        : "Any order   •   Each repair adds " + repairBonus + " coins per win";
+      career.venue === 0
+        ? completed +
+          "/4 repairs   •   " +
+          career.finishes.length +
+          "/4 finishes   •   Earning +" +
+          restorationIncome(career) +
+          " per win"
+        : completed === repairs.length
+          ? "Restored!  +" + completed * repairBonus + " coins per win"
+          : "Any order   •   Each repair adds " +
+            repairBonus +
+            " coins per win";
     text(label, 240, 213, 12, pine);
   }
   const next = nextLevel(career);
@@ -1955,7 +2064,9 @@ function shop() {
             (next + 1) +
             " needs " +
             repairTarget(next) +
-            " • Open Repairs and choose any project"
+            (career.venue === 0
+              ? " • Choose a repair in Projects"
+              : " • Open Repairs and choose any project")
         : "Shift " +
             (next + 1) +
             " needs " +

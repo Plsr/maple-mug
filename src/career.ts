@@ -391,6 +391,7 @@ function newVenue(venue: number) {
     decor: false,
     stove: false,
     bar: false,
+    finishes: [] as RepairId[],
     floor: false,
     roof: false,
     windows: false,
@@ -449,6 +450,9 @@ export function stars(score: number, goal: number) {
 export const nextLevel = (career: Career) =>
   Math.min(career.completed, venues[career.venue].shifts.length - 1);
 export const repairBonus = 6;
+export const finishBonus = 2;
+export const restorationIncome = (c: Career) =>
+  repairCount(c) * repairBonus + c.finishes.length * finishBonus;
 export const repairCount = (c: Career) => repairs.filter((r) => c[r.id]).length;
 export function requiredRepairs(level: number) {
   return [4, 6, 8, 9].filter((threshold) => level >= threshold).length;
@@ -473,7 +477,7 @@ export function completeShift(
   tips: number,
   score = 0,
 ) {
-  const earned = earnings(tips, c.venue) + repairBonus * repairCount(c);
+  const earned = earnings(tips, c.venue) + restorationIncome(c);
   c.scores[level] = Math.max(
     c.scores[level],
     venues[c.venue].shifts[level].goal,
@@ -731,5 +735,61 @@ export function purchase(
   c.coins -= offer.cost;
   if (id === "tables") c.tables++;
   else c[id] = true;
+  return true;
+}
+
+export type RepairId = (typeof repairs)[number]["id"];
+const dinerFinishes = {
+  roof: {
+    name: "Marquee bulbs",
+    cost: 40,
+    description: "Sealed roof • String warm lights",
+  },
+  windows: {
+    name: "Striped awnings",
+    cost: 45,
+    description: "New glass • Shade the windows",
+  },
+  floor: {
+    name: "Jade inlay",
+    cost: 65,
+    description: "Tiles laid • Add brass diamonds",
+  },
+  rugs: {
+    name: "Sunburst runner",
+    cost: 30,
+    description: "Mats fitted • Weave a gold border",
+  },
+};
+
+// Keep structural repairs separate from optional finishes. Only the former
+// count toward the next shift and the restoration award.
+export function roomProjects(c: Career) {
+  return projects[c.venue].map((base) => {
+    const id = base.id;
+    const finish = c.venue === 0 && c[id];
+    const item = finish ? dinerFinishes[id] : base;
+    const owned = finish ? c.finishes.includes(id) : c[id];
+    return {
+      ...item,
+      id,
+      finish,
+      owned,
+      available: !owned && c.coins >= item.cost,
+    };
+  });
+}
+export type RoomProject = ReturnType<typeof roomProjects>[number];
+export function previewRoom(c: Career, project: RoomProject): Career {
+  return project.finish
+    ? { ...c, finishes: [...c.finishes, project.id] }
+    : { ...c, [project.id]: true };
+}
+export function buyProject(c: Career, project: RoomProject) {
+  const item = roomProjects(c).find((p) => p.id === project.id);
+  if (!item?.available || item.finish !== project.finish) return false;
+  if (!item.finish) return purchase(c, item.id);
+  c.coins -= item.cost;
+  c.finishes.push(item.id);
   return true;
 }

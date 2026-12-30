@@ -53,6 +53,23 @@ export function playtest(name: string | null) {
     if (name === "bonus") s.game.set(s.game.tables[0], "Pay");
     return s;
   }
+  if (name === "finishes") {
+    const s = fresh();
+    const c = s.career;
+    Object.assign(c, {
+      tables: 6,
+      roof: true,
+      windows: true,
+      rugs: true,
+      reader: true,
+      stove: true,
+    });
+    for (let i = 0; i < 9; i++) completeShift(c, i, 0);
+    c.coins = 280;
+    s.shopping = true;
+    s.game = new Game(9, c);
+    return s;
+  }
   if (name === "restore") {
     const s = fresh();
     const c = s.career;

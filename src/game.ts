@@ -640,6 +640,7 @@ export class Game {
         case "influencer":
           bonus =
             2 * repairs.filter((r) => this.equipment[r.id]).length +
+            (this.equipment.finishes?.length ?? 0) +
             (this.equipment.decor ? 4 : 0) +
             (this.equipment.layout?.filter(Boolean).length ?? 0);
           break;

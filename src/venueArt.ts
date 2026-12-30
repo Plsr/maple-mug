@@ -231,13 +231,16 @@ export function cup(x: number, y: number) {
 // Worn terrazzo and inlaid marble. Keep contrast low behind the guests.
 export function venueFloor(shop: Equipment) {
   const night = shop.venue === 3;
-  const colors = night
-    ? shop.floor
-      ? ["#3b3457", "#47395d", "#5a4567"]
-      : ["#443850", "#483b50", "#574557"]
-    : shop.floor
-      ? ["#7cbeb3", "#f3dfb2", "#618b88"]
-      : ["#998979", "#bfab8c", "#746464"];
+  const jade = shop.venue === 0 && shop.finishes.includes("floor");
+  const colors = jade
+    ? ["#38978c", "#b2e2c6", "#32756e"]
+    : night
+      ? shop.floor
+        ? ["#3b3457", "#47395d", "#5a4567"]
+        : ["#443850", "#483b50", "#574557"]
+      : shop.floor
+        ? ["#7cbeb3", "#f3dfb2", "#618b88"]
+        : ["#998979", "#bfab8c", "#746464"];
   const size = night ? 32 : 20;
   r(0, 80, 480, 180, colors[2]);
   for (let y = 80; y < 252; y += size) {
@@ -246,7 +249,16 @@ export function venueFloor(shop: Equipment) {
         j = (y - 80) / size;
       r(x, y, size - 1, size - 1, colors[(i + j) % 2]);
       r(x, y, size - 1, 1, "#ffffff1c");
-      if (shop.floor) {
+      if (jade) {
+        // Brass keys join the glazed tiles at each corner.
+        r(x, y, size, 1, "#e8c47e");
+        r(x, y, 1, size, "#e8c47e");
+        r(x + 3, y + 3, 8, 1, "#ffffff55");
+        r(x + 3, y + 4, 1, 5, "#ffffff44");
+        diamond(x, y, 5, "#205963");
+        diamond(x, y, 4, "#ecad54");
+        diamond(x, y, 2, "#fff4bf");
+      } else if (shop.floor) {
         if (night) {
           for (let k = 0; k < 8; k++)
             r(x + 4 + k * 3, y + 12 - k + (i % 3) * 3, 3, 1, "#ffffff0d");
@@ -395,6 +407,26 @@ export function venueWall(shop: Equipment) {
     r(x + 36, 34, 2, 36, wood);
     r(x + 2, 35, 55, 2, "#131c4f30");
     box(x - 3, 69, 67, 5, trim);
+    if (v === 0 && shop.finishes.includes("windows")) {
+      // Canvas scallops and a brass rail over each pane.
+      r(x, 39, 60, 11, "#60274145");
+      for (let j = 0; j < 10; j++) {
+        const a = x + j * 6,
+          color = j % 2 ? "#fff2c6" : "#ed4b48";
+        r(a, 34, 6, 9, color);
+        r(a, 40, 6, 2, "#681e373d");
+        r(a + 1, 43, 4, 2, color);
+      }
+      r(x - 1, 33, 62, 2, "#fcbc63");
+      for (const a of [x + 4, x + 46]) {
+        box(a, 63, 11, 7, "#b6493b");
+        r(a - 1, 62, 13, 2, gold);
+        for (let i = 0; i < 3; i++) {
+          r(a + 1 + i * 3, 58 + (i % 2), 3, 4, "#2b795a");
+          diamond(a + 2 + i * 3, 57 + (i % 2), 2, i === 1 ? cream : "#ff5357");
+        }
+      }
+    }
     if (!shop.windows) {
       r(x, 34, 60, 35, "#33273968");
       for (let j = 0; j < 58; j++) {
@@ -439,6 +471,22 @@ export function venueWall(shop: Equipment) {
   if (shop.decor) {
     r(0, 31, 480, 2, v === 0 ? "#ff8b89" : trim);
     for (let x = 3; x < 480; x += 7) r(x, 32, 2, 2, cream);
+  }
+  if (v === 0 && shop.finishes.includes("roof")) {
+    // Strings of lights follow the curves between the ceiling hooks.
+    for (let start = 0; start < 480; start += 80) {
+      for (let dx = 0; dx < 80; dx++) {
+        const y = 34 + Math.round(11 * Math.sin((Math.PI * dx) / 80));
+        r(start + dx, y, 1, 2, ink);
+        if (dx % 16 !== 8) continue;
+        const x = start + dx;
+        oval(x, y - 4, 17, 17, "#ffd54b43");
+        r(x - 1, y + 1, 3, 4, ink);
+        oval(x, y + 4, 7, 7, "#ac552c");
+        oval(x, y + 4, 5, 6, "#ffcc4b");
+        r(x - 1, y + 5, 3, 3, "#fffde0");
+      }
+    }
   }
   if (!shop.roof) {
     for (const x of [74, 192, 361, 458]) {
@@ -490,6 +538,22 @@ export function counterSurface(tables: number, career: Career) {
     for (let i = 0; i < tables; i++)
       for (const dx of [-20, 20])
         diamond(x + 29 + i * 58 + dx, 191, 3, "#ffb662");
+  }
+  if (career.finishes.includes("rugs")) {
+    box(x - 6, 171, width + 12, 30, "#99354e", "#4f293f");
+    box(x - 4, 173, width + 8, 26, "#dc4546", "#ffcd6a");
+    r(x - 3, 196, width + 6, 1, cream);
+    for (let a = x; a < x + width; a += 5) r(a, 200, 3, 3, "#f4af53");
+    for (let i = 0; i <= tables; i++) {
+      const a = x + i * 58;
+      for (let k = -2; k <= 2; k++) {
+        const h = 7 - Math.abs(k) * 2;
+        r(a + 4 * k - 1, 193 - h, 3, h, gold);
+      }
+      diamond(a, 193, 5, "#893449");
+      diamond(a, 193, 3, cream);
+      diamond(a, 193, 2, "#36c1ae");
+    }
   }
   r(x + 2, 170, width - 2, 18, "#41213455");
   box(x + 3, 163, width - 6, 21, "#255559");

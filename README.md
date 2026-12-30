@@ -17,7 +17,7 @@ Start with a single stool at Penny’s. Walk-ins seat themselves. Tap **Take ord
 | Harbor Grill | 210 | 10 | 60 | Seafood and two-course dinners |
 | Moonrise | 300 | 10 | 75 | Rooftop dining with up to three courses |
 
-Buy any repair or makeover as soon as you can afford it. The shop shows how much you still need. Savings carry over, so you can renovate a new restaurant immediately. Open **Repairs → Before / After** to compare opening day with your room today.
+Buy any repair or makeover as soon as you can afford it. The shop shows how much you still need. Savings carry over, so you can renovate a new restaurant immediately. Open **Projects → Before / After** at Penny’s or **Repairs → Before / After** elsewhere to compare opening day with your room today.
 
 | Restaurant | Roof | Windows | Floor | Mats or rugs | All four | Optional makeover |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -26,7 +26,9 @@ Buy any repair or makeover as soon as you can afford it. The shop shows how much
 | Harbor Grill | 90 | 125 | 170 | 75 | 460 | 175 |
 | Moonrise | 150 | 200 | 230 | 120 | 700 | 210 |
 
-In a preview build, open `?demo=workshop` to choose between seating and repairs. Try `?demo=restore` to buy neon trim and the final repair at Penny’s.
+At Penny’s, each repair opens a second project. Seal the roof and hang marquee bulbs (40), replace the windows and add striped awnings (45), lay checker tiles and add jade inlay (65), or fit mats and upgrade to a sunburst runner (30). Each optional finish adds two coins per win and one tip point from influencers. Only the four base repairs count toward shift requirements. Preview a project in your current room and toggle **Today** to compare without spending.
+
+In a preview build, open `?demo=finishes` to try the two floor stages and all four finishes with 280 coins. Open `?demo=workshop` to choose between seating and repairs. Try `?demo=restore` to buy neon trim and the final repair at Penny’s.
 
 Shifts 5, 7, 9 and 10 require one, two, three and four completed repairs respectively. Each repair adds six coins to every future win here, including replays. A fully restored restaurant earns 24 extra coins per win.
 
@@ -93,6 +95,6 @@ Launch from the mug icon and rotate to landscape if needed. The game requests fu
 
 ## Save compatibility
 
-The game uses the localStorage key `maple-mug.save`. The current schema is version 11. Version 10 retains tips and starts tracking the breakdown from the next payment. Version 9 saves keep active guests and start each restaurant at zero loyalty. Version 8 saves keep money, ownership, upgrades and completed shifts. An active old counter run returns to the shop because the seating layout changed. Other active tour legs become regular shifts. The expanded Grand Tour opens after all 40 wins. Existing saves through version 7 keep their café progress at Maple & Mug and can also visit Penny’s. Earlier completed shifts receive at least one star. Versions 5 and 6 keep queued payments and drop obsolete cashier stops. Earlier saves keep completed payouts and start with a ready coffee machine. Existing payment requests can be settled directly. Earlier saves keep previously bundled repairs. Version 2 saves retain the current shift and shop progress and start with empty decoration spots and no juice bar. Version 1 is a progress-only migration fixture with `completed`, `coins`, `tables` and `coffee`. The original three-shift release had no saves to import.
+The game uses the localStorage key `maple-mug.save`. The current schema is version 12. Version 11 keeps all existing repairs and starts with no optional finishes. Version 10 retains tips and starts tracking the breakdown from the next payment. Version 9 saves keep active guests and start each restaurant at zero loyalty. Version 8 saves keep money, ownership, upgrades and completed shifts. An active old counter run returns to the shop because the seating layout changed. Other active tour legs become regular shifts. The expanded Grand Tour opens after all 40 wins. Existing saves through version 7 keep their café progress at Maple & Mug and can also visit Penny’s. Earlier completed shifts receive at least one star. Versions 5 and 6 keep queued payments and drop obsolete cashier stops. Earlier saves keep completed payouts and start with a ready coffee machine. Existing payment requests can be settled directly. Earlier saves keep previously bundled repairs. Version 2 saves retain the current shift and shop progress and start with empty decoration spots and no juice bar. Version 1 is a progress-only migration fixture with `completed`, `coins`, `tables` and `coffee`. The original three-shift release had no saves to import.
 
 When changing saved fields or shift rules, bump the version in [save.ts](src/save.ts), add a migration from the preceding version and extend [the compatibility tests](tests/career.test.mjs). Restore current rules and callbacks from code. If a change makes a running shift impossible to restore, migrate the career and start that shift again. Test shop saves separately so a completed shift cannot pay twice. An incompatible save blocks automatic writes until the user explicitly deletes it or a compatible version loads it.

@@ -14,7 +14,7 @@ import { Departures } from "./departures.ts";
 import { personalities } from "./guests.ts";
 
 export const saveKey = "maple-mug.save";
-const version = 11;
+const version = 12;
 // The diner can grow to six stools. Validate the specific room after parsing.
 const maxPlaces = 6;
 const maxShifts = Math.max(...venues.map((v) => v.shifts.length));
@@ -137,6 +137,10 @@ const careerSchema = z.object({
   layout: z.array(z.enum(styles).nullable()).length(spots.length),
 });
 const progress = careerSchema.omit({ coins: true }).extend({
+  finishes: z
+    .array(z.enum(["floor", "roof", "windows", "rugs"]))
+    .max(4)
+    .default([]),
   loyalty,
   tables: z.int().min(1).max(maxPlaces),
   completed: count.max(maxShifts),
@@ -365,6 +369,8 @@ function migrateCafe(data: unknown): unknown {
 function migrate(raw: unknown) {
   const data = migrateCafe(raw);
   if (!data || typeof data !== "object" || !("version" in data)) return data;
+  // Preserve all v11 repairs. Each venue defaults to no optional finishes.
+  if (data.version === 11) return { ...data, version };
   // Old payments stay in the tip total. Only new ones have an itemized bonus.
   if (data.version === 10) return { ...data, version };
   // Keep the original guests and their fast flags mid-shift. Loyalty starts
@@ -432,6 +438,10 @@ export function decode(raw: string): Session {
     const state = venueProgress(career, i);
     if (!state) continue;
     if (
+      (state.finishes.length > 0 &&
+        (i !== 0 ||
+          new Set(state.finishes).size !== state.finishes.length ||
+          state.finishes.some((id) => !state[id]))) ||
       state.completed > venue.shifts.length ||
       state.scores.length !== venue.shifts.length ||
       (venue.counter ? state.bar || state.coffee : state.tables > 4) ||

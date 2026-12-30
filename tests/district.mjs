@@ -241,7 +241,7 @@ try {
     await tap(220, 65);
     await see("Diner glass");
     await tap(360, 124);
-    await see("Repairs 2/4");
+    await see("Projects 2/8");
     await see("Need 80 more");
     await shot("repairs");
     await tap(344, 65);
@@ -251,12 +251,12 @@ try {
     await tap(327, 15);
     await see("2 / 4 repairs   •   4 stools");
     await tap(421, 15);
-    await see("Repairs 2/4");
+    await see("Projects 2/8");
     await tap(370, 232);
     await see("Take order");
     await shot("four");
     await page.goto(new URL("?demo=restore", url).href);
-    await see("Repairs 3/4");
+    await see("Projects 3/8");
     await tap(360, 144);
     await see("45 coins");
     await tap(220, 65);
@@ -269,6 +269,46 @@ try {
     await tap(230, 15);
     await see("0 / 4 repairs   •   1 stool");
     await shot("opening-day");
+    await page.goto(new URL("?demo=finishes", url).href);
+    await see("Checker tiles");
+    await see("Projects 3/8");
+    await shot("projects");
+    await tap(275, 158);
+    await see("Back to shop");
+    await tap(210, 15);
+    await see("Today");
+    await shot("cracked");
+    await tap(317, 15);
+    await see("Buy  100");
+    await shot("fixed");
+    await tap(402, 255);
+    await see("Jade inlay");
+    await see("180 coins");
+    await tap(275, 158);
+    await see("Buy  65");
+    await shot("inlay");
+    await tap(410, 15);
+    await see("180 coins");
+    for (const [y, coins] of [
+      [158, 115],
+      [93, 75],
+      [125, 30],
+      [189, 0],
+    ]) {
+      await tap(359, y);
+      await see(coins + " coins");
+    }
+    await see("Fully upgraded");
+    await see("Projects 8/8");
+    await shot("completed");
+    await tap(342, 65);
+    await see("4 / 4 finishes   •   +32 coins per win");
+    await shot("finished-diner");
+    await tap(423, 15);
+    await see("Start shift 10");
+    await tap(363, 232);
+    await see("Take order");
+    await shot("service");
     await page.goto(new URL("?demo=rush", url).href);
     await see("SHIFT 10 / 10");
     await see("Take order");
