@@ -1,3 +1,4 @@
+import { equipmentShop } from "./equipment.ts";
 import { recordReviews, reputation } from "./reviews.ts";
 import { reviewBoard } from "./reviewBoard.ts";
 import { guestGuide } from "./guestGuide.ts";
@@ -17,7 +18,6 @@ import {
   buyVenue,
   venueProgress,
   stars,
-  coffeeRefillSeconds,
   completeShift,
   repairs,
   repairCount,
@@ -70,7 +70,10 @@ import {
 import { playtest } from "./playtest.ts";
 declare const __PLAYTEST__: boolean;
 const demo = __PLAYTEST__
-  ? playtest(new URLSearchParams(location.search).get("demo"))
+  ? playtest(
+      new URLSearchParams(location.search).get("demo"),
+      new URLSearchParams(location.search),
+    )
   : undefined;
 const storage = new LocalSave();
 let {
@@ -632,9 +635,11 @@ function hud() {
   coin(187, 14);
   text(g.score + " / " + g.shift.goal, 222, 11, 12);
   bar(195, 17, 54, g.score / g.shift.goal, "#85bf4b");
-  for (let i = 0; i < 2; i++) {
+  const width = Math.floor(132 / g.capacity);
+  for (let i = 0; i < g.capacity; i++) {
     const h = g.hands[i],
-      x = 258 + i * 66;
+      x = 258 + i * width;
+    const center = x + Math.floor((width - 2) / 2);
     const selected =
       h?.type === "Coffee"
         ? !g.activeMeal
@@ -642,17 +647,26 @@ function hud() {
     panel(
       x,
       2,
-      63,
+      width - 3,
       25,
       selected ? gold : h ? cream : "#5e3030",
       selected ? "#df792e" : h ? "#d99a63" : "#492732",
     );
     if (h) {
-      hit(x - 1, 0, 66, 33, () => {
+      hit(x - 1, 0, width, 33, () => {
         if (h.type === "Meal") g.selectMeal(h);
         if (h.type === "Coffee") g.selectCoffee();
         g.message(itemHint(h));
       });
+      if (g.capacity > 2) {
+        serviceIcon(center, 13, "dish" in h ? h.dish : h.type);
+        if (h.type === "Ticket") {
+          box(x + 1, 3, 9, 10, pine);
+          text("T", x + 5, 8, 10, cream);
+        }
+        if (selected) r(x + 3, 22, width - 9, 2, pine);
+        continue;
+      }
       const dish =
         h.type === "Meal" || h.type === "Ticket" ? h.dish : undefined;
       serviceIcon(x + 12, 14, "dish" in h ? h.dish : h.type);
@@ -669,10 +683,10 @@ function hud() {
       } else text(h.type, x + 40, 14, 13);
     } else {
       // empty carrying slot
-      oval(x + 31, 14, 18, 4, "#c18055");
-      oval(x + 31, 14, 14, 2, "#733731");
-      r(x + 30, 9, 2, 4, "#cb885c");
-      r(x + 28, 10, 6, 2, "#cb885c");
+      oval(center, 14, 18, 4, "#c18055");
+      oval(center, 14, 14, 2, "#733731");
+      r(center - 1, 9, 2, 4, "#cb885c");
+      r(center - 3, 10, 6, 2, "#cb885c");
     }
   }
   button(391, 5, 25, "?", () => (help = true));
@@ -764,7 +778,7 @@ function hint() {
     return "Chef is cooking • Pick up at Kitchen when ready";
   if (
     career.coffee &&
-    !g.coffeeRemaining &&
+    g.readyCups &&
     g.free &&
     g.tables.some(
       (t) => t.phase === "Eating" && t.party && t.party.patience < 65,
@@ -1037,7 +1051,7 @@ function counters(planned: Game) {
           planned.readyMeals[0],
           "Pick up " +
             (planned.free > 1 && planned.readyMeals.length > 1
-              ? "both"
+              ? Math.min(planned.free, planned.readyMeals.length) + " meals"
               : planned.readyMeals[0]),
         ];
     }
@@ -1057,13 +1071,19 @@ function counters(planned: Game) {
       badge(
         labelX,
         y,
-        refilling
-          ? "Brew " + Math.ceil(g.coffeeRemaining) + "s"
-          : station === "Coffee"
-            ? "Coffee ready"
-            : station,
+        station === "Coffee" && career.coffee === 3 && g.readyCups
+          ? g.readyCups + " / 2 cups"
+          : refilling
+            ? "Brew " + Math.ceil(g.coffeeRemaining) + "s"
+            : station === "Coffee"
+              ? "Coffee ready"
+              : station === "Sink" && g.autoWash
+                ? g.autoCollect
+                  ? "Auto clear"
+                  : "Auto wash"
+                : station,
         station === "Coffee" &&
-          planned.coffeeRemaining === 0 &&
+          planned.readyCups > 0 &&
           !!planned.free &&
           !planned.has("Coffee"),
         station === "Coffee" ? 62 : 54,
@@ -1073,7 +1093,7 @@ function counters(planned: Game) {
           x - 24,
           y + 9,
           48,
-          1 - g.coffeeRemaining / coffeeRefillSeconds,
+          Math.max(0, 1 - g.coffeeRemaining / g.brewSeconds),
           "#91cd65",
         );
       hit(x - 34, 33, 68, 64, () => g.send(station));
@@ -1612,12 +1632,16 @@ function overlay() {
       "Tap up to five stops. Undo removes the last one.",
       "Send tickets at Kitchen. Pick up meals there too.",
       "Match the gold tray dish to its picture at a table.",
-      g.courses > 1
-        ? "Clear between courses. Take payment after the last."
-        : "Take payment once, then clear dishes and tap Sink.",
+      g.autoCollect
+        ? "Dishes clear automatically. Take payment after the last course."
+        : g.autoWash
+          ? "Clear plates at the table. The dishwasher handles washing."
+          : g.courses > 1
+            ? "Clear between courses. Take payment after the last."
+            : "Take payment once, then clear dishes and tap Sink.",
       career.coffee
         ? "Offer coffee even while guests eat. A new cup brews in " +
-          coffeeRefillSeconds +
+          g.brewSeconds +
           "s."
         : "At closing, finish serving the guests already here.",
       g.counter
@@ -1685,16 +1709,14 @@ function overlay() {
         button(128, 191, 224, "Upgrades", openShop, true);
         return;
       }
-      if (career.completed)
-        button(128, 191, 99, "Choose shift", () => (choosingShift = true));
-      button(
-        career.completed ? 238 : 183,
-        191,
-        114,
-        "Retry",
-        () => start(g.level),
-        true,
-      );
+      if (career.completed) {
+        button(105, 191, 85, "Choose shift", () => (choosingShift = true));
+        button(195, 191, 90, "Equipment", () => {
+          openShop();
+          equipmentOpen = true;
+        });
+        button(290, 191, 84, "Retry", () => start(g.level), true);
+      } else button(183, 191, 114, "Retry", () => start(g.level), true);
     }
   }
 }
@@ -1803,6 +1825,8 @@ function design() {
     });
   }
 }
+let equipmentOpen =
+  !!demo && new URLSearchParams(location.search).get("demo") === "gear";
 let renovating =
   !!demo &&
   !!new URLSearchParams(location.search).get("demo")?.startsWith("finishes");
@@ -1810,6 +1834,7 @@ function openShop() {
   receipt = null;
   tour = null;
   view = undefined;
+  equipmentOpen = false;
   tourIntro = confirmExit = renovating = designing = false;
   backgroundDirty = true;
   paused = choosingShift = false;
@@ -1884,6 +1909,13 @@ function shiftPicker() {
   else text("Tap an unlocked shift to play", 415, 233, 12, pine, "right");
 }
 function shop() {
+  if (equipmentOpen)
+    return equipmentShop(
+      career,
+      button,
+      () => (equipmentOpen = false),
+      () => (backgroundDirty = true),
+    );
   const { shifts } = current();
   panel(49, 10, 382, 248);
   panel(55, 16, 370, 38, pine, "#14383a");
@@ -2006,12 +2038,7 @@ function shop() {
       box(70, y + 11, 19, 6, "#d7803c");
       for (const x of [72, 84]) r(x, y + 17, 3, 6, "#eeae68");
       r(75, y + 7, 9, 4, cream);
-    } else if (item.id === "reader") {
-      box(70, y + 6, 19, 14, "#85d5cc");
-      r(71, y + 9, 17, 3, ink);
-      r(73, y + 14, 5, 3, gold);
-    } else if (item.id === "decor") plant(79, y + 25, 1);
-    else serviceIcon(79, y + 15, item.id === "coffee" ? "Coffee" : "Pot");
+    } else plant(79, y + 25, 1);
     text(item.name, 99, y + 9, 13, ink, "left");
     if ("finish" in item) {
       const steps = Number(item.finish) + Number(item.owned);
@@ -2073,6 +2100,48 @@ function shop() {
         item.owned ? pine : "#883d35",
       );
   });
+  if (!renovating) {
+    box(62, 135, 356, 78, "#c5e3dd", "#639986");
+    text("Service upgrades", 74, 149, 17, pine, "left");
+    text(
+      career.tray +
+        2 +
+        " tray slots   •   " +
+        (career.shoes ? "+" + career.shoes * 10 + "% speed" : "Normal speed"),
+      74,
+      166,
+      12,
+      ink,
+      "left",
+    );
+    text(
+      "Payment " +
+        (1 - career.reader * 0.25) +
+        "s   •   " +
+        (career.stove || 1) +
+        " cooking " +
+        (career.stove > 1 ? "slots" : "slot"),
+      74,
+      180,
+      12,
+      ink,
+      "left",
+    );
+    text(
+      [
+        "Clear plates and take them to the sink",
+        "Faster cleanup • 40% less time",
+        "Clear plates without a sink trip",
+        "Automatic collection and washing",
+      ][career.washer],
+      74,
+      199,
+      12,
+      pine,
+      "left",
+    );
+    button(296, 163, 111, "Equipment", () => (equipmentOpen = true), true);
+  }
   if (renovating) {
     const label =
       completed +

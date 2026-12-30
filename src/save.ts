@@ -15,7 +15,7 @@ import { Departures } from "./departures.ts";
 import { personalities } from "./guests.ts";
 
 export const saveKey = "maple-mug.save";
-const version = 13;
+const version = 14;
 // The diner can grow to six stools. Validate the specific room after parsing.
 const maxPlaces = 6;
 const maxShifts = Math.max(...venues.map((v) => v.shifts.length));
@@ -104,7 +104,7 @@ const run = z.object({
   selected: party.optional(),
   atBar: party.optional(),
   lemonade: z.boolean().default(false),
-  hands: z.array(item).max(2),
+  hands: z.array(item).max(5),
   selectedMeal: meal.optional(),
   kitchen: z.array(index).max(maxPlaces),
   ready: z.array(index).max(maxPlaces),
@@ -121,6 +121,7 @@ const run = z.object({
   score: count,
   tips: count,
   cups: count,
+  reserveCup: z.boolean().default(false),
   coffeeRemaining: z.number().nonnegative().default(0),
   started: z.boolean(),
   done: z.boolean(),
@@ -136,14 +137,18 @@ const walker = point.extend({
   exit: z.number(),
   distance: z.number(),
 });
+const tier = count.max(3);
+// Original readers already paid in half a second, equivalent to tier two.
+const legacyTier = (owned: number) =>
+  z.union([tier, z.boolean().transform((v) => (v ? owned : 0))]);
 const careerSchema = z.object({
   completed: count.max(shifts.length),
   coins: count,
   tables: z.int().min(1).max(4),
-  coffee: z.boolean(),
+  coffee: legacyTier(1),
   decor: z.boolean(),
-  stove: z.boolean(),
-  reader: z.boolean(),
+  stove: legacyTier(1),
+  reader: legacyTier(2),
   bar: z.boolean(),
   floor: z.boolean(),
   roof: z.boolean(),
@@ -152,6 +157,7 @@ const careerSchema = z.object({
   layout: z.array(z.enum(styles).nullable()).length(spots.length),
 });
 const progress = careerSchema.omit({ coins: true }).extend({
+  washer: tier.default(0),
   journal: z
     .array(
       z.object({ level: count.max(maxShifts - 1), reviews: reviews.min(1) }),
@@ -169,6 +175,8 @@ const progress = careerSchema.omit({ coins: true }).extend({
 });
 const venueIndex = count.max(venues.length - 1);
 const careerSchemaCurrent = progress.extend({
+  shoes: tier.default(0),
+  tray: tier.default(0),
   coins: count,
   venue: venueIndex,
   tourBest: count,
@@ -390,6 +398,7 @@ function migrateCafe(data: unknown): unknown {
 function migrate(raw: unknown) {
   const data = migrateCafe(raw);
   if (!data || typeof data !== "object" || !("version" in data)) return data;
+  if (data.version === 13) return { ...data, version };
   if (data.version === 12) return { ...data, version };
   // Preserve all v11 repairs. Each venue defaults to no optional finishes.
   if (data.version === 11) return { ...data, version };
@@ -502,6 +511,8 @@ export function decode(raw: string): Session {
       saved.stops.some(
         (s) => typeof s.dest === "number" && !game.open(s.dest),
       ) ||
+      saved.hands.length > game.capacity ||
+      (saved.reserveCup && career.coffee !== 3) ||
       saved.hands.some((h) => h.type !== "Coffee" && !game.open(h.table)) ||
       (saved.selectedMeal && !game.open(saved.selectedMeal.table)) ||
       saved.tables.some(

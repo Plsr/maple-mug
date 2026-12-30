@@ -4,12 +4,12 @@
 
 ## Feature status
 
-**2 complete · 2 partial · 6 planned** across the ten original priorities. The order below follows the original brainstorm. The [restaurant release order](#eight-releases-one-at-a-time) is separate.
+**3 complete · 1 partial · 6 planned** across the ten original priorities. The order below follows the original brainstorm. The [restaurant release order](#eight-releases-one-at-a-time) is separate.
 
 | Priority | Feature | Status | Shipped or remaining work | Impact | Effort |
 | --- | --- | --- | --- | --- | --- |
 | 1 | Guest personalities | Complete | All eight types, guide, loyalty and bonus feedback shipped in [#27](https://github.com/Plsr/maple-mug/pull/27). | Very high | Medium |
-| 2 | Tiered upgrades | Partial | Two-stage room projects shipped in [#28](https://github.com/Plsr/maple-mug/pull/28). [Equipment tiers and portable skills](#upgrade-paths) remain. | Very high | Medium |
+| 2 | Tiered upgrades | Complete | Two-stage room projects shipped in [#28](https://github.com/Plsr/maple-mug/pull/28). [Equipment tiers and portable upgrades](#upgrade-paths) are playable. | Very high | Medium |
 | 3 | Special shifts and events | Planned | Add [event-specific rules and surprises](#special-shifts-and-surprises) beyond the existing rushes and multi-course shifts. | Very high | Medium |
 | 4 | Reputation and reviews | Complete | Each restaurant has [guest reviews and a five-shift rating](../README.md#reputation-and-reviews). | High | Medium |
 | 5 | Interior customization | Partial | Projects, furnishings and room comparisons are live. [Style choices, naming and a photo album](#making-a-room-your-own) remain. | High | High |
@@ -153,9 +153,9 @@ Grow from two dining tables to four, including one reservable booth. Serve seafo
 ### Upgrade paths
 
 - [x] Give each restaurant four repairs with a second, optional finish for each. All 32 projects are available through the [Projects shop](../README.md#restaurant-row). Players can buy each repair when they can afford it and then save for its finish.
-- [ ] Extend the existing single-purchase reader, stove and coffee machine into equipment tiers. Add shoes, tray capacity and dishwashing upgrades.
+- [x] Add three tiers for each of the six [equipment upgrades](../README.md#equipment).
 
-Experiment with portable character skills and equipment that stays in the room. These figures are starting points for balance tests. Preserve the value of previously purchased upgrades, especially the existing half-second reader.
+Shoes and trays travel between venues. Other equipment stays in the room. Existing half-second readers start at tier two. See the [balance tests](equipment/balance.md).
 
 | Upgrade | First tier | Second tier | Third tier |
 | --- | --- | --- | --- |
@@ -164,7 +164,7 @@ Experiment with portable character skills and equipment that stays in the room. 
 | Card reader | 0.75 seconds | 0.5 seconds | 0.25 seconds |
 | Dishwasher | Quicker cleanup | Automatic washing | Automatic collection |
 | Stove | Faster cooking | Second cooking slot | Third cooking slot |
-| Coffee machine | Faster refill | Two cups | Automatic brewing |
+| Coffee machine | 20s brew | 15s brew | Two cups in reserve |
 
 Comfortable chairs could slow seated patience loss. Benches help the line, air conditioning helps in hot weather and a jukebox periodically restores patience. Better lighting could improve tips, a children’s corner could calm families and luxury tableware could raise spending by wealthy guests.
 

@@ -5,10 +5,41 @@ import { Game } from "./game.ts";
 import { beginTour } from "./tour.ts";
 
 // Optional shortcuts for preview builds. Play entirely in memory, even on pagehide.
-export function playtest(name: string | null) {
+export function playtest(name: string | null, query = new URLSearchParams()) {
+  if (name === "gear") {
+    const venue = ["penny", "cafe", "harbor", "moonrise"].indexOf(
+      query.get("venue") ?? "",
+    );
+    const s = fresh(Math.max(0, venue)),
+      c = s.career;
+    const last = venues[c.venue].shifts.length - 1;
+    for (let i = 0; i < last; i++) completeShift(c, i, 0);
+    Object.assign(c, {
+      tables: venues[c.venue].shifts[last].tables,
+      roof: true,
+      windows: true,
+      rugs: true,
+      floor: true,
+      coins: 3000,
+    });
+    if (query.get("kit") === "full")
+      Object.assign(c, {
+        shoes: 3,
+        tray: 3,
+        reader: 3,
+        stove: 3,
+        washer: 3,
+        coffee: c.venue ? 3 : 0,
+      });
+    if (query.get("kit") === "mid")
+      Object.assign(c, { shoes: 1, tray: 1, reader: 2, stove: 1, washer: 1 });
+    s.shopping = true;
+    s.game = new Game(last, c);
+    return s;
+  }
   if (name === "coffee") {
     const s = fresh(1);
-    s.career.coffee = true;
+    s.career.coffee = 1;
     const g = s.game;
     g.select(0);
     g.send(0);
@@ -65,9 +96,9 @@ export function playtest(name: string | null) {
     Object.assign(c, {
       completed: 6,
       tables: 4,
-      reader: true,
-      stove: true,
-      coffee: true,
+      reader: 2,
+      stove: 1,
+      coffee: 1,
       bar: true,
       roof: true,
       floor: true,
@@ -95,9 +126,9 @@ export function playtest(name: string | null) {
       windows: final,
       rugs: final,
       floor: final,
-      reader: true,
+      reader: 2,
       decor: final,
-      stove: final,
+      stove: Number(final),
     });
     for (let i = 0; i < c.completed; i++)
       c.scores[i] = venues[0].shifts[i].goal;
@@ -121,8 +152,8 @@ export function playtest(name: string | null) {
       roof: true,
       windows: true,
       rugs: true,
-      reader: true,
-      stove: true,
+      reader: 2,
+      stove: 1,
     });
     for (let i = 0; i < 9; i++) completeShift(c, i, 0);
     c.coins =
@@ -140,8 +171,8 @@ export function playtest(name: string | null) {
       roof: true,
       windows: true,
       floor: true,
-      reader: true,
-      stove: true,
+      reader: 2,
+      stove: 1,
     });
     const finale = venues[0].shifts.length - 1;
     for (let i = 0; i < finale; i++) completeShift(c, i, 0);
@@ -165,9 +196,9 @@ export function playtest(name: string | null) {
       rugs: true,
       floor: true,
       windows: true,
-      reader: true,
+      reader: 2,
       decor: true,
-      stove: true,
+      stove: 1,
     });
     shifts.forEach((_, level) => completeShift(career, level, 0));
   }

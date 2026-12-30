@@ -8,6 +8,7 @@ import {
   nextLevel,
   furnish,
   purchase,
+  upgrade,
   earnings,
   shifts,
   shiftPace,
@@ -103,11 +104,11 @@ test("coffee is unavailable until purchased and the stove reduces cooking time",
   const game = new Game(6, c);
   game.send("Coffee");
   assert.equal(game.target, undefined);
-  assert.ok(purchase(c, "coffee"));
+  assert.ok(upgrade(c, "coffee"));
   game.send("Coffee");
   assert.equal(game.target, "Coffee");
   game.undo();
-  assert.ok(purchase(c, "stove"));
+  assert.ok(upgrade(c, "stove"));
   game.select(0);
   game.send(0);
   game.update(2);
@@ -181,7 +182,7 @@ test("version 1 progress migrates to the current format", () => {
   );
   assert.equal(s.game.level, 2);
   assert.equal(s.career.decor, false);
-  assert.equal(JSON.parse(encode(s)).version, 13);
+  assert.equal(JSON.parse(encode(s)).version, 14);
   assert.equal(decode(encode(s)).career.coins, 50);
 });
 
@@ -345,7 +346,7 @@ test("v3 shop keeps old bundled renovations and original payout", () => {
 
 test("coffee is free, refills after pickup and cannot inflate a tip", () => {
   const s = fresh(1);
-  s.career.coffee = true;
+  s.career.coffee = 1;
   const g = s.game;
   g.select(0);
   g.send(0);
@@ -369,7 +370,7 @@ test("coffee is free, refills after pickup and cannot inflate a tip", () => {
   assert.equal(restored.tips, 9);
   assert.equal(restored.cups, 1);
   assert.equal(earnings(100, restored.equipment.venue), 45);
-  assert.ok(restored.coffeeRemaining > 23);
+  assert.ok(restored.coffeeRemaining > 13);
   restored.send("Coffee");
   assert.equal(restored.stops.length, 0);
   assert.match(restored.notice, /refilling/);
@@ -459,9 +460,9 @@ test("v6 cashier routes become direct table payments without duplicates", () => 
 test("reader halves payment to half a second and stays purchased after reload", () => {
   const s = fresh(1);
   Object.assign(s.career, { completed: 2, coins: 65 });
-  assert.equal(purchase(s.career, "reader"), false);
-  s.career.completed++;
-  assert.ok(purchase(s.career, "reader"));
+  assert.ok(upgrade(s.career, "reader"));
+  assert.ok(upgrade(s.career, "reader"));
+  assert.equal(s.career.coins, 0);
   const g = decode(encode(s)).game;
   g.select(0);
   g.send(0);
@@ -485,7 +486,7 @@ test("v4 players keep every replay even with too few tables for a new shift", ()
   old.career.coins = 55;
   old.run = null;
   const migrated = decode(JSON.stringify(old));
-  assert.equal(migrated.career.reader, false);
+  assert.equal(migrated.career.reader, 0);
   assert.ok(purchase(migrated.career, "roof"));
   assert.equal(migrated.career.coins, 0);
   assert.equal(canStartShift(migrated.career, 3), false);
@@ -502,7 +503,7 @@ test("v4 players keep every replay even with too few tables for a new shift", ()
 
 test("queued service cannot reserve a second coffee during refill", () => {
   const g = new Game(4);
-  g.equipment.coffee = true;
+  g.equipment.coffee = 1;
   g.select(0);
   g.send(0);
   g.update(2);
@@ -524,15 +525,15 @@ test("queued service cannot reserve a second coffee during refill", () => {
   assert.match(g.notice, /refilling/);
 });
 
-test("refill lasts 30 seconds of active play across shift speeds", () => {
+test("refill lasts 20 seconds of active play across shift speeds", () => {
   for (const level of [0, 4, 7]) {
     const g = new Game(level);
-    g.equipment.coffee = true;
+    g.equipment.coffee = 1;
     g.select(0);
     g.send(1 === g.equipment.tables ? 0 : 1);
     g.interact("Coffee");
     g.drop("Coffee");
-    for (let i = 0; i < 299; i++) g.update(g.pace / 10);
+    for (let i = 0; i < 199; i++) g.update(g.pace / 10);
     g.send("Coffee");
     assert.equal(g.target, undefined);
     g.update(g.pace / 10);
@@ -543,7 +544,7 @@ test("refill lasts 30 seconds of active play across shift speeds", () => {
 
 test("v5 saves resume without a coffee charge or pending refill", () => {
   const s = fresh(1);
-  s.career.coffee = true;
+  s.career.coffee = 1;
   const old = JSON.parse(encode(s));
   old.version = 5;
   old.run.cups = 2;

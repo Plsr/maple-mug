@@ -14,6 +14,7 @@ import {
   repairCount,
   requiredRepairs,
   purchase,
+  upgrade,
   stars,
   venueProgress,
   venues,
@@ -38,7 +39,7 @@ test("new saves open at the counter and unlock a second stool after the first sh
   assert.equal(decode(encode(s)).game.tables[0].phase, "Walking");
   c.coins = 500;
   assert.equal(purchase(c, "tables"), false);
-  assert.equal(purchase(c, "coffee"), false);
+  assert.equal(upgrade(c, "coffee"), false);
   assert.equal(furnish(c, "Bar"), false);
 });
 
@@ -176,7 +177,7 @@ test("v7 café saves keep runs, equipment, settings, and completed stars without
   assert.equal(restored.game.level, 6);
   assert.equal(restored.game.elapsed, 0.25);
   assert.equal(restored.game.tables[1].party.id, 0);
-  assert.equal(restored.game.equipment.stove, true);
+  assert.equal(restored.game.equipment.stove, 1);
   assert.ok(restored.muted);
   assert.deepEqual(
     restored.career.scores,
@@ -197,7 +198,7 @@ test("v7 café saves keep runs, equipment, settings, and completed stars without
   assert.equal(shop.career.coins, 27);
   assert.ok(visitVenue(shop.career, 0));
   assert.equal(shop.career.completed, 0);
-  assert.equal(shop.career.stove, false);
+  assert.equal(shop.career.stove, 0);
   assert.ok(visitVenue(shop.career, 1));
   assert.equal(shop.career.completed, 6);
 });
