@@ -309,6 +309,42 @@ try {
     await tap(363, 232);
     await see("Take order");
     await shot("service");
+    for (const [name, floor] of [
+      ["cafe", "Honey parquet"],
+      ["harbor", "Yacht decking"],
+      ["moonrise", "Midnight mosaic"],
+    ]) {
+      await page.goto(new URL("?demo=finishes-" + name, url).href);
+      await see("Projects 3/8");
+      await tap(360, 158);
+      await see(floor);
+      await shot(name + "-projects");
+      for (const [index, y] of [93, 125, 158, 189].entries()) {
+        await tap(276, y);
+        await see("Back to shop");
+        await tap(220, 15);
+        await see("Today");
+        const room = { clip: { x: 0, y: 66, width: 960, height: 420 } };
+        const before = await page.screenshot(room);
+        await tap(315, 15);
+        await see("Preview");
+        assert.ok(
+          !before.equals(await page.screenshot(room)),
+          name + " project " + index,
+        );
+        await tap(408, 257);
+        await see("Projects " + (5 + index) + "/8");
+      }
+      await see("0 coins");
+      await tap(342, 65);
+      await see("4 / 4 finishes   •   +32 coins per win");
+      await shot(name + "-finished");
+      await tap(423, 15);
+      await see("Start shift 10");
+      await tap(363, 232);
+      await see("Guests  ?");
+      await shot(name + "-service");
+    }
     await page.goto(new URL("?demo=rush", url).href);
     await see("SHIFT 10 / 10");
     await see("Take order");

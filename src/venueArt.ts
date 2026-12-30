@@ -678,3 +678,192 @@ export function compass(polished: boolean) {
   diamond(0, 0, 4, brass);
   c.restore();
 }
+
+// These details sit below furniture, guests and service labels.
+function star(x: number, y: number, color: string) {
+  r(x - 4, y, 9, 1, color);
+  r(x, y - 5, 1, 11, color);
+  diamond(x, y, 3, color);
+  diamond(x, y, 1, cream);
+}
+
+export function finishedFloor(v: number) {
+  if (v === 1) {
+    for (let y = 80; y < 250; y += 24)
+      for (let x = 0; x < 480; x += 24) {
+        const upright = (x / 24 + (y - 80) / 24) % 2 === 0;
+        for (let k = 0; k < 4; k++) {
+          const a = x + (upright ? k * 6 : 0),
+            b = y + (upright ? 0 : k * 6);
+          const w = upright ? 6 : 24,
+            h = upright ? 24 : 6;
+          r(a, b, w, h, "#9f5536");
+          r(
+            a,
+            b,
+            w - 1,
+            h - 1,
+            ["#dd9353", "#e6a860", "#d78541", "#efb26b"][
+              (k + (upright ? 2 : 0)) % 4
+            ],
+          );
+          r(a, b, w - 1, 1, "#ffdf925c");
+          r(a + 2, b + 2, upright ? 1 : 13, upright ? 13 : 1, "#ad562637");
+        }
+      }
+  } else if (v === 2) {
+    for (let x = 0; x < 480; x += 16) {
+      r(x, 80, 16, 170, "#ffe5ac");
+      r(x + 1, 80, 15, 170, "#7f4e3b");
+      r(x + 2, 80, 14, 170, x % 32 ? "#ab6645" : "#bc7850");
+      for (let y = 80 + (x % 48); y < 250; y += 48) {
+        r(x + 1, y, 15, 1, "#663d34");
+        for (const a of [4, 12]) r(x + a, y + 2, 2, 2, "#f7b672");
+        r(x + 6, y + 9, 1, 24, "#86422166");
+        r(x + 11, y + 17, 1, 27, "#ffca7955");
+      }
+    }
+    for (const x of [88, 444]) {
+      r(x, 83, 13, 170, "#19465a");
+      for (let y = 86; y < 250; y += 12) diamond(x + 6, y, 4, "#f1bc72");
+    }
+  } else if (v === 3) {
+    r(0, 80, 480, 172, "#302b53");
+    for (let x = 0; x < 510; x += 40)
+      for (let y = 80; y < 270; y += 32) {
+        for (let i = 0; i < 32; i++) {
+          const dx = Math.round(Math.abs(16 - i) * 1.25);
+          r(x - dx, y + i, dx * 2, 1, "#49416c");
+          r(x - dx, y + i, 1, 1, "#a4777c");
+          r(x + dx, y + i, 1, 1, "#a4777c");
+        }
+        star(x, y + 16, "#d4ad75");
+        diamond(x + 20, y + 16, 2, "#9b95c1");
+      }
+  }
+}
+
+export function windowFinish(v: number) {
+  for (const x of [9, 143, 324, 414]) {
+    if (v === 1) {
+      box(x + 3, 64, 54, 10, "#ad543b");
+      r(x + 3, 65, 54, 2, "#ffb35e");
+      for (let i = 0; i < 9; i++) {
+        const a = x + 6 + i * 6,
+          b = 57 + (i % 3) * 2;
+        r(a, b, 2, 65 - b, "#295237");
+        diamond(a - 1, 63, 4, "#558638");
+        diamond(a + 2, 62, 3, "#86bc4c");
+        diamond(a, b, 4, ["#e34d56", "#fff2b6", "#ff9345"][i % 3]);
+        diamond(a, b, 2, gold);
+      }
+    } else if (v === 2) {
+      // A brass rim leaves the harbor scene visible through the glass.
+      for (const a of [x + 15, x + 44]) {
+        for (let i = 0; i < 64; i++) {
+          const t = (i * Math.PI) / 32,
+            dx = Math.round(13 * Math.cos(t)),
+            dy = Math.round(14 * Math.sin(t));
+          r(a + dx - 2, 51 + dy, 5, 5, "#663f34");
+        }
+        for (let i = 0; i < 64; i++) {
+          const t = (i * Math.PI) / 32;
+          r(
+            a + Math.round(13 * Math.cos(t)) - 1,
+            52 + Math.round(14 * Math.sin(t)),
+            3,
+            3,
+            i > 32 ? "#ffe09b" : "#d99347",
+          );
+        }
+        for (let i = 0; i < 8; i++)
+          diamond(
+            a + Math.round(13 * Math.cos((i * Math.PI) / 4)),
+            53 + Math.round(14 * Math.sin((i * Math.PI) / 4)),
+            2,
+            "#825130",
+          );
+      }
+    } else if (v === 3) {
+      for (const a of [x + 15, x + 44]) {
+        for (let i = -13; i <= 13; i++) {
+          const b = 49 - Math.round(Math.sqrt(169 - i * i));
+          r(a + i, 33, 1, b - 33, "#392946");
+          r(a + i, b, 1, 3, "#e8ae63");
+          r(a + i, b, 1, 1, cream);
+        }
+        for (const side of [-13, 13]) r(a + side - 1, 49, 3, 21, gold);
+        r(a, 38, 1, 12, gold);
+        star(a, 50, "#ffe2a5");
+      }
+    }
+  }
+}
+
+export function ceilingFinish(v: number) {
+  for (let x = 0; x < 480; x++) {
+    const y = 33 + Math.round(9 * Math.abs(Math.sin((x * Math.PI) / 80)));
+    r(x, y, 1, 2, v === 1 ? "#284f36" : v === 2 ? cream : gold);
+    if (v === 1 && x % 5 === 0) {
+      diamond(x, y + 2, 4, x % 10 ? "#60934b" : "#376b44");
+      if (x % 15 === 0) {
+        oval(x, y + 3, 12, 12, "#ffd4624a");
+        r(x, y + 3, 1, 5, ink);
+        diamond(x, y + 9, 4, gold);
+        diamond(x, y + 9, 2, cream);
+      }
+    } else if (v === 2 && x % 16 === 8) {
+      for (let k = 0; k < 11; k++) {
+        const half = 6 - Math.floor(k / 2);
+        r(
+          x - half,
+          y + 2 + k,
+          half * 2 + 1,
+          1,
+          ["#ef5d43", "#ffe6ad", "#3199af", "#fdb344"][Math.floor(x / 16) % 4],
+        );
+      }
+    } else if (v === 3 && x % 12 === 6) {
+      const h = x % 24 === 6 ? 6 : 13;
+      r(x, y + 2, 1, h, gold);
+      diamond(x, y + h, 5, "#b494e3");
+      diamond(x, y + h - 1, 3, "#fff9e4");
+      r(x, y + h + 3, 1, 4, cream);
+    }
+  }
+}
+
+export function finishedRug(v: number, x: number, y: number, width: number) {
+  const half = width / 2 + 6;
+  const color = ["", "#326051", "#205276", "#682959"][v];
+  box(x - half, y - 21, half * 2, 49, color, ink);
+  box(
+    x - half + 2,
+    y - 19,
+    half * 2 - 4,
+    45,
+    color,
+    v === 2 ? "#8ee1d9" : gold,
+  );
+  for (const b of [y - 15, y + 21]) {
+    for (let a = x - half + 8; a < x + half - 4; a += 12) {
+      if (v === 1) {
+        diamond(a - 2, b + 1, 3, "#91c465");
+        diamond(a + 2, b - 1, 3, "#d5e897");
+        r(a, b, 1, 3, gold);
+      } else if (v === 2) {
+        for (let i = -6; i < 6; i++)
+          r(
+            a + i,
+            b + Math.round(2 * Math.sin((i * Math.PI) / 6)),
+            1,
+            2,
+            cream,
+          );
+      } else star(a, b, gold);
+    }
+  }
+  for (const a of [x - half + 6, x + half - 6])
+    for (const b of [y - 5, y + 5, y + 13])
+      diamond(a, b, 3, v === 2 ? cream : gold);
+}

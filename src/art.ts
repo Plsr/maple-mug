@@ -16,6 +16,10 @@ import {
   pine,
   finishes,
   venueFloor,
+  finishedFloor,
+  windowFinish,
+  ceilingFinish,
+  finishedRug,
   venueWall,
   dinerFloor,
   compass,
@@ -238,6 +242,7 @@ export function room(shop: Equipment) {
         brokenBoard(x, y);
     }
   }
+  if (venue !== 0 && shop.finishes.includes("floor")) finishedFloor(venue);
   r(
     0,
     82,
@@ -287,6 +292,8 @@ export function room(shop: Equipment) {
       r(x + 1, 30, 2, 51, "#aa5c39");
     }
   }
+  if (venue !== 0 && shop.finishes.includes("windows")) windowFinish(venue);
+  if (venue !== 0 && shop.finishes.includes("roof")) ceilingFinish(venue);
   for (const x of opening ? [] : shop.coffee ? [90, 376] : [376]) {
     for (let j = 0; j < 2; j++) {
       box(x, 46 + j * 14, 49, 4, "#ffb65f");
@@ -421,6 +428,10 @@ export function room(shop: Equipment) {
       }
       if (!shop.rugs) continue;
       const w = x === 174 ? 86 : 102;
+      if (shop.finishes.includes("rugs")) {
+        finishedRug(venue, x, y, w);
+        continue;
+      }
       const a = x - w / 2;
       for (let i = 0; i < 42; i += 3) r(a - 3, y - 17 + i, w + 6, 2, "#fcc474");
       box(a, y - 18, w, 44, trim, wood);

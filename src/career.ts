@@ -739,39 +739,108 @@ export function purchase(
 }
 
 export type RepairId = (typeof repairs)[number]["id"];
-const dinerFinishes = {
-  roof: {
-    name: "Marquee bulbs",
-    cost: 40,
-    description: "Sealed roof • String warm lights",
+const venueFinishes = [
+  {
+    roof: {
+      name: "Marquee bulbs",
+      cost: 40,
+      description: "Sealed roof • String warm lights",
+    },
+    windows: {
+      name: "Striped awnings",
+      cost: 45,
+      description: "New glass • Shade the windows",
+    },
+    floor: {
+      name: "Jade inlay",
+      cost: 65,
+      description: "Tiles laid • Add brass diamonds",
+    },
+    rugs: {
+      name: "Sunburst runner",
+      cost: 30,
+      description: "Mats fitted • Weave a gold border",
+    },
   },
-  windows: {
-    name: "Striped awnings",
-    cost: 45,
-    description: "New glass • Shade the windows",
+  {
+    roof: {
+      name: "Garden garlands",
+      cost: 50,
+      description: "Hang vines and warm fairy lights",
+    },
+    windows: {
+      name: "Flower boxes",
+      cost: 60,
+      description: "Plant flowers along the sills",
+    },
+    floor: {
+      name: "Honey parquet",
+      cost: 90,
+      description: "Set oak in a basket weave",
+    },
+    rugs: {
+      name: "Fern borders",
+      cost: 40,
+      description: "Weave leaves into mossy rugs",
+    },
   },
-  floor: {
-    name: "Jade inlay",
-    cost: 65,
-    description: "Tiles laid • Add brass diamonds",
+  {
+    roof: {
+      name: "Signal flags",
+      cost: 65,
+      description: "String pennants over the pass",
+    },
+    windows: {
+      name: "Brass portholes",
+      cost: 85,
+      description: "Frame the sea in riveted brass",
+    },
+    floor: {
+      name: "Yacht decking",
+      cost: 110,
+      description: "Fit teak with ivory seams",
+    },
+    rugs: {
+      name: "Tide runners",
+      cost: 55,
+      description: "Add crests of white surf",
+    },
   },
-  rugs: {
-    name: "Sunburst runner",
-    cost: 30,
-    description: "Mats fitted • Weave a gold border",
+  {
+    roof: {
+      name: "Crystal drops",
+      cost: 95,
+      description: "Hang prisms on gold chains",
+    },
+    windows: {
+      name: "Gilded arches",
+      cost: 120,
+      description: "Frame the city in gold",
+    },
+    floor: {
+      name: "Midnight mosaic",
+      cost: 150,
+      description: "Set stars in midnight stone",
+    },
+    rugs: {
+      name: "Celestial rugs",
+      cost: 80,
+      description: "Stitch gold stars on plum velvet",
+    },
   },
-};
+] as const;
 
 // Keep structural repairs separate from optional finishes. Only the former
 // count toward the next shift and the restoration award.
 export function roomProjects(c: Career) {
   return projects[c.venue].map((base) => {
     const id = base.id;
-    const finish = c.venue === 0 && c[id];
-    const item = finish ? dinerFinishes[id] : base;
+    const finish = c[id];
+    const item = finish ? venueFinishes[c.venue][id] : base;
     const owned = finish ? c.finishes.includes(id) : c[id];
     return {
       ...item,
+      venue: c.venue,
       id,
       finish,
       owned,
@@ -787,7 +856,12 @@ export function previewRoom(c: Career, project: RoomProject): Career {
 }
 export function buyProject(c: Career, project: RoomProject) {
   const item = roomProjects(c).find((p) => p.id === project.id);
-  if (!item?.available || item.finish !== project.finish) return false;
+  if (
+    project.venue !== c.venue ||
+    !item?.available ||
+    item.finish !== project.finish
+  )
+    return false;
   if (!item.finish) return purchase(c, item.id);
   c.coins -= item.cost;
   c.finishes.push(item.id);

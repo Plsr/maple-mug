@@ -1,5 +1,5 @@
 import { fresh } from "./save.ts";
-import { venues, visitVenue, completeShift } from "./career.ts";
+import { roomProjects, venues, visitVenue, completeShift } from "./career.ts";
 import { Game } from "./game.ts";
 import { beginTour } from "./tour.ts";
 
@@ -53,11 +53,17 @@ export function playtest(name: string | null) {
     if (name === "bonus") s.game.set(s.game.tables[0], "Pay");
     return s;
   }
-  if (name === "finishes") {
-    const s = fresh();
+  const finishVenue = [
+    "finishes",
+    "finishes-cafe",
+    "finishes-harbor",
+    "finishes-moonrise",
+  ].indexOf(name ?? "");
+  if (finishVenue >= 0) {
+    const s = fresh(finishVenue);
     const c = s.career;
     Object.assign(c, {
-      tables: 6,
+      tables: venues[finishVenue].shifts[9].tables,
       roof: true,
       windows: true,
       rugs: true,
@@ -65,7 +71,9 @@ export function playtest(name: string | null) {
       stove: true,
     });
     for (let i = 0; i < 9; i++) completeShift(c, i, 0);
-    c.coins = 280;
+    c.coins =
+      roomProjects(c).find((p) => p.id === "floor")!.cost +
+      roomProjects({ ...c, floor: true }).reduce((sum, p) => sum + p.cost, 0);
     s.shopping = true;
     s.game = new Game(9, c);
     return s;

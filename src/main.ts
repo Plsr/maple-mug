@@ -1253,9 +1253,8 @@ function draw(time: number) {
       "left",
     );
     text(
-      (comparison.venue === 0
-        ? comparison.finishes.length + " / 4 finishes   •   "
-        : "") +
+      comparison.finishes.length +
+        " / 4 finishes   •   " +
         "+" +
         restorationIncome(comparison) +
         " coins per win",
@@ -1745,7 +1744,8 @@ function design() {
   }
 }
 let renovating =
-  !!demo && new URLSearchParams(location.search).get("demo") === "finishes";
+  !!demo &&
+  !!new URLSearchParams(location.search).get("demo")?.startsWith("finishes");
 function openShop() {
   receipt = null;
   tour = null;
@@ -1889,9 +1889,7 @@ function shop() {
     169,
     55,
     105,
-    career.venue === 0
-      ? "Projects " + (completed + career.finishes.length) + "/8"
-      : "Repairs " + completed + "/" + repairs.length,
+    "Projects " + (completed + career.finishes.length) + "/8",
     () => (renovating = true),
     renovating,
   );
@@ -1955,12 +1953,10 @@ function shop() {
     else serviceIcon(79, y + 15, item.id === "coffee" ? "Coffee" : "Pot");
     text(item.name, 99, y + 9, 13, ink, "left");
     if ("finish" in item) {
-      if (career.venue === 0) {
-        const steps = Number(item.finish) + Number(item.owned);
-        for (let j = 0; j < 2; j++) {
-          box(209 + 15 * j, y + 4, 13, 9, j < steps ? pine : "#bc8052");
-          r(211 + 15 * j, y + 6, 9, 5, j < steps ? "#a5eb92" : cream);
-        }
+      const steps = Number(item.finish) + Number(item.owned);
+      for (let j = 0; j < 2; j++) {
+        box(209 + 15 * j, y + 4, 13, 9, j < steps ? pine : "#bc8052");
+        r(211 + 15 * j, y + 6, 9, 5, j < steps ? "#a5eb92" : cream);
       }
       if (!item.owned)
         button(246, y + 4, 63, "Preview", () => inspectProject(item));
@@ -1991,11 +1987,8 @@ function shop() {
         314,
         y + 1,
         98,
-        ("finish" in item && career.venue === 0
-          ? item.finish
-            ? "Finish  "
-            : "Repair  "
-          : "Buy  ") + item.cost,
+        ("finish" in item ? (item.finish ? "Finish  " : "Repair  ") : "Buy  ") +
+          item.cost,
         () => {
           if (
             "finish" in item
@@ -2021,18 +2014,12 @@ function shop() {
   });
   if (renovating) {
     const label =
-      career.venue === 0
-        ? completed +
-          "/4 repairs   •   " +
-          career.finishes.length +
-          "/4 finishes   •   Earning +" +
-          restorationIncome(career) +
-          " per win"
-        : completed === repairs.length
-          ? "Restored!  +" + completed * repairBonus + " coins per win"
-          : "Any order   •   Each repair adds " +
-            repairBonus +
-            " coins per win";
+      completed +
+      "/4 repairs   •   " +
+      career.finishes.length +
+      "/4 finishes   •   Earning +" +
+      restorationIncome(career) +
+      " per win";
     text(label, 240, 213, 12, pine);
   }
   const next = nextLevel(career);
@@ -2064,9 +2051,7 @@ function shop() {
             (next + 1) +
             " needs " +
             repairTarget(next) +
-            (career.venue === 0
-              ? " • Choose a repair in Projects"
-              : " • Open Repairs and choose any project")
+            " • Choose a repair in Projects"
         : "Shift " +
             (next + 1) +
             " needs " +

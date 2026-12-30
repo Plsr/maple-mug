@@ -439,8 +439,7 @@ export function decode(raw: string): Session {
     if (!state) continue;
     if (
       (state.finishes.length > 0 &&
-        (i !== 0 ||
-          new Set(state.finishes).size !== state.finishes.length ||
+        (new Set(state.finishes).size !== state.finishes.length ||
           state.finishes.some((id) => !state[id]))) ||
       state.completed > venue.shifts.length ||
       state.scores.length !== venue.shifts.length ||

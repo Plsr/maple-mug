@@ -10,38 +10,43 @@ import {
   completeShift,
   canStartShift,
   visitVenue,
+  venues,
 } from "../src/career.ts";
 
-test("each part of Penny's has two independent, price-based stages", () => {
-  const c = fresh().career;
-  for (const id of ["floor", "windows", "rugs", "roof"]) {
-    const next = () => roomProjects(c).find((p) => p.id === id);
-    const basic = next();
-    const preview = previewRoom(c, basic);
-    assert.ok(preview[id]);
-    assert.equal(c[id], false);
-    c.coins = basic.cost;
-    assert.ok(buyProject(c, basic));
-    const upgrade = next();
-    assert.ok(upgrade.finish);
-    c.coins = upgrade.cost - 1;
-    assert.equal(buyProject(c, upgrade), false);
-    c.coins++;
-    assert.equal(buyProject(c, basic), false);
-    assert.ok(previewRoom(c, upgrade).finishes.includes(id));
-    assert.ok(!c.finishes.includes(id));
-    const count = repairCount(c);
-    assert.ok(buyProject(c, upgrade));
-    assert.equal(c.coins, 0);
-    assert.equal(repairCount(c), count);
-    assert.ok(next().owned);
-    c.coins = 1000;
-    assert.equal(buyProject(c, upgrade), false);
-  }
-  assert.equal(c.completed, 0);
-  assert.equal(restorationIncome(c), 32);
-  assert.equal(completeShift(c, 0, 0), 67);
-});
+for (const [i, venue] of venues.entries())
+  test(
+    venue.name + " has two independent, price-based stages per repair",
+    () => {
+      const c = fresh(i).career;
+      for (const id of ["floor", "windows", "rugs", "roof"]) {
+        const next = () => roomProjects(c).find((p) => p.id === id);
+        const basic = next();
+        const preview = previewRoom(c, basic);
+        assert.ok(preview[id]);
+        assert.equal(c[id], false);
+        c.coins = basic.cost;
+        assert.ok(buyProject(c, basic));
+        const upgrade = next();
+        assert.ok(upgrade.finish);
+        c.coins = upgrade.cost - 1;
+        assert.equal(buyProject(c, upgrade), false);
+        c.coins++;
+        assert.equal(buyProject(c, basic), false);
+        assert.ok(previewRoom(c, upgrade).finishes.includes(id));
+        assert.ok(!c.finishes.includes(id));
+        const count = repairCount(c);
+        assert.ok(buyProject(c, upgrade));
+        assert.equal(c.coins, 0);
+        assert.equal(repairCount(c), count);
+        assert.ok(next().owned);
+        c.coins = 1000;
+        assert.equal(buyProject(c, upgrade), false);
+      }
+      assert.equal(c.completed, 0);
+      assert.equal(restorationIncome(c), 32);
+      assert.equal(completeShift(c, 0, 0), venue.wage + 32);
+    },
+  );
 
 test("v11 restores structural repairs and optional finishes stay at Penny's", () => {
   const s = fresh(1);
@@ -94,4 +99,30 @@ test("the influencer rewards a finished floor in addition to the basic repair", 
   g.interact(0);
   g.update(t.duration);
   assert.equal(g.bonuses.influencer, 3);
+});
+test("room improvements persist separately in all four restaurants", () => {
+  const s = fresh(3);
+  s.shopping = true;
+  const c = s.career;
+  c.coins = 3000;
+  let previous;
+  for (const i of venues.keys()) {
+    visitVenue(c, i);
+    assert.ok(buyProject(c, roomProjects(c)[0]));
+    if (previous) assert.equal(buyProject(c, previous), false);
+    previous = roomProjects(c)[0];
+    assert.ok(buyProject(c, previous));
+    if (i > 0) {
+      assert.ok(buyProject(c, roomProjects(c)[i]));
+      assert.ok(buyProject(c, roomProjects(c)[i]));
+    }
+  }
+  const restored = decode(encode(s)).career;
+  for (const i of venues.keys()) {
+    visitVenue(restored, i);
+    assert.deepEqual(
+      restored.finishes,
+      i === 0 ? ["roof"] : ["roof", roomProjects(restored)[i].id],
+    );
+  }
 });
