@@ -1,3 +1,4 @@
+import type { Personality } from "./guests.ts";
 import { spots, type Accent, type Equipment } from "./career.ts";
 import type { Dish, Table } from "./game.ts";
 import { seatPosition } from "./departures.ts";
@@ -555,6 +556,211 @@ export function server(x: number, y: number, step: number, time: number) {
     }
 }
 
+// The same motifs appear in the line, at the table and in the guest guide.
+// Keep the guide symbols within 14 × 14 logical pixels, even on a small HUD.
+function briefcase(x: number, y: number) {
+  box(x - 3, y - 5, 6, 5, "#db9753");
+  box(x - 6, y - 3, 12, 9, "#a3472d");
+  r(x - 5, y - 2, 10, 3, "#e28b44");
+  r(x - 5, y + 1, 10, 1, ink);
+  box(x - 2, y, 4, 4, gold);
+}
+function camera(x: number, y: number) {
+  box(x - 4, y - 5, 6, 4, "#e97697");
+  box(x - 7, y - 3, 14, 9, "#444263");
+  r(x - 6, y - 2, 12, 2, "#f992a7");
+  r(x + 4, y - 2, 2, 1, cream);
+  box(x - 4, y - 2, 8, 7, "#ade6e2");
+  box(x - 3, y - 1, 6, 5, "#5654a6");
+  r(x - 2, y, 2, 1, "#fff");
+}
+export function guestIcon(x: number, y: number, kind: Personality) {
+  switch (kind) {
+    case "business":
+      briefcase(x, y);
+      break;
+    case "retired":
+      r(x - 7, y - 3, 14, 2, ink);
+      for (const dx of [-7, 1]) {
+        box(x + dx, y - 3, 6, 7, "#80c5ce");
+        r(x + dx + 1, y - 2, 3, 2, cream);
+        r(x + dx + 1, y, 1, 1, "#fff");
+      }
+      break;
+    case "family":
+      for (const dx of [-7, 1]) box(x + dx, y - 6, 6, 6, "#ffad54");
+      box(x - 6, y - 4, 12, 10, "#dc833d");
+      r(x - 4, y - 4, 8, 2, "#ffb860");
+      r(x - 3, y - 1, 1, 2, ink);
+      r(x + 2, y - 1, 1, 2, ink);
+      r(x - 3, y + 1, 6, 3, cream);
+      r(x - 1, y + 1, 2, 2, ink);
+      break;
+    case "students":
+      box(x - 5, y - 2, 10, 7, "#576cc5");
+      for (let i = 0; i < 4; i++) {
+        r(x - 7 + i * 2, y - 2 - i, 14 - i * 4, 2 + i * 2, ink);
+      }
+      r(x - 5, y - 1, 10, 1, "#918be9");
+      r(x - 3, y - 2, 6, 3, "#918be9");
+      r(x - 1, y - 3, 2, 2, "#b8c5ff");
+      r(x + 5, y, 2, 6, ink);
+      r(x + 5, y, 1, 5, gold);
+      break;
+    case "influencer":
+      camera(x, y);
+      break;
+    case "critic":
+      sprite(
+        x - 7,
+        y - 6,
+        [
+          "......00......",
+          ".....0110.....",
+          ".....0120.....",
+          "....011120....",
+          ".000011120000.",
+          ".012222222220.",
+          "..0122222220..",
+          "...01222220...",
+          "...01222220...",
+          "..0122002220..",
+          "..0100..0020..",
+          "..00......00..",
+        ],
+        [ink, cream, gold],
+      );
+      break;
+    case "regular":
+      sprite(
+        x - 6,
+        y - 5,
+        [
+          ".0000..0000.",
+          "011110011110",
+          "012211111110",
+          "012111111110",
+          "011111111110",
+          ".0111111110.",
+          "..01111110..",
+          "...011110...",
+          "....0110....",
+          ".....00.....",
+        ],
+        [ink, "#ee5366", cream],
+      );
+      break;
+    case "birthday":
+      r(x - 1, y - 7, 2, 7, ink);
+      r(x - 1, y - 6, 2, 2, gold);
+      box(x - 6, y - 2, 12, 8, "#f77c8a");
+      r(x - 5, y - 1, 10, 2, cream);
+      r(x - 5, y + 3, 10, 1, cream);
+      for (const dx of [-5, -1, 3]) r(x + dx, y + 1, 2, 1, cream);
+      r(x - 7, y + 5, 14, 1, ink);
+      break;
+  }
+}
+
+// A regular keeps the same face when a different arrival takes their old ID.
+function guestPalette(id: number, member: number, kind?: Personality) {
+  if (kind === "regular") return palettes[member];
+  const base = palettes[id % palettes.length];
+  if (kind === "retired") return ["#93889a", "#efe3dc", base[2], "#9868aa"];
+  if (kind === "business") return [base[0], base[1], base[2], "#405076"];
+  if (kind === "critic") return [base[0], base[1], base[2], "#624052"];
+  return base;
+}
+
+// Face and profile share their hat silhouettes. The origin tracks the top
+// of the head, so small gestures and step animation carry accessories along.
+function guestStyle(
+  x: number,
+  top: number,
+  kind: Personality,
+  member: number,
+  profile: boolean,
+) {
+  const pupil = top + (profile ? 6 : 9);
+  switch (kind) {
+    case "business":
+      r(x - 4, top - 1, 8, 2, ink);
+      r(x + 1, top - 2, 5, 2, ink);
+      r(x + 2, top - 1, 3, 1, "#996654");
+      if (!profile) {
+        r(x - 3, top + 14, 6, 2, cream);
+        r(x - 2, top + 16, 4, 2, cream);
+        r(x - 1, top + 14, 2, 7, "#ed4952");
+        r(x - 2, top + 18, 4, 2, "#ed4952");
+        briefcase(x - 7, top + 21);
+      } else {
+        r(x + 1, top + 11, 4, 2, cream);
+        r(x + 3, top + 12, 2, 3, "#ed4952");
+      }
+      break;
+    case "retired":
+      box(x - 6, top - 2, 9, 4, "#eee2e4");
+      r(x - 5, top, 10, 2, "#eee2e4");
+      if (profile) r(x - 2, pupil - 1, 5, 1, ink);
+      else r(x - 1, pupil - 1, 2, 1, ink);
+      for (const dx of profile ? [2] : [-6, 1]) {
+        box(x + dx, pupil - 2, 5, 5, "#a5e2e2");
+        r(x + dx + 1, pupil - 1, 1, 2, "#fff");
+        r(x + dx + 2, pupil, 1, 2, ink);
+      }
+      break;
+    case "family":
+      if (member >= 2) {
+        for (const dx of [-7, 2]) box(x + dx, top - 3, 5, 5, "#f2a04b");
+        box(x - 7, top, 14, 5, "#e79146");
+        r(x - 3, top + 2, 1, 1, ink);
+        r(x + 2, top + 2, 1, 1, ink);
+        r(x - 1, top + 2, 2, 2, cream);
+      } else {
+        r(x - 7, top + 2, 14, 2, "#f39c41");
+        box(x - 7, top, 5, 5, gold);
+        r(x - 5, top + 2, 1, 1, "#e45538");
+      }
+      break;
+    case "students":
+      box(x - 6, top - 2, 12, 5, "#556ac5");
+      box(x - 9, top - 1, 18, 3, "#827fe1");
+      r(x - 3, top - 2, 6, 2, "#aaacf9");
+      r(x - 7, top + 1, 1, 6, gold);
+      box(x - 8, top + 5, 3, 5, gold);
+      break;
+    case "influencer":
+      box(x - 7, top - 3, 7, 5, "#f37eab");
+      box(x, top - 3, 7, 5, "#f37eab");
+      box(x - 2, top - 1, 4, 4, "#ffb6b5");
+      r(x - 5, top - 2, 3, 1, cream);
+      if (!profile) camera(x, top + 17);
+      break;
+    case "critic":
+      box(x - 6, top - 4, 12, 7, "#413348");
+      r(x - 5, top - 3, 6, 1, "#81607c");
+      r(x - 6, top, 12, 2, "#ca4254");
+      box(x - 9, top + 2, 18, 3, "#4b3b57");
+      r(x - 5, top, 2, 2, gold);
+      break;
+    case "regular":
+      box(x - 7, top - 2, 14, 6, "#249789");
+      box(x - 8, top + 2, 16, 4, "#6ee2bc");
+      r(x - 5, top - 1, 6, 1, "#8ef6c6");
+      heart(x - 4, top + 2);
+      break;
+    case "birthday":
+      for (let i = 0; i < 5; i++) {
+        r(x - i - 1, top - 7 + i * 2, 2 * i + 2, 2, ink);
+        if (i)
+          r(x - i, top - 7 + i * 2, 2 * i, 2, i % 2 ? "#ef5d87" : "#fff2a1");
+      }
+      r(x - 5, top + 3, 10, 1, ink);
+      box(x - 2, top - 9, 4, 4, gold);
+      break;
+  }
+}
+
 export function person(
   x: number,
   y: number,
@@ -562,8 +768,11 @@ export function person(
   step: number,
   time: number,
   chef = false,
+  personality?: Personality,
+  member = 0,
 ) {
-  const [hair, light, skin, shirt] = palettes[k % 6];
+  const [hair, light, skin, shirt] = guestPalette(k, member, personality);
+  const child = personality === "family" && member >= 2;
   oval(x, y - 3, 19, 5, "#411d304a");
   for (const d of [-1, 1]) {
     const a = x + (d < 0 ? -6 : 1);
@@ -579,6 +788,7 @@ export function person(
     r(x - 2, y - 8, 4, 2, "#e3926b");
   }
   y -= Math.abs(step);
+  if (child) y += 4;
   box(x - 8, y - 25, 16, 14, hair);
   box(x - 9, y - 23, 18, 10, hair);
   r(x - 6, y - 21, 12, 9, skin);
@@ -600,6 +810,8 @@ export function person(
       box(x + i - 5, y - 31 + Math.abs(i) * 0.45, 10, 8, cream);
     r(x - 7, y - 27, 14, 5, "#fffae5");
     r(x - 7, y - 23, 14, 2, "#dbaf8d");
+  } else if (personality) {
+    guestStyle(x, y - 25, personality, member, false);
   } else if (k % 2) {
     box(x - 7, y - 26, 14, 6, shirt);
     box(x - 9, y - 22, 18, 4, shirt);
@@ -658,6 +870,12 @@ export function juiceCounter(occupied: boolean, served: boolean) {
       r(x, 121, 2, 9, "#f35c41");
       box(x + 2, 124, 5, 5, "#fff181");
     }
+}
+function candle(x: number, y: number) {
+  box(x - 2, y - 5, 4, 6, "#74e3de");
+  r(x - 1, y - 3, 2, 1, cream);
+  box(x - 2, y - 8, 4, 4, "#ff8b38");
+  r(x - 1, y - 7, 2, 2, gold);
 }
 function maki(x: number, y: number, filling: string) {
   box(x - 4, y - 4, 8, 9, "#1d4543");
@@ -832,7 +1050,10 @@ export function chef(time: number, prep?: Table) {
     const icing = Math.round(18 * Math.min(1, progress * 1.2));
     for (let i = 0; i < icing; i += 3)
       box(278 + icing - i - 1, 56, 5, 5, cream, "#f68bb1");
-    if (progress > 0.85) box(x - 2, 52, 6, 6, "#ed364c");
+    if (progress > 0.85) {
+      box(x - 2, 52, 6, 6, "#ed364c");
+      if (cooking === "Party cake") candle(x - 7, 57);
+    }
     gripY = 65 - Math.round(10 * reach);
     for (let i = 0; i < 9; i++)
       r(gripX - 2 + i, gripY - 6 + i, 10 - i, 2, i < 3 ? "#ff82a4" : cream);
@@ -852,8 +1073,16 @@ function seatedGuest(t: Table, seat: number, time: number) {
   const { x, y } = seatPosition(t.x, t.y, t.capacity, seat);
   const party = t.party!;
   const k = party.id + seat;
-  const [hair, light, skin, shirt] = palettes[k % palettes.length];
-  const eating = t.phase === "Eating";
+  const kind = party.personality;
+  const [hair, light, skin, shirt] = guestPalette(k, seat, kind);
+  const child = kind === "family" && seat >= 2;
+  const elapsed = t.duration - t.time;
+  const photo =
+    kind === "influencer" &&
+    seat === 0 &&
+    t.phase === "Eating" &&
+    elapsed < 1.5;
+  const eating = t.phase === "Eating" && !photo;
   const reading = t.phase === "Reading";
   const pair = seat >> 1;
   const right = seat % 2 === 1;
@@ -862,7 +1091,8 @@ function seatedGuest(t: Table, seat: number, time: number) {
   const turn = (time + party.id * 0.83 + pair * 1.25) % 4.8;
   const beat = turn % 2.4;
   const myTurn = right ? turn >= 2.4 : turn < 2.4;
-  const speaking = partner && !reading && !eating && myTurn && beat < 1.8;
+  const speaking =
+    partner && !reading && !photo && !eating && myTurn && beat < 1.8;
   const nod =
     beat > 1.3 && beat < 1.8 && !speaking && partner && !eating && !reading;
   const bite = (time + 0.76 * k + pair * 0.35) % (2.8 + 0.12 * (k % 4));
@@ -873,7 +1103,7 @@ function seatedGuest(t: Table, seat: number, time: number) {
   const gesture = speaking ? Math.sin((beat * Math.PI) / 1.8) ** 2 : 0;
   const lean = reading ? 1 : Math.round(lift + gesture);
   const rise = breath(time, k + 1);
-  const head = -19 - rise + (nod || reading ? 1 : 0);
+  const head = (child ? -16 : -19) - rise + (nod || reading ? 1 : 0);
   const mouth = speaking
     ? Math.sin(time * 16) > 0
     : chewing && Math.sin(time * 12) > 0;
@@ -906,21 +1136,24 @@ function seatedGuest(t: Table, seat: number, time: number) {
   r(hx + 4, head + (closed ? 6 : 5), 2, closed ? 1 : 2, ink);
   r(hx + 2, head + 7, 2, 1, "#e77b64");
   r(hx + 5, head + 8, 2, mouth ? 2 : 1, mouth ? ink : "#a14c40");
-  if (k % 2) {
+  if (kind) guestStyle(hx, head, kind, seat, true);
+  else if (k % 2) {
     box(hx - 6, head - 1, 12, 5, shirt);
     box(hx - 8, head + 2, 17, 3, shirt);
     r(hx - 4, head, 4, 1, cream);
   }
   // Raise the forearm from the plate to the mouth, or gesture while talking.
   const handX = Math.round(
-    reading ? 9 : eating ? 10 - 4 * lift : 6 + 4 * gesture,
+    photo ? 10 : reading ? 9 : eating ? 10 - 4 * lift : 6 + 4 * gesture,
   );
   const handY = Math.round(
-    reading
-      ? -6
-      : eating
-        ? -6 - lift - 3 * Math.sin(lift * Math.PI)
-        : -5 - 4 * gesture,
+    photo
+      ? -7 - 6 * Math.sin((elapsed * Math.PI) / 1.5)
+      : reading
+        ? -6
+        : eating
+          ? -6 - lift - 3 * Math.sin(lift * Math.PI)
+          : -5 - 4 * gesture,
   );
   const elbow = -4 - rise;
   for (const edge of [true, false]) {
@@ -936,7 +1169,15 @@ function seatedGuest(t: Table, seat: number, time: number) {
   }
   box(-4, -9 - rise, 6, 7, shirt);
   r(-2, -8 - rise, 2, 2, "#ffffff55");
-  if (eating) {
+  if (kind === "business" && seat === 0) briefcase(-8, -2);
+  if (photo) {
+    camera(handX + 1, handY - 2);
+    // A single short glint at the top of the lift.
+    if (elapsed > 0.65 && elapsed < 0.92) {
+      r(handX + 8, handY - 9, 7, 1, cream);
+      r(handX + 11, handY - 12, 1, 7, cream);
+    }
+  } else if (eating) {
     // The spoon angles up as the diner brings a bite to their lips.
     const tipX = Math.round(15 - 6 * lift);
     const tipY = Math.round(
@@ -951,7 +1192,11 @@ function seatedGuest(t: Table, seat: number, time: number) {
     }
     if (bite < 1.05) {
       const color =
-        t.dish === "Salad" ? "#8ccc50" : t.dish === "Cake" ? "#ff86ae" : gold;
+        t.dish === "Salad"
+          ? "#8ccc50"
+          : t.dish === "Cake" || t.dish === "Party cake"
+            ? "#ff86ae"
+            : gold;
       box(tipX - 1, tipY - 2, 4, 4, color);
     }
   } else if (reading) {
@@ -1097,6 +1342,7 @@ export function serviceIcon(x: number, y: number, kind: ServiceIcon) {
         [ink, "#2cab53", "#b0ec52", "#ff5037", white, "#449bc4"],
       );
       break;
+    case "Party cake":
     case "Cake":
       sprite(
         x - 8,
@@ -1118,6 +1364,7 @@ export function serviceIcon(x: number, y: number, kind: ServiceIcon) {
         ],
         [ink, pine, "#e12138", white, "#ff91bd", "#b73366"],
       );
+      if (kind === "Party cake") candle(x - 4, y);
       break;
     case "Soup":
       // Steam over a handled red crock.

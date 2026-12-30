@@ -5,10 +5,34 @@ import { beginTour } from "./tour.ts";
 
 // Optional shortcuts for preview builds. Play entirely in memory, even on pagehide.
 export function playtest(name: string | null) {
-  if (name === "rush" || name === "workshop") {
+  if (name === "guests") {
+    const s = fresh(1);
+    const c = s.career;
+    Object.assign(c, {
+      completed: 6,
+      tables: 4,
+      reader: true,
+      stove: true,
+      coffee: true,
+      bar: true,
+      roof: true,
+      floor: true,
+      rugs: true,
+      decor: true,
+      loyalty: 1,
+    });
+    for (let i = 0; i < c.completed; i++)
+      c.scores[i] = venues[1].shifts[i].goal;
+    s.game = new Game(6, c);
+    // Full House naturally casts all eight types. Gather the first four
+    // before opening so the player can compare their needs without a timer.
+    for (let i = 1; i < 4; i++) s.game.arrive();
+    return s;
+  }
+  if (name === "rush" || name === "workshop" || name === "bonus") {
     const s = fresh();
     const c = s.career;
-    const final = name === "rush";
+    const final = name !== "workshop";
     Object.assign(c, {
       tables: final ? 6 : 3,
       completed: final ? 9 : 5,
@@ -24,7 +48,9 @@ export function playtest(name: string | null) {
     for (let i = 0; i < c.completed; i++)
       c.scores[i] = venues[0].shifts[i].goal;
     s.shopping = !final;
+    if (name === "bonus") c.loyalty = 1;
     s.game = new Game(c.completed, c);
+    if (name === "bonus") s.game.set(s.game.tables[0], "Pay");
     return s;
   }
   if (name === "restore") {

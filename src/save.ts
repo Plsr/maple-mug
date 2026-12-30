@@ -11,13 +11,16 @@ import {
 } from "./career.ts";
 import { Game, menu, maxStops } from "./game.ts";
 import { Departures } from "./departures.ts";
+import { personalities } from "./guests.ts";
 
 export const saveKey = "maple-mug.save";
-const version = 9;
+const version = 11;
 // The diner can grow to six stools. Validate the specific room after parsing.
 const maxPlaces = 6;
 const maxShifts = Math.max(...venues.map((v) => v.shifts.length));
 const count = z.int().nonnegative();
+const loyalty = count.max(3).default(0);
+const personality = z.enum(personalities).optional();
 const index = count.max(maxPlaces - 1);
 const dish = z.enum(menu);
 const point = z.object({ x: z.number(), y: z.number() });
@@ -25,12 +28,14 @@ const party = z.object({
   id: count,
   size: z.int().min(1).max(4),
   fast: z.boolean(),
+  personality,
+  lowest: z.number().min(0).max(100).optional(),
   patience: z.number(),
   tipCap: z.number().min(0).max(100).optional(),
 });
 const table = point.extend({
   capacity: z.union([z.literal(1), z.literal(2), z.literal(4)]),
-  course: z.int().min(1).max(3).optional(),
+  course: z.int().min(1).max(4).optional(),
   phase: z.enum([
     "Empty",
     "Walking",
@@ -77,6 +82,8 @@ const stop = z.union([
 // equipment, rules and object references from the current release.
 const run = z.object({
   level: count.max(maxShifts - 1),
+  loyalty,
+  bonuses: z.partialRecord(z.enum(personalities), count).default({}),
   line: z.array(party).max(4),
   tables: z.array(table).min(4).max(maxPlaces),
   selected: party.optional(),
@@ -108,6 +115,8 @@ const run = z.object({
 });
 const walker = point.extend({
   id: count,
+  personality,
+  member: count.max(3).optional(),
   aisle: z.number(),
   exit: z.number(),
   distance: z.number(),
@@ -128,6 +137,7 @@ const careerSchema = z.object({
   layout: z.array(z.enum(styles).nullable()).length(spots.length),
 });
 const progress = careerSchema.omit({ coins: true }).extend({
+  loyalty,
   tables: z.int().min(1).max(maxPlaces),
   completed: count.max(maxShifts),
   scores: z.array(count).max(maxShifts),
@@ -149,6 +159,7 @@ const schema = z.object({
       level: count.max(maxShifts - 1).optional(),
       score: count,
       tips: count,
+      bonusTotal: count.optional(),
       earned: count,
       served: count,
       cups: count,
@@ -354,6 +365,11 @@ function migrateCafe(data: unknown): unknown {
 function migrate(raw: unknown) {
   const data = migrateCafe(raw);
   if (!data || typeof data !== "object" || !("version" in data)) return data;
+  // Old payments stay in the tip total. Only new ones have an itemized bonus.
+  if (data.version === 10) return { ...data, version };
+  // Keep the original guests and their fast flags mid-shift. Loyalty starts
+  // at zero in every venue. Future arrivals use the current guest rules.
+  if (data.version === 9) return { ...data, version };
   if (data.version === 8) {
     const legacy = schema.extend({ version: z.literal(8) }).parse(data);
     const { career } = legacy;
@@ -461,7 +477,7 @@ export function decode(raw: string): Session {
         (t, i) =>
           (t.phase === "Empty") !== !t.party ||
           (t.party && !game.open(i)) ||
-          (t.course ?? 1) > (game.shift.courses ?? 1) ||
+          (t.course ?? 1) > game.courseCount(t) ||
           t.capacity !== game.tables[i].capacity,
       ) ||
       saved.kitchen.some((i) => !saved.tables[i]?.party) ||

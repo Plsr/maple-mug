@@ -13,6 +13,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "check": "node tests/browser.mjs",
+    "check:guests": "node tests/guests.mjs",
     "check:career": "node tests/district.mjs"
   },
   "keywords": [],
