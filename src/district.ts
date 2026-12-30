@@ -1,3 +1,4 @@
+import { reputation } from "./reviews.ts";
 import {
   type Career,
   canBuyVenue,
@@ -330,6 +331,9 @@ export function district(
     "right",
   );
   text(desc, 18, 194, 13, ink, "left");
+  const average = owned && reputation(owned.journal);
+  if (average)
+    text("Reputation " + average + "/5", 461, 194, 12, pine, "right");
   const ready = index === 0 || all[index - 1].finished;
   const detail = owned
     ? stats.stars +

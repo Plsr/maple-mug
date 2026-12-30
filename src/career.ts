@@ -1,3 +1,4 @@
+import type { Report } from "./reviews.ts";
 export const menu = [
   "Burger",
   "Pizza",
@@ -384,6 +385,7 @@ function newVenue(venue: number) {
   return {
     completed: 0,
     loyalty: 0,
+    journal: [] as Report[],
     scores: venues[venue].shifts.map(() => 0),
     tables: venues[venue].shifts[0].tables,
     reader: false,

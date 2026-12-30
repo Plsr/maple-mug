@@ -14,6 +14,7 @@
     "build": "tsc --noEmit && vite build",
     "check": "node tests/browser.mjs",
     "check:guests": "node tests/guests.mjs",
+    "check:reviews": "node tests/reviews.mjs",
     "check:career": "node tests/district.mjs"
   },
   "keywords": [],
