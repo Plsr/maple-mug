@@ -127,7 +127,7 @@ These ideas can be explored independently. The priority order follows the origin
 
 ### Guests and reputation
 
-Give each guest a readable silhouette and a small cue for their needs. Mix a few types at a time so players can learn whom to prioritize.
+The [guest guide](../README.md#meet-the-guests) covers the eight playable personalities. Try them together in Full House with `?demo=guests` on a preview build.
 
 | Guest | Behavior and decision |
 | --- | --- |
@@ -136,7 +136,7 @@ Give each guest a readable silhouette and a small cue for their needs. Mix a few
 | Family | Restless children and extra dishes make cleanup timing important. |
 | Students | Groups with modest tips reward efficient service chains. |
 | Influencer | Takes photos before eating and values the room’s appearance. |
-| Food critic | Judges the whole visit, from waiting time to cleanup. |
+| Food critic | Judges the whole visit, from waiting time through payment. |
 | Regular | Returns across shifts and remembers good service. |
 | Birthday party | Requests cake after dinner. Leave time for an extra course. |
 

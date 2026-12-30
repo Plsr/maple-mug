@@ -1,3 +1,5 @@
+import { guestGuide } from "./guestGuide.ts";
+import { profiles, type Personality } from "./guests.ts";
 import { district, rating, type DistrictView } from "./district.ts";
 import { standing, beginTour, finishLeg, tourUnlocked } from "./tour.ts";
 import { LocalSave, fresh } from "./save.ts";
@@ -42,6 +44,7 @@ import {
   plant,
   table,
   person,
+  guestIcon,
   server,
   chef,
   accent,
@@ -70,6 +73,9 @@ let {
   muted,
   music: musicEnabled,
 } = demo ?? storage.load();
+let guestIntro =
+  !!demo && new URLSearchParams(location.search).get("demo") === "guests";
+let guide = guestIntro;
 let paused = (g.started && !g.done) || !!storage.problem,
   help = false,
   deleting = false;
@@ -100,6 +106,7 @@ function launchTour() {
   if (tour) start();
 }
 function settleShift() {
+  career.loyalty = g.loyalty;
   if (tour) {
     const total = tour.score + g.score;
     const record = total > career.tourBest;
@@ -119,6 +126,7 @@ function settleShift() {
     earned,
     cups: g.cups,
     tips: g.tips,
+    bonusTotal: g.bonusTotal,
     score: g.score,
     served: g.served,
   };
@@ -227,6 +235,78 @@ type FloatLabel = {
 };
 let floats: FloatLabel[] = [];
 
+type BonusLabel = {
+  kind: Personality;
+  amount: number;
+  detail: string;
+  x: number;
+  y: number;
+  life: number;
+};
+let bonuses: BonusLabel[] = [];
+
+function showBonus(t: Table, amount: number) {
+  const kind = t.party?.personality ?? "business";
+  const details: Partial<Record<Personality, string>> = {
+    regular: "Loyalty " + g.loyalty + "/3   •   Next visit +" + g.loyalty * 5,
+    business: "Double base tip",
+    birthday: "Cake served",
+    influencer: amount ? "Room and décor" : "Improve the room",
+    critic: amount ? "Patience stayed at 60+" : "Patience fell below 60",
+    students: amount ? "Payment combo" : "Chain payments to earn +12",
+  };
+  // Stools share a narrow aisle. Slide earlier notices aside for the latest.
+  const x = Math.min(401, t.x);
+  const y = g.counter ? 226 : t.y + 16;
+  if (g.counter) {
+    const slots = [x - 154, x + 154, x - 308, x + 308].filter(
+      (px) => px >= 79 && px <= 401,
+    );
+    bonuses = bonuses.slice(-slots.length);
+    bonuses.forEach((b, i) => {
+      b.x = slots[i];
+    });
+  }
+  bonuses.push({ kind, amount, detail: details[kind] ?? "", x, y, life: 2.6 });
+}
+
+function drawBonus({ kind, amount, detail, x, y, life }: BonusLabel) {
+  const age = 2.6 - life;
+  const cy = Math.round(y + 5 * Math.max(0, 1 - age * 4) ** 2);
+  c.save();
+  c.globalAlpha = Math.min(1, life * 3);
+  panel(x - 74, cy - 14, 148, 28, pine, "#123836");
+  box(x - 72, cy - 12, 144, 13, amount ? gold : cream);
+  guestIcon(x - 63, cy - 6, kind);
+  text(
+    kind === "business" ? "Business" : profiles[kind].name,
+    x - 53,
+    cy - 6,
+    13,
+    ink,
+    "left",
+  );
+  text(
+    amount ? "+" + amount + " bonus tips" : "No bonus",
+    x + 68,
+    cy - 6,
+    13,
+    ink,
+    "right",
+  );
+  text(detail, x, cy + 7, 12, cream);
+  if (amount && age < 0.65) {
+    for (const side of [-1, 1]) {
+      const px = x + side * (64 + age * 18),
+        py = cy - 10 - age * 15;
+      r(px - 3, py, 7, 1, gold);
+      r(px, py - 3, 1, 7, gold);
+      r(px - 1, py - 1, 3, 3, cream);
+    }
+  }
+  c.restore();
+}
+
 function patiencePopup({ s, x, y, life }: FloatLabel) {
   const age = 1 - life;
   const rise = 1 - (1 - age) ** 3;
@@ -267,7 +347,11 @@ function connectGame() {
   // A selection from an older save has no live pointer to release it.
   g.selected = undefined;
   drag = undefined;
-  g.onPayment = (t) => departures.leave(t);
+  bonuses = [];
+  g.onPayment = (t, bonus) => {
+    departures.leave(t);
+    if (bonus !== undefined) showBonus(t, bonus);
+  };
 
   floats = [];
   g.feedback = (s, x, y, kind) => {
@@ -351,6 +435,11 @@ function bindInput(canvas: HTMLCanvasElement) {
     const { x, y } = position(e);
     const seat = dropTarget(x, y, party);
     if (seat === undefined) {
+      if (party.personality && at(x, y)?.action === party) {
+        const { name, detail } = profiles[party.personality];
+        g.message(name + " • " + detail);
+        return;
+      }
       g.message(
         g.tables.some((_, i) => g.fits(i, party)) || (career.bar && !g.atBar)
           ? "Drag guests to a highlighted spot"
@@ -397,7 +486,16 @@ function drawDrag(time: number) {
     valid ? "#85c862" : "#dda567",
   );
   for (let i = 0; i < party.size; i++)
-    person(cx - w / 2 + 10 + i * 12, cy + 8, party.id + i, 0, time);
+    person(
+      cx - w / 2 + 10 + i * 12,
+      cy + 8,
+      party.id + i,
+      0,
+      time,
+      false,
+      party.personality,
+      i,
+    );
   text("×" + party.size, cx + w / 2 - 11, cy, 13);
   arrow(cx, cy + 14);
 }
@@ -567,6 +665,10 @@ function hud() {
 function hint() {
   if (drag) {
     const party = drag.party;
+    if (party.personality) {
+      const guest = profiles[party.personality];
+      return guest.name + " • " + guest.hint + " • Drop at a highlighted spot";
+    }
     if (career.bar && !g.atBar)
       return "Drop at a highlighted table or the juice bar";
     return g.tables.some((_, i) => g.fits(i, party))
@@ -708,6 +810,9 @@ function counterSpot(t: Table, i: number, time: number, planned: Game) {
       p.id,
       Math.round(Math.sin(time * 14)),
       seconds,
+      false,
+      p.personality,
+      0,
     );
   }
   if (g.target === i) highlight(x - 27, 129, 54, 71);
@@ -745,7 +850,8 @@ function counterSpot(t: Table, i: number, time: number, planned: Game) {
     text(String(i + 1), x - 19, 129, 11, cream);
     serviceIcon(x, 128, food ? t.dish! : icon);
     text(title, x, 139, title.length > 10 ? 10 : 11, live ? ink : cream);
-    if (p.fast) text("!", x + 18, 129, 14, live ? ink : gold);
+    if (p.personality) guestIcon(x + 18, 129, p.personality);
+    else if (p.fast) text("!", x + 18, 129, 14, live ? ink : gold);
     if (t.time > 0) bar(x - 19, 145, 38, 1 - t.time / t.duration, "#91cd65");
     if (phase === "Eating" && t.dish) serviceIcon(x, 162, t.dish);
     if (phase === "Clear" || phase === "Clearing")
@@ -788,6 +894,9 @@ function dining(t: Table, i: number, time: number, planned: Game) {
           p.id + j,
           Math.round(Math.sin(time * 14)),
           time / g.pace,
+          false,
+          p.personality,
+          j,
         );
       }
     }
@@ -820,19 +929,37 @@ function dining(t: Table, i: number, time: number, planned: Game) {
       y - 26,
       foodPhase && dish && action !== "Coffee" ? dish : icon,
       serving
-        ? "Serve " + dish
+        ? dish === "Party cake"
+          ? "Serve cake"
+          : "Serve " + dish
         : phase === "Clear" && !paid
-          ? "Next course"
-          : label,
+          ? p.personality === "birthday" && (t.course ?? 1) === g.courses
+            ? "Cake next"
+            : "Next course"
+          : phase === "Eating" &&
+              p.personality === "influencer" &&
+              t.duration - t.time < 1.5
+            ? "Photo"
+            : label,
       actionable,
       i + 1,
     );
     if (queued) badge(x, y + 3, "On route", false, 42);
     else if (blocked && !drag) badge(x, y + 3, "Tray full", false, 42);
     if (!paid) {
-      if (g.courses > 1)
-        badge(x - 44, y + 17, (t.course ?? 1) + "/" + g.courses, true, 25);
+      if (g.courseCount(t) > 1)
+        badge(
+          x - 44,
+          y + 17,
+          (t.course ?? 1) + "/" + g.courseCount(t),
+          true,
+          25,
+        );
       patience(x, y + 16, p.patience);
+      if (p.personality) {
+        panel(x - 66, y - 35, 18, 18, cream, "#c68b57");
+        guestIcon(x - 57, y - 26, p.personality);
+      }
       if (p.fast) badge(x + 54, y - 26, "!", true, 12);
     }
     if (t.time > 0) bar(x - 20, y - 16, 40, 1 - t.time / t.duration, "#91cd65");
@@ -954,7 +1081,16 @@ function drawBar(time: number) {
   const active = !!drag && !party;
   if (party) {
     for (let i = 0; i < party.size; i++)
-      person(443 + (i - (party.size - 1) / 2) * 13, 142, party.id + i, 0, time);
+      person(
+        443 + (i - (party.size - 1) / 2) * 13,
+        142,
+        party.id + i,
+        0,
+        time,
+        false,
+        party.personality,
+        i,
+      );
     patience(444, 111, party.patience);
   }
   juiceCounter(!!party, g.lemonade);
@@ -980,6 +1116,21 @@ function drawBar(time: number) {
 }
 function draw(time: number) {
   buttons.length = 0;
+  if (guide) {
+    guestGuide(g, guestIntro, time / g.pace);
+    button(
+      349,
+      233,
+      103,
+      guestIntro ? "Start shift" : "Back to shift",
+      () => {
+        guide = false;
+        guestIntro = false;
+      },
+      true,
+    );
+    return;
+  }
   if (view) {
     district(
       career,
@@ -1062,22 +1213,27 @@ function draw(time: number) {
     g.tables.find((t) => t.phase === "Cooking"),
   );
   if (career.bar) drawBar(seconds);
+  button(7, 56, 71, "Guests  ?", () => (guide = true));
   g.line.forEach((p, i) => {
     const y = 101 + i * 42;
     if (!g.counter && (drag ? p === drag.party : !g.started))
       highlight(10, y - 20, 65, 39);
     for (let j = 0; j < p.size; j++)
       person(
-        34 + (j - (p.size - 1) / 2) * (p.size > 2 ? 9 : 14),
+        29 + (j - (p.size - 1) / 2) * (p.size > 2 ? 8 : 14),
         y + 10 - (j % 2) * 2,
         p.id + j,
         0,
         seconds,
+        false,
+        p.personality,
+        j,
       );
     const selected = drag?.party === p;
-    badge(61, y - 4, "×" + p.size, p.fast || selected, 22);
+    badge(63, y + 5, "×" + p.size, p.fast || selected, 21);
+    if (p.personality) guestIcon(63, y - 10, p.personality);
 
-    if (p.fast) text("!", 18, y - 5, 16, gold);
+    if (p.fast) text("!", 13, y - 12, 14, gold);
     patience(40, y + 11, p.patience);
     if (!g.counter) hit(5, y - 21, 75, 42, p);
   });
@@ -1093,6 +1249,9 @@ function draw(time: number) {
       guest.id,
       Math.round(Math.sin(guest.distance / 6)),
       seconds,
+      false,
+      guest.personality,
+      guest.member,
     );
   }
   const { x, y } = g.server;
@@ -1119,6 +1278,7 @@ function draw(time: number) {
     text(f.s, f.x, yy + 1, 14, ink);
     text(f.s, f.x, yy, 14, "#ffff94");
   }
+  bonuses.forEach(drawBonus);
   hud();
   panel(3, 248, 474, 20, pine, "#183b3b");
   if (g.stops.length) queueBar();
@@ -1142,9 +1302,11 @@ function draw(time: number) {
       panel(170, 211, 193, 35, pine, "#133535");
       text("Counter service", 266, 220, 14, gold);
       text(
-        g.tables[0].phase === "Walking"
-          ? "Guests walk to a free stool."
-          : "Tap Take order, then tap Kitchen.",
+        g.tables[0].phase === "Pay"
+          ? "Tap Take payment for a loyalty bonus."
+          : g.tables[0].phase === "Walking"
+            ? "Guests walk to a free stool."
+            : "Tap Take order, then tap Kitchen.",
         266,
         235,
         12,
@@ -1551,6 +1713,9 @@ function shop() {
         receipt.score +
         "   •   Tips " +
         receipt.tips +
+        (receipt.bonusTotal !== undefined
+          ? " (incl. " + receipt.bonusTotal + " bonus)"
+          : "") +
         (receipt.cups ? "   •   Cups " + receipt.cups : "") +
         "   •   Earned " +
         receipt.earned,
@@ -1786,8 +1951,9 @@ class Cafe extends Phaser.Scene {
     bindInput(this.game.canvas);
     this.events.on("update", (_ms: number, delta: number) => {
       const dt = Math.min(0.05, delta / 1000) * g.pace;
-      if (view) animationTime += dt / g.pace;
+      if (view || guide) animationTime += dt / g.pace;
       if (
+        !guide &&
         !view &&
         !tourIntro &&
         !paused &&
@@ -1801,6 +1967,7 @@ class Cafe extends Phaser.Scene {
         g.update(dt);
         if (drag && !g.line.includes(drag.party) && g.atBar !== drag.party)
           drag = undefined;
+        bonuses = bonuses.filter((b) => (b.life -= dt / g.pace) > 0);
         floats = floats.filter((f) => (f.life -= dt) > 0);
         sinceSave += delta;
         if (g.done && !departures.walkers.length && g.score >= g.shift.goal) {
