@@ -4,14 +4,14 @@
 
 ## Feature status
 
-**1 complete · 2 partial · 7 planned** across the ten original priorities. The order below follows the original brainstorm. The [restaurant release order](#eight-releases-one-at-a-time) is separate.
+**2 complete · 2 partial · 6 planned** across the ten original priorities. The order below follows the original brainstorm. The [restaurant release order](#eight-releases-one-at-a-time) is separate.
 
 | Priority | Feature | Status | Shipped or remaining work | Impact | Effort |
 | --- | --- | --- | --- | --- | --- |
 | 1 | Guest personalities | Complete | All eight types, guide, loyalty and bonus feedback shipped in [#27](https://github.com/Plsr/maple-mug/pull/27). | Very high | Medium |
 | 2 | Tiered upgrades | Partial | Two-stage room projects shipped in [#28](https://github.com/Plsr/maple-mug/pull/28). [Equipment tiers and portable skills](#upgrade-paths) remain. | Very high | Medium |
 | 3 | Special shifts and events | Planned | Add [event-specific rules and surprises](#special-shifts-and-surprises) beyond the existing rushes and multi-course shifts. | Very high | Medium |
-| 4 | Reputation and reviews | Planned | Turn service history into [venue ratings and written reviews](#guests-and-reputation). | High | Medium |
+| 4 | Reputation and reviews | Complete | Each restaurant has [guest reviews and a five-shift rating](../README.md#reputation-and-reviews). | High | Medium |
 | 5 | Interior customization | Partial | Projects, furnishings and room comparisons are live. [Style choices, naming and a photo album](#making-a-room-your-own) remain. | High | High |
 | 6 | Endless mode | Planned | Add [escalating waves and temporary perks](#endgame). | Very high | Medium |
 | 7 | Staff | Planned | Let players [hire and assign helpers](#staff-and-ownership). | Very high | High |
@@ -144,11 +144,11 @@ Grow from two dining tables to four, including one reservable booth. Serve seafo
 | Regular | Returns across shifts and remembers good service. |
 | Birthday party | Requests cake after dinner. Leave time for an extra course. |
 
-#### Planned reputation and reviews
+#### Reputation and reviews
 
-Give each venue a one-to-five-star reputation based on speed, satisfaction, cleanliness, décor and walkouts. Keep it distinct from the three stars earned for a shift score. Higher reputation could attract wealthier guests and unlock menu items, events and upgrades.
+**Complete.** Guests comment on real service events and the state of the room. Each review includes one practical tip. The [review board](../README.md#reputation-and-reviews) keeps the last five finished shifts per venue. Try `?demo=reviews` on a preview build.
 
-Use actual shift events to write short reviews. A regular might praise a timely refill. A walkout might mention the wait and a blocked table. Show one action that could have changed the outcome.
+**Future idea.** Higher reputation could attract wealthier guests or unlock menu items, events and upgrades. The current rating has no effect on progression.
 
 ### Upgrade paths
 

@@ -1,3 +1,4 @@
+import { paidReview, walkout } from "./reviews.ts";
 import { fresh } from "./save.ts";
 import { roomProjects, venues, visitVenue, completeShift } from "./career.ts";
 import { Game } from "./game.ts";
@@ -5,6 +6,47 @@ import { beginTour } from "./tour.ts";
 
 // Optional shortcuts for preview builds. Play entirely in memory, even on pagehide.
 export function playtest(name: string | null) {
+  if (name === "reviews") {
+    const s = fresh();
+    const c = s.career;
+    Object.assign(c, {
+      tables: 2,
+      completed: 1,
+      roof: true,
+      windows: true,
+      loyalty: 1,
+    });
+    c.scores[0] = venues[0].shifts[0].goal;
+    const g = (s.game = new Game(1, c));
+    const regular = g.tables[0].party!;
+    g.reviews = [
+      paidReview({ ...regular, patience: 96, wait: 3 }, c, 1),
+      walkout({ id: 1, size: 1, fast: false, patience: 0, blocked: 7 }, false),
+      paidReview(
+        {
+          id: 2,
+          size: 1,
+          fast: false,
+          patience: 84,
+          personality: "influencer",
+          wait: 8,
+        },
+        c,
+        1,
+      ),
+    ];
+    Object.assign(g, {
+      arrivals: 4,
+      served: 2,
+      lost: 1,
+      tips: 58,
+      score: 260,
+      bonuses: { influencer: 4 },
+    });
+    g.tables[0].party = { id: 3, size: 1, fast: false, patience: 94, wait: 3 };
+    g.set(g.tables[0], "Pay");
+    return s;
+  }
   if (name === "guests") {
     const s = fresh(1);
     const c = s.career;

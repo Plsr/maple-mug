@@ -1,0 +1,98 @@
+import { playtest } from "../src/playtest.ts";
+import { chromium } from "playwright";
+import assert from "node:assert/strict";
+import { encode, saveKey } from "../src/save.ts";
+
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
+const errors = [];
+const url = process.env.GAME_URL ?? "http://127.0.0.1:5173/";
+const out = process.env.SHOTS ?? "/tmp";
+const page = await browser.newPage({
+  viewport: { width: 960, height: 540 },
+  hasTouch: true,
+});
+page.on("pageerror", (e) => errors.push(e.message));
+await page.addInitScript((key) => {
+  if (sessionStorage.seed) {
+    localStorage.setItem(key, sessionStorage.seed);
+    sessionStorage.removeItem("seed");
+  }
+  const draw = CanvasRenderingContext2D.prototype.fillText;
+  window.drawn = new Map();
+  CanvasRenderingContext2D.prototype.fillText = function (s, ...args) {
+    window.drawn.set(s, performance.now());
+    return draw.call(this, s, ...args);
+  };
+}, saveKey);
+async function see(label) {
+  console.log(label);
+  await page.waitForFunction(
+    (t) => performance.now() - window.drawn.get(t) < 350,
+    label,
+    { timeout: 45000 },
+  );
+}
+const shot = (label) => page.screenshot({ path: out + "/" + label + ".png" });
+async function load(s, label) {
+  await page.evaluate((raw) => (sessionStorage.seed = raw), encode(s));
+  await page.reload();
+  await see(label);
+}
+const read = () =>
+  page.evaluate((k) => JSON.parse(localStorage.getItem(k)), saveKey);
+async function tap(x, y) {
+  await page.evaluate(() => window.drawn.clear());
+  await page.touchscreen.tap(x * 2, y * 2);
+  await page.waitForTimeout(140);
+}
+async function checkout() {
+  await see("Take payment");
+  await tap(138, 135);
+  await see("Clear spot");
+  await tap(138, 135);
+  await see("Clearing");
+  await tap(410, 49);
+  await see("Upgrades");
+  await shot("shop");
+  await see("Reviews   3.3/5");
+  await tap(351, 65);
+  await see("Older");
+  await shot("board");
+  await tap(203, 243);
+  await see("Newer");
+  await tap(287, 243);
+  await see("Every party gets a vote");
+  await shot("scoring");
+  await tap(391, 243);
+  await see("Newer");
+  await tap(391, 243);
+  await see("Upgrades");
+  await tap(107, 232);
+  await see("Reputation 3.3/5");
+  await shot("map");
+}
+try {
+  await page.goto(url + "?demo=reviews");
+  await see("Try checkout");
+  await shot("sample");
+  await tap(390, 243);
+  await checkout();
+  assert.equal(await read(), null);
+  await page.goto(url);
+  await see("Take order");
+  await load(playtest("reviews"), "Take payment");
+  await checkout();
+  assert.equal((await read()).career.journal[0].reviews.length, 4);
+  await page.reload();
+  await see("Reviews   3.3/5");
+  assert.deepEqual(errors, []);
+} catch (e) {
+  await shot("failure");
+  console.log(
+    errors,
+    await page.evaluate(() => [...window.drawn.keys()].slice(-30)),
+  );
+  throw e;
+} finally {
+  await browser.close();
+}

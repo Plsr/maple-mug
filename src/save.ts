@@ -1,3 +1,4 @@
+import { comments, historyLimit } from "./reviews.ts";
 import { z } from "zod";
 import {
   spots,
@@ -14,7 +15,7 @@ import { Departures } from "./departures.ts";
 import { personalities } from "./guests.ts";
 
 export const saveKey = "maple-mug.save";
-const version = 12;
+const version = 13;
 // The diner can grow to six stools. Validate the specific room after parsing.
 const maxPlaces = 6;
 const maxShifts = Math.max(...venues.map((v) => v.shifts.length));
@@ -24,7 +25,20 @@ const personality = z.enum(personalities).optional();
 const index = count.max(maxPlaces - 1);
 const dish = z.enum(menu);
 const point = z.object({ x: z.number(), y: z.number() });
+const reviews = z
+  .array(
+    z.object({
+      id: count,
+      personality,
+      stars: z.int().min(1).max(5),
+      reason: z.enum(Object.keys(comments) as (keyof typeof comments)[]),
+    }),
+  )
+  .max(Math.max(...venues.flatMap((v) => v.shifts.map((s) => s.sizes.length))));
 const party = z.object({
+  wait: z.number().nonnegative().optional(),
+  blocked: z.number().nonnegative().optional(),
+  hadDrink: z.boolean().optional(),
   id: count,
   size: z.int().min(1).max(4),
   fast: z.boolean(),
@@ -81,6 +95,7 @@ const stop = z.union([
 // Only these fields may be restored onto a fresh simulation. Rebuild callbacks,
 // equipment, rules and object references from the current release.
 const run = z.object({
+  reviews: reviews.default([]),
   level: count.max(maxShifts - 1),
   loyalty,
   bonuses: z.partialRecord(z.enum(personalities), count).default({}),
@@ -137,6 +152,12 @@ const careerSchema = z.object({
   layout: z.array(z.enum(styles).nullable()).length(spots.length),
 });
 const progress = careerSchema.omit({ coins: true }).extend({
+  journal: z
+    .array(
+      z.object({ level: count.max(maxShifts - 1), reviews: reviews.min(1) }),
+    )
+    .max(historyLimit)
+    .default([]),
   finishes: z
     .array(z.enum(["floor", "roof", "windows", "rugs"]))
     .max(4)
@@ -369,6 +390,7 @@ function migrateCafe(data: unknown): unknown {
 function migrate(raw: unknown) {
   const data = migrateCafe(raw);
   if (!data || typeof data !== "object" || !("version" in data)) return data;
+  if (data.version === 12) return { ...data, version };
   // Preserve all v11 repairs. Each venue defaults to no optional finishes.
   if (data.version === 11) return { ...data, version };
   // Old payments stay in the tip total. Only new ones have an itemized bonus.

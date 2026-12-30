@@ -1,3 +1,4 @@
+import { paidReview, walkout, type Review } from "./reviews.ts";
 import { guestFor, type Personality } from "./guests.ts";
 import {
   coffeeRefillSeconds,
@@ -13,7 +14,10 @@ import {
 export const stations = { Kitchen: 264, Sink: 409, Coffee: 120 };
 type Station = keyof typeof stations;
 type Point = { x: number; y: number };
-type Party = {
+export type Party = {
+  wait?: number;
+  blocked?: number;
+  hadDrink?: boolean;
   id: number;
   size: number;
   fast: boolean;
@@ -86,6 +90,7 @@ export class Game {
   elapsed = 0;
   arrivals = 0;
   served = 0;
+  reviews: Review[] = [];
   lost = 0;
   missed = 0;
   score = 0;
@@ -230,6 +235,7 @@ export class Game {
     const id = this.arrivals++;
     if (this.line.length === 4) {
       this.missed++;
+      this.reviews.push({ id, stars: 1, reason: "full" });
       this.message("Line full • A party left");
       return;
     }
@@ -284,6 +290,7 @@ export class Game {
     const gain = Math.min(35, 100 - this.atBar.patience);
     this.atBar.patience += gain;
     this.lemonade = true;
+    this.atBar.hadDrink = true;
     this.feedback(gain < 1 ? "Cheers!" : "+" + Math.round(gain), 443, 115);
     this.message("Lemonade • Patience now falls half as fast");
   }
@@ -665,6 +672,9 @@ export class Game {
       points += p.size * 35 + tip;
       this.tips += tip;
       this.served++;
+      this.reviews.push(
+        paidReview(p, this.equipment, this.courseCount(t), bonus),
+      );
       this.onPayment(t, bonus);
       this.set(t, "Clear");
     }
@@ -704,12 +714,17 @@ export class Game {
                 ? 1.35
                 : 1),
     );
-    if (p.personality === "critic" || p.personality === "regular")
-      p.lowest = Math.min(p.lowest ?? 100, p.patience);
+    p.lowest = Math.min(p.lowest ?? 100, p.patience);
     if (p.patience > 0) return false;
     if (p.personality === "regular")
       this.loyalty = Math.max(0, this.loyalty - 1);
     this.lost++;
+    this.reviews.push(
+      walkout(
+        p,
+        this.tables.some((t) => t.party === p),
+      ),
+    );
     this.score = Math.max(0, this.score - 30);
     this.message("Walkout • −30");
     if (this.selected === p) this.selected = undefined;
@@ -745,6 +760,20 @@ export class Game {
       this.equipment.venue === 1 && this.level >= 6
         ? dt * 0.6
         : dt / this.courses;
+    // Count only time the player can influence, excluding cooking and eating.
+    const waiting = (p: Party) => {
+      p.wait = (p.wait ?? 0) + dt;
+      if (
+        !this.tables.some((_, i) => this.fits(i, p)) &&
+        this.tables.some(
+          (t) =>
+            t.phase === "Clear" && !this.moreCourses(t) && t.capacity >= p.size,
+        )
+      )
+        p.blocked = (p.blocked ?? 0) + dt;
+    };
+    this.line.forEach(waiting);
+    if (this.atBar) waiting(this.atBar);
     this.line = this.line.filter((p) => !this.decay(p, waitingTime));
     if (
       this.atBar &&
@@ -756,6 +785,12 @@ export class Game {
     // Start the next order after the tick so table position cannot change cook time.
     this.tables.forEach((t, i) => {
       if (!t.party) return;
+      if (
+        t.time <= 0 &&
+        t.phase !== "Queued" &&
+        (t.phase !== "Clear" || this.moreCourses(t))
+      )
+        t.party.wait = (t.party.wait ?? 0) + dt;
       if (t.time > 0) {
         t.time -= dt;
         if (t.time <= 1e-8) {

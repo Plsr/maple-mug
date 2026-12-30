@@ -1,3 +1,5 @@
+import { recordReviews, reputation } from "./reviews.ts";
+import { reviewBoard } from "./reviewBoard.ts";
 import { guestGuide } from "./guestGuide.ts";
 import { profiles, type Personality } from "./guests.ts";
 import { district, rating, type DistrictView } from "./district.ts";
@@ -84,6 +86,20 @@ let {
 let guestIntro =
   !!demo && new URLSearchParams(location.search).get("demo") === "guests";
 let guide = guestIntro;
+let sampleReviews =
+  !!demo && new URLSearchParams(location.search).get("demo") === "reviews";
+let reviewPage: number | undefined = sampleReviews ? 0 : undefined;
+function reviewsButton(x: number, y: number, w: number) {
+  const average = reputation(career.journal);
+  button(
+    x,
+    y,
+    w,
+    average ? "Reviews   " + average + "/5" : "Reviews",
+    () => (reviewPage = 0),
+    !!average,
+  );
+}
 let paused = (g.started && !g.done) || !!storage.problem,
   help = false,
   deleting = false;
@@ -1124,6 +1140,25 @@ function drawBar(time: number) {
 }
 function draw(time: number) {
   buttons.length = 0;
+  if (reviewPage !== undefined) {
+    const reports = sampleReviews
+      ? [{ level: g.level, reviews: g.reviews }]
+      : career.journal;
+    reviewBoard(
+      current().name,
+      reports,
+      reviewPage,
+      (n) => (reviewPage = n),
+      () => {
+        reviewPage = undefined;
+        sampleReviews = false;
+      },
+      button,
+      time / g.pace,
+      sampleReviews,
+    );
+    return;
+  }
   if (guide) {
     guestGuide(g, guestIntro, time / g.pace);
     button(
@@ -1421,7 +1456,9 @@ function draw(time: number) {
       text("Counter service", 266, 220, 14, gold);
       text(
         g.tables[0].phase === "Pay"
-          ? "Tap Take payment for a loyalty bonus."
+          ? g.tables[0].party?.personality === "regular"
+            ? "Tap Take payment for a loyalty bonus."
+            : "Tap Take payment to finish service."
           : g.tables[0].phase === "Walking"
             ? "Guests walk to a free stool."
             : "Tap Take order, then tap Kitchen.",
@@ -1509,6 +1546,7 @@ function overlay() {
         143,
         13,
       );
+      reviewsButton(180, 157, 120);
       button(119, 185, 108, "Return to shop", openShop);
       button(235, 185, 126, "Restart tour", launchTour, true);
     }
@@ -1571,6 +1609,7 @@ function overlay() {
     button(190, 198, 100, "Got it", () => (help = false), true);
   } else {
     if (!tour) button(301, 48, 74, "Town map", () => showMap());
+    reviewsButton(101, 48, 88);
     text("Shift " + (g.level + 1) + "   •   " + g.shift.name, 240, 83, 15);
     text(
       "Score  " +
@@ -1895,9 +1934,10 @@ function shop() {
   );
   if (renovating && !storage.problem)
     button(279, 55, 139, "Before / After", () => compareRoom(career));
+  else if (!storage.problem) reviewsButton(279, 55, 139);
   else
     text(
-      storage.problem || current().name,
+      storage.problem,
       409,
       69,
       11,
@@ -2122,8 +2162,10 @@ class Cafe extends Phaser.Scene {
     bindInput(this.game.canvas);
     this.events.on("update", (_ms: number, delta: number) => {
       const dt = Math.min(0.05, delta / 1000) * g.pace;
-      if (view || guide) animationTime += dt / g.pace;
+      if (view || guide || reviewPage !== undefined)
+        animationTime += dt / g.pace;
       if (
+        reviewPage === undefined &&
         !guide &&
         !view &&
         !tourIntro &&
@@ -2136,6 +2178,7 @@ class Cafe extends Phaser.Scene {
         const wasDone = g.done;
         departures.update(dt);
         g.update(dt);
+        if (!wasDone && g.done) recordReviews(career, g);
         if (drag && !g.line.includes(drag.party) && g.atBar !== drag.party)
           drag = undefined;
         bonuses = bonuses.filter((b) => (b.life -= dt / g.pace) > 0);
