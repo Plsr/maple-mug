@@ -242,7 +242,7 @@ try {
     await see("Diner glass");
     await tap(360, 124);
     await see("Repairs 2/4");
-    await see("After shift 7");
+    await see("Need 80 more");
     await shot("repairs");
     await tap(344, 65);
     await see("2 / 4 repairs   •   4 stools");
@@ -258,7 +258,7 @@ try {
     await page.goto(new URL("?demo=restore", url).href);
     await see("Repairs 3/4");
     await tap(360, 144);
-    await see("95 coins");
+    await see("45 coins");
     await tap(220, 65);
     await see("Cherry mats");
     await tap(360, 187);

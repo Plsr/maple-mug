@@ -17,7 +17,16 @@ Start with a single stool at Penny’s. Walk-ins seat themselves. Tap **Take ord
 | Harbor Grill | 210 | 10 | 60 | Seafood and two-course dinners |
 | Moonrise | 300 | 10 | 75 | Rooftop dining with up to three courses |
 
-Win shifts 1, 5, 7 and 9 in each restaurant to open one more repair of your choice. You can save a choice for later. Replays earn coins and keep your current choices. Open **Repairs → Before / After** to compare opening day with your room today. The optional makeover becomes available after shift 8. In a preview build, open `?demo=restore` to buy neon trim and the final repair at Penny’s.
+Buy any repair or makeover as soon as you can afford it. The shop shows how much you still need. Savings carry over, so you can renovate a new restaurant immediately. Open **Repairs → Before / After** to compare opening day with your room today.
+
+| Restaurant | Roof | Windows | Floor | Mats or rugs | All four | Optional makeover |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Penny’s | 50 | 75 | 100 | 35 | 260 | 95 |
+| Maple & Mug | 55 | 95 | 150 | 50 | 350 | 140 |
+| Harbor Grill | 90 | 125 | 170 | 75 | 460 | 175 |
+| Moonrise | 150 | 200 | 230 | 120 | 700 | 210 |
+
+In a preview build, open `?demo=workshop` to choose between seating and repairs. Try `?demo=restore` to buy neon trim and the final repair at Penny’s.
 
 Shifts 5, 7, 9 and 10 require one, two, three and four completed repairs respectively. Each repair adds six coins to every future win here, including replays. A fully restored restaurant earns 24 extra coins per win.
 
@@ -29,7 +38,7 @@ Finish all 40 shifts and open **Town map → Awards** to take the **Grand Tour**
 
 ## Maple & Mug café
 
-Start with one two-seat table. A successful shift pays 35 coins plus repair bonuses and one coin per ten tip points. Buy tables after shifts 1, 3 and 6. The shop also sells coffee equipment, a café makeover and a faster stove. The last shift can be replayed. Open **Repairs** to patch the roof (55), replace the windows (85), lay oak flooring (110) or add rugs (50). These purchases are separate from tables. The first shift opens slowly and adds a third party. From shift 2, the last two arrival gaps shrink by 30%. Seated guests lose patience faster each shift. From shift 7, guests in line or at the juice bar lose patience 40% more slowly than at a table. Coffee is free. The machine refills for 30 seconds of active play after each pickup. Coffee restores up to 38 patience, but the tip cannot exceed what the guests would have paid before the refill. The closing clock counts down to the last arrival. You can finish service after the doors close.
+Start with one two-seat table. A successful shift pays 35 coins plus repair bonuses and one coin per ten tip points. Buy tables after shifts 1, 3 and 6. The shop also sells coffee equipment, a café makeover and a faster stove. The last shift can be replayed. Open **Repairs** to patch the roof (55), replace the windows (95), lay oak flooring (150) or add rugs (50). These purchases are separate from tables. The first shift opens slowly and adds a third party. From shift 2, the last two arrival gaps shrink by 30%. Seated guests lose patience faster each shift. From shift 7, guests in line or at the juice bar lose patience 40% more slowly than at a table. Coffee is free. The machine refills for 30 seconds of active play after each pickup. Coffee restores up to 38 patience, but the tip cannot exceed what the guests would have paid before the refill. The closing clock counts down to the last arrival. You can finish service after the doors close.
 
 Open **Furnish** between shifts to buy ferns, tulips, lamps and aquariums. Tap a + to place an item. Tap a placed piece to move it, swap it or sell it at full price. Spend the entire balance on any unlocked items. New shifts require two tables from shift 2, three from shift 4 and four from shift 7. Use **Shifts** or **Choose a shift to replay** to replay any completed shift for wages and tips. Winning a replay keeps your highest progress. With one table, parties are limited to two guests.
 

@@ -306,28 +306,20 @@ test("repair milestones pay back locally and always leave a replay available", (
   }
 });
 
-test("saving coins cannot finish the room early and replaying never grants an extra repair", () => {
-  for (const [venue, v] of venues.entries()) {
+test("any repair or makeover is available immediately at its price, in any order", () => {
+  for (const venue of venues.keys()) {
     const c = newCareer(venue);
-    c.coins = 5000;
-    c.tables = v.shifts.at(-1).tables;
-    const choices = ["floor", "rugs", "windows", "roof"];
-    for (const level of [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]) {
-      assert.equal(c.completed, level);
-      const project = choices[repairCount(c)];
-      const unlocked = [1, 5, 7, 9].includes(level);
-      assert.equal(purchase(c, project), unlocked);
-      assert.equal(repairCount(c), [0, 1, 1, 1, 1, 2, 2, 3, 3, 4][level]);
-      assert.equal(canStartShift(c, level), true);
-      assert.equal(purchase(c, "decor"), level === 8);
-      if (level && repairCount(c) < 4) {
-        completeShift(c, 0, 500);
-        const before = c.coins;
-        assert.equal(purchase(c, choices[repairCount(c)]), false);
-        assert.equal(c.coins, before);
-      }
-      completeShift(c, level, 0);
+    for (const id of ["floor", "decor", "rugs", "windows", "roof"]) {
+      const offer = offers(c).find((o) => o.id === id);
+      c.coins = offer.cost - 1;
+      assert.equal(purchase(c, id), false);
+      assert.equal(c.coins, offer.cost - 1);
+      c.coins++;
+      assert.ok(purchase(c, id));
+      assert.equal(c.coins, 0);
     }
+    assert.equal(c.completed, 0);
+    assert.equal(repairCount(c), 4);
   }
 });
 
@@ -346,9 +338,7 @@ test("rooms from earlier saves keep every early purchase and the corresponding w
   const c = decode(encode(session)).career;
   assert.equal(repairCount(c), 3);
   assert.equal(c.decor, true);
-  assert.equal(purchase(c, "floor"), false);
   assert.equal(canStartShift(c, 4), true);
   assert.equal(completeShift(c, 4, 0), venues[0].wage + 18);
-  c.completed = 9;
   assert.ok(purchase(c, "floor"));
 });

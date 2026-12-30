@@ -1721,9 +1721,15 @@ function shop() {
       pine,
       "left",
     );
-    if (renovating && !item.owned && career.completed < item.after) {
-      text("After shift " + item.after, 363, y + 10, 12, "#883d35");
-      text(item.cost + " coins", 363, y + 21, 10, ink);
+    if (!item.owned && !item.available && (renovating || item.id === "decor")) {
+      text(item.cost + " coins", 363, y + 9, 12, ink);
+      text(
+        "Need " + (item.cost - career.coins) + " more",
+        363,
+        y + 20,
+        11,
+        "#883d35",
+      );
     } else if (item.available)
       button(
         314,
@@ -1749,15 +1755,10 @@ function shop() {
       );
   });
   if (renovating) {
-    const nextProject = items.find((item) => !item.owned);
-    const label = !nextProject
-      ? "Restored!  +" + completed * repairBonus + " coins per win"
-      : (nextProject.after > career.completed
-          ? "Next repair after shift " + nextProject.after
-          : "Choose one repair") +
-        "   •   +" +
-        repairBonus +
-        " coins per win";
+    const label =
+      completed === repairs.length
+        ? "Restored!  +" + completed * repairBonus + " coins per win"
+        : "Any order   •   Each repair adds " + repairBonus + " coins per win";
     text(label, 240, 213, 12, pine);
   }
   const next = nextLevel(career);
