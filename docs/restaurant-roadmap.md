@@ -1,6 +1,25 @@
-# Where Maple & Mug could go next
+# Maple & Mug roadmap
 
-This is a design proposal. [The current game](../README.md) has four restaurants, 40 shifts and a four-stop Grand Tour. The eight additions below would bring the total to **12 restaurants and up to 120 shifts** if each earns a full ten-shift chapter.
+[The current game](../README.md) has four restaurants, 40 shifts and a four-stop Grand Tour. The eight proposed additions would bring the total to **12 restaurants and up to 120 shifts** if each earns a full ten-shift chapter.
+
+## Feature status
+
+**1 complete · 2 partial · 7 planned** across the ten original priorities. The order below follows the original brainstorm. The [restaurant release order](#eight-releases-one-at-a-time) is separate.
+
+| Priority | Feature | Status | Shipped or remaining work | Impact | Effort |
+| --- | --- | --- | --- | --- | --- |
+| 1 | Guest personalities | Complete | All eight types, guide, loyalty and bonus feedback shipped in [#27](https://github.com/Plsr/maple-mug/pull/27). | Very high | Medium |
+| 2 | Tiered upgrades | Partial | Two-stage room projects shipped in [#28](https://github.com/Plsr/maple-mug/pull/28). [Equipment tiers and portable skills](#upgrade-paths) remain. | Very high | Medium |
+| 3 | Special shifts and events | Planned | Add [event-specific rules and surprises](#special-shifts-and-surprises) beyond the existing rushes and multi-course shifts. | Very high | Medium |
+| 4 | Reputation and reviews | Planned | Turn service history into [venue ratings and written reviews](#guests-and-reputation). | High | Medium |
+| 5 | Interior customization | Partial | Projects, furnishings and room comparisons are live. [Style choices, naming and a photo album](#making-a-room-your-own) remain. | High | High |
+| 6 | Endless mode | Planned | Add [escalating waves and temporary perks](#endgame). | Very high | Medium |
+| 7 | Staff | Planned | Let players [hire and assign helpers](#staff-and-ownership). | Very high | High |
+| 8 | More restaurants | Planned | All [eight proposed venues](#eight-releases-one-at-a-time) have open issues. | Very high | High |
+| 9 | Daily challenges | Planned | Give everyone [the same daily setup and target](#endgame). | High | Medium |
+| 10 | Restaurant empire | Planned | Add [managers, passive income and reinvestment](#staff-and-ownership). | High | High |
+
+[Prestige](#endgame) remains a separate endgame idea outside the original ten priorities.
 
 ## How the map grows
 
@@ -108,26 +127,11 @@ Grow from two dining tables to four, including one reservable booth. Serve seafo
 3. **Protect existing progress.** Today, `src/career.ts` checks the previous venue by array position, `src/tour.ts` visits every venue and saves store progress by index. Before adding a branch, give venues stable IDs, explicit prerequisites and a separate list of tour stops. Migrate old saves without moving purchases or scores. Test active shifts, shop receipts and tours.
 4. **Review the experience.** Check touch and mouse input, small-screen labels, walkouts, saved timers and duplicate payments. Share a preview and screenshots of the starting and restored rooms. Decide whether to expand the prototype to ten shifts after the playtest.
 
-## Feature backlog
-
-These ideas can be explored independently. The priority order follows the original brainstorm and is separate from the proposed restaurant release order.
-
-| Priority | Feature | Impact | Effort |
-| --- | --- | --- | --- |
-| 1 | Guest personalities | Very high | Medium |
-| 2 | Tiered upgrades | Very high | Medium |
-| 3 | Special shifts and events | Very high | Medium |
-| 4 | Reputation and reviews | High | Medium |
-| 5 | Interior customization | High | High |
-| 6 | Endless mode | Very high | Medium |
-| 7 | Staff | Very high | High |
-| 8 | More restaurants | Very high | High |
-| 9 | Daily challenges | High | Medium |
-| 10 | Restaurant empire | High | High |
+## Feature details
 
 ### Guests and reputation
 
-The [guest guide](../README.md#meet-the-guests) covers the eight playable personalities. Try them together in Full House with `?demo=guests` on a preview build.
+**Complete.** The [guest guide](../README.md#meet-the-guests) covers the eight playable personalities. Try them together in Full House with `?demo=guests` on a preview build.
 
 | Guest | Behavior and decision |
 | --- | --- |
@@ -140,11 +144,16 @@ The [guest guide](../README.md#meet-the-guests) covers the eight playable person
 | Regular | Returns across shifts and remembers good service. |
 | Birthday party | Requests cake after dinner. Leave time for an extra course. |
 
+#### Planned reputation and reviews
+
 Give each venue a one-to-five-star reputation based on speed, satisfaction, cleanliness, décor and walkouts. Keep it distinct from the three stars earned for a shift score. Higher reputation could attract wealthier guests and unlock menu items, events and upgrades.
 
 Use actual shift events to write short reviews. A regular might praise a timely refill. A walkout might mention the wait and a blocked table. Show one action that could have changed the outcome.
 
 ### Upgrade paths
+
+- [x] Give each restaurant four repairs with a second, optional finish for each. All 32 projects are available through the [Projects shop](../README.md#restaurant-row). Players can buy each repair when they can afford it and then save for its finish.
+- [ ] Extend the existing single-purchase reader, stove and coffee machine into equipment tiers. Add shoes, tray capacity and dishwashing upgrades.
 
 Experiment with portable character skills and equipment that stays in the room. These figures are starting points for balance tests. Preserve the value of previously purchased upgrades, especially the existing half-second reader.
 
@@ -172,7 +181,10 @@ Later, managers could generate passive income in completed venues. Test a cap an
 
 ### Making a room your own
 
-Offer rustic, retro, modern, industrial, luxury and botanical styles. Let players name a restaurant and choose flooring, wallpaper, counters, chairs, tablecloths, lighting, plants, exterior signs and uniforms. A before-and-after animation and a photo album could preserve the story of each restoration.
+- [x] Restore rooms with venue-specific flooring, windows, lighting and rugs. Preview changes before buying and compare Opening day with Today.
+- [x] Let players place, move, swap and sell furnishings such as plants, lamps and aquariums.
+- [ ] Let players name a restaurant and choose between rustic, retro, modern, industrial, luxury and botanical styles. Offer alternative flooring, wallpaper, counters, chairs, tablecloths, lighting, exterior signs and uniforms.
+- [ ] Animate the before-and-after transition and preserve milestones in a photo album.
 
 ### Endgame
 
@@ -183,7 +195,14 @@ Offer rustic, retro, modern, industrial, luxury and botanical styles. Let player
 
 ### Small improvements worth keeping
 
-Animate coins traveling to the balance, reward service chains, celebrate perfect shifts and show guest expressions or speech bubbles. Add steam, weather outside the windows and daylight changing through a shift. Offer a pre-shift briefing, a detailed results report, achievements, trophies, unlockable uniforms and optional fast-forward during quiet periods.
+- [x] Reward consecutive service actions and show the chain multiplier.
+- [x] Animate steam during cooking.
+- [x] Track achievements in the Hall of Fame for completing restaurants, restoring rooms and collecting stars.
+- [x] Show guest bonuses at payment and include the bonus total in the shift receipt.
+- [ ] Add a full pre-shift briefing and expand the receipt into a detailed service report.
+- [ ] Animate coins traveling to the balance and celebrate perfect shifts.
+- [ ] Add guest reactions or speech bubbles, weather outside the windows and daylight changes during service.
+- [ ] Add collectible trophies, unlockable uniforms and optional fast-forward during quiet periods.
 
 ## Questions for the next design session
 
