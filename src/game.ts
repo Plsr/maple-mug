@@ -299,7 +299,24 @@ export class Game {
       );
     }
   }
+  // Only unserved, confirmed tickets can share a prepared dish.
+  private pendingPrep(t: Table) {
+    return t.phase === "Ticket" || t.phase === "Cooking" || t.phase === "Ready";
+  }
   private cancelOrder(i: number) {
+    // A walkout should not discard a carried meal another guest can use.
+    if (this.takeaway && this.tables[i].phase === "Serve") {
+      const meal = this.hands.find((h) => h.type === "Meal" && h.table === i);
+      const waiting = this.tables.filter(
+        (t) => this.pendingPrep(t) && t.dish === this.tables[i].dish,
+      );
+      const next = waiting.find((t) => t.phase === "Ticket") ?? waiting[0];
+      if (meal && next) {
+        meal.table = this.tables.indexOf(next);
+        this.ready = this.ready.filter((j) => j !== meal.table);
+        this.set(next, "Serve");
+      }
+    }
     this.kitchen = this.kitchen.filter((index) => index !== i);
     this.ready = this.ready.filter((index) => index !== i);
     this.drop("Ticket", i);
@@ -479,7 +496,7 @@ export class Game {
   action(i: number, servingMeal = !!this.activeMeal) {
     const t = this.tables[i];
     if (this.takeaway && servingMeal)
-      return t.phase === "Serve"
+      return t.phase === "Serve" || this.pendingPrep(t)
         ? "Serve"
         : (tasks.find((task) => task === t.phase) ?? "");
     if (
@@ -537,9 +554,9 @@ export class Game {
       if (
         this.takeaway &&
         action === "Serve" &&
-        this.activeMeal?.table !== dest
+        this.activeMeal?.dish !== t.dish
       )
-        return "Match the number on the bag";
+        return "They ordered " + t.dish;
       if (this.needsSpace(dest)) return this.fullHint;
       return {
         dest,
@@ -593,12 +610,8 @@ export class Game {
     if ("party" in stop && stop.action === "Serve")
       return (
         this.action(stop.dest, true) === "Serve" &&
-        this.hands.some(
-          (h) =>
-            h.type === "Meal" &&
-            h.dish === stop.dish &&
-            (!this.takeaway || h.table === stop.dest),
-        )
+        (!this.takeaway || this.tables[stop.dest].dish === stop.dish) &&
+        this.hands.some((h) => h.type === "Meal" && h.dish === stop.dish)
       );
     const current = this.plan(stop.dest);
     return (
@@ -612,10 +625,7 @@ export class Game {
     if ("party" in stop && stop.action === "Coffee") this.selectCoffee();
     if ("dish" in stop && stop.dish) {
       const meal = this.hands.find(
-        (h) =>
-          h.type === "Meal" &&
-          h.dish === stop.dish &&
-          (!this.takeaway || h.table === stop.dest),
+        (h) => h.type === "Meal" && h.dish === stop.dish,
       );
       if (meal?.type === "Meal") this.selectMeal(meal);
     }
@@ -781,11 +791,9 @@ export class Game {
     if (!p || !a) return;
     if (
       a === "Serve" &&
-      (t.phase !== "Serve" ||
-        t.dish !== this.activeMeal?.dish ||
-        (this.takeaway && dest !== this.activeMeal?.table))
+      ((!this.takeaway && t.phase !== "Serve") ||
+        t.dish !== this.activeMeal?.dish)
     ) {
-      if (this.takeaway) return this.message("Match the number on the bag");
       this.message("Wrong dish • They ordered " + t.dish + ". Try again!");
       return;
     }
@@ -855,7 +863,16 @@ export class Game {
       this.set(t, "Ticket");
     }
     if (a === "Serve") {
-      this.drop("Meal", dest);
+      // Each carried portion still accounts for one open ticket. If we serve
+      // another guest first, move their remaining work, never their patience.
+      if (this.takeaway && t.phase !== "Serve") {
+        const source = this.activeMeal!.table;
+        const other = this.tables[source];
+        this.set(other, t.phase, t.time);
+        other.duration = t.duration;
+        this.ready = this.ready.map((i) => (i === dest ? source : i));
+        this.drop("Meal", source);
+      } else this.drop("Meal", dest);
       this.ttl = 0;
       const extra =
         p.personality === "retired"

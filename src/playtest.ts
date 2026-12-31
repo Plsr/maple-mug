@@ -49,6 +49,22 @@ export function playtest(name: string | null, query = new URLSearchParams()) {
         scores: venues[c.venue].shifts.map((v, i) => (i < 9 ? v.goal : 0)),
       });
     s.game = new Game(c.completed, c);
+    if (truck && query.has("match")) {
+      // The fourth arrival also wants tacos. Stage one portion on the tray.
+      const g = s.game;
+      g.arrive();
+      g.arrive();
+      g.select(2);
+      g.send(1);
+      g.update(3);
+      g.interact(0);
+      g.interact(1);
+      g.interact("Taco");
+      g.update(2.5 * g.pace);
+      g.interact("Taco");
+      g.tables[1].party!.patience = 35;
+      g.started = false;
+    }
     if (truck && query.has("lines") && query.has("rush")) {
       while (s.game.arrivals < 6) s.game.arrive();
       s.game.elapsed = s.game.arrivalTime(5);

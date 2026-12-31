@@ -98,6 +98,13 @@ try {
     await shot("dining");
     await see("Take payment");
   }
+  await page.goto(url + "?demo=truck&match");
+  await see("Hand over");
+  await see("Serve");
+  await shot("match");
+  await tap(196, 135);
+  await see("Eating");
+  await see("Start 1");
   await page.goto(url + "?demo=truck&rush&lines");
   await see("Take order");
   await shot("lines");

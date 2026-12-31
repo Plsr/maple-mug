@@ -605,10 +605,7 @@ function itemHint(item: Item) {
     case "Ticket":
       return "Tap Kitchen to send the " + item.dish + " ticket";
     case "Meal":
-      if (g.takeaway)
-        return item.table === 0
-          ? "Hand bag 1 to the pickup window"
-          : "Serve meal " + (item.table + 1) + " at seat " + (item.table + 1);
+      if (g.takeaway) return "Serve any highlighted " + item.dish + " order";
       return "Match " + item.dish + " to its picture at a table";
     case "Dishes":
       return "Tap Sink to drop off dirty dishes";
@@ -692,12 +689,7 @@ function hud() {
         continue;
       }
       if (g.takeaway && h.type === "Meal") {
-        if (h.table === 0) bag(center, 14, 1);
-        else {
-          serviceIcon(center - 2, 14, h.dish);
-          box(x + width - 14, 4, 10, 11, pine);
-          text(String(h.table + 1), x + width - 9, 9, 11, cream);
-        }
+        serviceIcon(center, 14, h.dish);
         continue;
       }
       if (g.capacity > 2) {
@@ -805,7 +797,7 @@ function hint() {
       "Tap " +
       g.nextPrep +
       " to " +
-      (t.phase === "Ready" ? "collect bag " : "start order ") +
+      (t.phase === "Ready" ? "collect order " : "start order ") +
       (g.tables.indexOf(t) + 1)
     );
   }
@@ -978,7 +970,9 @@ function counterSpot(t: Table, i: number, time: number, planned: Game) {
     const full = planned.needsSpace(i);
     const live =
       !!planned.action(i) &&
-      (!g.takeaway || phase !== "Serve" || planned.activeMeal?.table === i) &&
+      (!g.takeaway ||
+        planned.action(i) !== "Serve" ||
+        planned.activeMeal?.dish === t.dish) &&
       !queued &&
       !full &&
       phase !== "Paying" &&
@@ -990,29 +984,33 @@ function counterSpot(t: Table, i: number, time: number, planned: Game) {
     const broughtPlate = phase === "Eating" || phase === "Pay";
     const title = queued
       ? "On route"
-      : g.takeaway && phase === "Ticket"
-        ? "To " + t.dish
-        : g.takeaway && phase === "Ready"
-          ? "Pick up"
-          : g.takeaway && phase === "Cooking"
-            ? "Preparing"
-            : combo && planned.action(i) === "Coffee"
-              ? "Give coffee"
-              : combo && phase === "Eating"
-                ? p.comboCoffee
-                  ? "Combo +12"
-                  : "Add coffee"
-                : full
-                  ? "Tray full"
-                  : phase === "Clear"
-                    ? "Clear spot"
-                    : phase === "Serve"
-                      ? g.takeaway
-                        ? i === 0
-                          ? "Hand over"
+      : g.takeaway && live && planned.action(i) === "Serve"
+        ? i === 0
+          ? "Hand over"
+          : "Serve"
+        : g.takeaway && phase === "Ticket"
+          ? "To " + t.dish
+          : g.takeaway && phase === "Ready"
+            ? "Pick up"
+            : g.takeaway && phase === "Cooking"
+              ? "Preparing"
+              : combo && planned.action(i) === "Coffee"
+                ? "Give coffee"
+                : combo && phase === "Eating"
+                  ? p.comboCoffee
+                    ? "Combo +12"
+                    : "Add coffee"
+                  : full
+                    ? "Tray full"
+                    : phase === "Clear"
+                      ? "Clear spot"
+                      : phase === "Serve"
+                        ? g.takeaway
+                          ? i === 0
+                            ? "Hand over"
+                            : "Serve"
                           : "Serve"
-                        : "Serve"
-                      : label;
+                        : label;
     panel(
       x - 27,
       120,
@@ -1023,9 +1021,7 @@ function counterSpot(t: Table, i: number, time: number, planned: Game) {
     );
     box(x - 24, 124, 11, 10, ink);
     text(String(i + 1), x - 19, 129, 11, cream);
-    if (g.takeaway && phase === "Serve" && i === 0)
-      serviceIcon(x, 128, "Ticket");
-    else if (combo && t.dish) {
+    if (combo && t.dish) {
       serviceIcon(x - 4, 128, t.dish);
       serviceIcon(x + 15, 128, "Coffee");
       for (const [a, delivered] of [
@@ -1175,12 +1171,6 @@ function dining(t: Table, i: number, time: number, planned: Game) {
   }
   hit(x - 55, y - 37, 110, 70, () => g.send(i), i);
 }
-function bag(x: number, y: number, n: number) {
-  box(x - 9, y - 9, 18, 19, "#cd7538");
-  box(x - 9, y - 10, 18, 5, "#fdb45b");
-  r(x - 6, y - 4, 12, 12, cream);
-  text(String(n), x, y + 2, 13, ink);
-}
 function prepStations(planned?: Game, snapshot = career) {
   for (const dish of truckDishes) {
     const x = stations[dish],
@@ -1200,8 +1190,7 @@ function prepStations(planned?: Game, snapshot = career) {
     const edge = snapshot.finishes.includes("windows") ? "#ffeb71" : ink;
     panel(x - 44, 46, 88, 40, snapshot.windows ? "#1a4c46" : "#513c3b", edge);
     box(x - 41, 49, 26, 32, snapshot.windows ? "#3f8274" : "#765649");
-    if (ready && n === 1) bag(x - 28, 65, n);
-    else serviceIcon(x - 28, 65, dish);
+    serviceIcon(x - 28, 65, dish);
     text(dish === "Taco" ? "Tacos" : dish, x + 13, 56, 14, cream);
     box(
       x - 13,

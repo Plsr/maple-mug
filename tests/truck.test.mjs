@@ -51,7 +51,7 @@ test("one operator starts three independent timed stations and collects each bag
   assert.equal(resumed.tables[0].phase, "Serve");
   assert.equal(resumed.tables[3].phase, "Ticket");
 });
-test("duplicate taco orders keep their numbers on the tray and after a queued delivery", () => {
+test("two identical portions can be queued in reverse order across reload", () => {
   const s = orders(3),
     g = s.game;
   for (const i of [0, 3]) {
@@ -60,7 +60,7 @@ test("duplicate taco orders keep their numbers on the tray and after a queued de
     g.update(2 * g.pace);
     g.interact("Taco");
   }
-  g.interact(3);
+  g.interact(1);
   assert.equal(g.hands.length, 2);
   g.selectMeal(g.hands[1]);
   g.send(3);
@@ -182,4 +182,52 @@ test("pickup goes straight to payment while a seated guest must finish eating", 
   assert.equal(g.tables[1].phase, "Eating");
   g.update(4);
   assert.equal(g.tables[1].phase, "Pay");
+});
+
+for (const phase of ["Ticket", "Cooking", "Ready"]) {
+  test("serve a diner first while the other taco is in " + phase, () => {
+    const s = orders(),
+      g = s.game;
+    g.interact("Taco");
+    g.update(2);
+    g.interact("Taco");
+    if (phase !== "Ticket") g.interact("Taco");
+    if (phase === "Ready") g.update(2);
+    const second = g.tables[3];
+    second.party.patience = 23;
+    const { time, duration } = second;
+    assert.equal(second.phase, phase);
+    g.send(3);
+    const forecast = g.forecast();
+    assert.equal(forecast.tables[0].phase, phase);
+    assert.equal(forecast.tables[0].time, time);
+    assert.equal(forecast.tables[0].duration, duration);
+    assert.equal(g.tables[0].phase, "Serve");
+    assert.equal(g.hands.length, 1);
+    const resumed = decode(encode(s)).game;
+    for (let i = 0; i < 36; i++) resumed.update(0.025);
+    assert.equal(resumed.tables[3].phase, "Eating");
+    assert.equal(resumed.tables[0].phase, phase);
+    assert.equal(resumed.hands.length, 0);
+    assert.ok(resumed.tables[0].party.patience > 80);
+    if (phase === "Ticket") resumed.interact("Taco");
+    resumed.update(2);
+    assert.deepEqual(resumed.readyMeals, ["Taco"]);
+    resumed.interact("Taco");
+    resumed.interact(0);
+    assert.equal(resumed.tables[0].phase, "Pay");
+    assert.equal(resumed.readyMeals.length, 0);
+  });
+}
+test("a walkout leaves a carried taco available for another taco order", () => {
+  const g = orders().game;
+  g.interact("Taco");
+  g.update(2);
+  g.interact("Taco");
+  g.tables[0].party.patience = 0.01;
+  g.update(0.1);
+  assert.equal(g.activeMeal.table, 3);
+  g.interact(3);
+  assert.equal(g.tables[3].phase, "Eating");
+  assert.equal(g.hands.length, 0);
 });

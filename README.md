@@ -39,9 +39,9 @@ Start with two stools, a coffee machine and a choice of pancakes or eggs. Expand
 
 After winning Penny’s last shift, select **Penny’s → Taco Truck** on the town map. Spot 1 is the pickup window. The to-go line advances automatically. Drag solo guests from the dine-in line to a free stool. Expand from two stools to five over ten shifts.
 
-You run the truck solo. Take an order and tap its station to start preparation. Salad takes 2 seconds, tacos 2.5 seconds and nachos 3 seconds. All three stations can work at once. Tap a station again to collect the order and deliver it to the matching number. Take payment immediately at the pickup window or after a seated guest finishes eating. Each station holds one order until collection. Upgrade prep stations to cut all three timers by 15%, 30% or 45%.
+You run the truck solo. Take an order and tap its station to start preparation. Salad takes 2 seconds, tacos 2.5 seconds and nachos 3 seconds. All three stations can work at once. Tap a station again to collect the order and serve any guest with a matching order. If two guests want the same dish, both light up. You can serve the less patient guest first without losing progress on the other order. Take payment immediately at the pickup window or after a seated guest finishes eating. Each station holds one order until collection. Upgrade prep stations to cut all three timers by 15%, 30% or 45%.
 
-Try `?demo=truck&rush&lines` for both queues, or `?demo=truck`, `?demo=truck&rush` or `?demo=truck&shop` in preview builds. Run `node tests/truck.mjs` against a local dev server to check touch, mouse, purchase and reload.
+Try `?demo=truck&match` for two taco orders with one portion ready, `?demo=truck&rush&lines` for both queues, or `?demo=truck`, `?demo=truck&rush` or `?demo=truck&shop` in preview builds. Run `node tests/truck.mjs` against a local dev server to check touch, mouse, purchase and reload.
 
 [Opening shift](docs/truck/opening.png) · [Both queues](docs/truck/lines.png) · [Dine-in service](docs/truck/dining.png) · [Ready for pickup](docs/truck/lunch.png) · [Restored truck](docs/truck/restored.png)
 
