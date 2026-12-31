@@ -1,4 +1,5 @@
 import type { Report } from "./reviews.ts";
+export const truckDishes = ["Taco", "Salad", "Nachos"] as const;
 export const menu = [
   "Burger",
   "Pizza",
@@ -21,6 +22,11 @@ export const menu = [
   "Waffle",
   "Bacon",
   "Berries",
+  "Taco",
+  "Bowl",
+  "Lime",
+  "Nachos",
+  "Wrap",
 ] as const;
 export type Dish = (typeof menu)[number];
 
@@ -135,6 +141,7 @@ export const venues: {
   counter?: boolean;
   branchOf?: number;
   breakfast?: boolean;
+  takeaway?: boolean;
   // Indexed by number of courses minus one, then course number minus one.
   menus: Dish[][][];
 }[] = [
@@ -398,10 +405,32 @@ export const venues: {
       counterShift("Morning Bus Rush", 6, 16, 1220, 4.1, 0.93, 3.2),
     ],
   },
+  {
+    name: "Taco Truck",
+    price: 95,
+    wage: 35,
+    counter: true,
+    branchOf: 0,
+    takeaway: true,
+    menus: [[[...truckDishes]]],
+    shifts: [
+      counterShift("Curbside", 2, 5, 360, 8, 0.7, 1.5),
+      counterShift("Salad Days", 2, 6, 450, 6.6, 0.74, 1.8),
+      counterShift("Day Crew", 3, 7, 540, 5.7, 0.78, 2.1),
+      counterShift("Extra Salsa", 3, 8, 640, 5.2, 0.8, 2.3),
+      counterShift("Toolbox Lunch", 3, 9, 735, 4.9, 0.82, 2.5),
+      counterShift("Double Crunch", 4, 10, 840, 4.6, 0.84, 2.6),
+      counterShift("Shift Change", 4, 11, 945, 4.3, 0.86, 2.7),
+      counterShift("Overpass", 4, 12, 1050, 4, 0.88, 2.9),
+      counterShift("Block Party", 5, 14, 1240, 3.8, 0.9, 3),
+      counterShift("Lunch Break", 5, 16, 1440, 3.6, 0.92, 3.2),
+    ],
+  },
 ];
 
 // Save slots are append-only. The original route and tour have fixed stops.
 export const mainRoute = venues.filter((v) => v.branchOf === undefined);
+export const tacoTruck = venues.findIndex((v) => v.takeaway);
 export const sunnySide = venues.findIndex((v) => v.breakfast);
 export const prerequisite = (index: number) =>
   venues[index].branchOf ?? index - 1;
@@ -586,8 +615,10 @@ export type GearId = (typeof gear)[number]["id"];
 export function gearOffers(c: Career) {
   const counter = venues[c.venue].counter;
   return gear
-    .filter(
-      (item) => !counter || venues[c.venue].breakfast || item.id !== "coffee",
+    .filter((item) =>
+      c.venue === tacoTruck
+        ? !["coffee", "washer"].includes(item.id)
+        : !counter || venues[c.venue].breakfast || item.id !== "coffee",
     )
     .map((item) => {
       const level = c[item.id],
@@ -597,6 +628,14 @@ export function gearOffers(c: Career) {
       );
       return {
         ...item,
+        name:
+          c.venue === tacoTruck && item.id === "stove"
+            ? "Prep stations"
+            : item.name,
+        effects:
+          c.venue === tacoTruck && item.id === "stove"
+            ? ["15% shorter prep", "30% shorter prep", "45% shorter prep"]
+            : item.effects,
         level,
         portable,
         cost,
@@ -745,6 +784,32 @@ const projects = [
       cost: 45,
     },
   ],
+  [
+    {
+      id: "roof",
+      name: "Lift the hatch",
+      description: "Straighten the bent canopy",
+      cost: 50,
+    },
+    {
+      id: "windows",
+      name: "Repaint menu",
+      description: "Replace the peeling sign",
+      cost: 75,
+    },
+    {
+      id: "floor",
+      name: "Resurface curb",
+      description: "Patch the cracked pavement",
+      cost: 100,
+    },
+    {
+      id: "rugs",
+      name: "Line the shelf",
+      description: "Fit a non-slip pickup strip",
+      cost: 45,
+    },
+  ],
 ] as const;
 const makeovers = [
   { name: "Neon trim", cost: 95 },
@@ -752,6 +817,7 @@ const makeovers = [
   { name: "Harbor lights", cost: 175 },
   { name: "Chandeliers", cost: 210 },
   { name: "Sunrise lights", cost: 95 },
+  { name: "String lights", cost: 95 },
 ];
 
 export function furnish(
@@ -792,20 +858,30 @@ export function offers(c: Career) {
   return [
     {
       id: "tables" as const,
-      name: counter
-        ? expanded
-          ? "Full counter"
-          : "Add stool " + (c.tables + 1)
-        : expanded
-          ? "All four tables"
-          : "Table " + (c.tables + 1),
-      description: counter
-        ? expanded
-          ? "Six stools installed"
-          : "Extend the counter to " + (c.tables + 1) + " seats"
-        : c.tables === 2
-          ? "Two seats"
-          : "Four seats",
+      name:
+        c.venue === tacoTruck
+          ? expanded
+            ? "Full counter"
+            : "Add stool " + (c.tables + 1)
+          : counter
+            ? expanded
+              ? "Full counter"
+              : "Add stool " + (c.tables + 1)
+            : expanded
+              ? "All four tables"
+              : "Table " + (c.tables + 1),
+      description:
+        c.venue === tacoTruck
+          ? expanded
+            ? "Five dine-in seats"
+            : "Seat one more diner"
+          : counter
+            ? expanded
+              ? "Six stools installed"
+              : "Extend the counter to " + (c.tables + 1) + " seats"
+            : c.tables === 2
+              ? "Two seats"
+              : "Four seats",
       after: expanded ? 0 : after,
       cost: expanded
         ? 0
@@ -958,6 +1034,28 @@ const venueFinishes = [
       name: "Sunrise runner",
       description: "Weave a sunrise pattern",
       cost: 35,
+    },
+  },
+  {
+    roof: {
+      name: "Sunset stripes",
+      description: "Stripe the canopy",
+      cost: 45,
+    },
+    windows: {
+      name: "Neon menu",
+      description: "Frame the menu in neon",
+      cost: 55,
+    },
+    floor: {
+      name: "Freeway mural",
+      description: "Paint the curb in sunset colors",
+      cost: 70,
+    },
+    rugs: {
+      name: "Chrome ledge",
+      description: "Polish the pickup shelf",
+      cost: 40,
     },
   },
 ] as const;

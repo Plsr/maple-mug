@@ -53,7 +53,7 @@ test("v14 four-stop tour save gains an empty branch without losing the run or be
   s.game = new Game(9, s.career);
   const old = JSON.parse(encode(s));
   old.version = 14;
-  old.career.others.pop();
+  old.career.others.length = 4;
   const loaded = decode(JSON.stringify(old));
   assert.equal(loaded.career.others[sunnySide], null);
   assert.equal(loaded.career.tourBest, 6200);

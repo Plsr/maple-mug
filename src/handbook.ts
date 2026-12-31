@@ -319,6 +319,47 @@ const breakfastTopic: [string, Row[]] = [
     ],
   ],
 ];
+const truckTopic: [string, Row[]] = [
+  "Taco Truck",
+  [
+    [
+      "Taco",
+      "Two lines",
+      "To-go guests walk up to spot 1 automatically.",
+      "Drag each dine-in guest onto a free stool.",
+    ],
+    [
+      "Salad",
+      "Work on another dish",
+      "Take an order and tap its station to start prep.",
+      "Tap again to collect. All three can run at once.",
+    ],
+    [
+      "Nachos",
+      "Match the dish",
+      "Serve any matching order. Collect payment",
+      "at once for to-go orders, after eating for diners.",
+    ],
+  ],
+];
+const truckTray: [string, Row[]] = [
+  "Tray & route",
+  [
+    [
+      "Ticket",
+      "Tickets stay at the counter",
+      "Start the next order at its matching station.",
+      "Only finished dishes take up tray space.",
+    ],
+    [
+      "Taco",
+      "Two orders for the same dish",
+      "Both guests light up. Serve either one first.",
+      "The other guest keeps their place in prep.",
+    ],
+    topics[1][1][2],
+  ],
+];
 export function handbook(
   page: number,
   choose: (index: number) => void,
@@ -327,12 +368,33 @@ export function handbook(
   close: () => void,
   button: Button,
   breakfast: boolean,
+  takeaway: boolean,
 ) {
-  const pages = breakfast
-    ? topics.map((topic) =>
-        topic[0] === "Table service" ? breakfastTopic : topic,
-      )
-    : topics;
+  const pages: [string, Row[]][] = takeaway
+    ? [
+        truckTopic,
+        truckTray,
+        topics[2],
+        [
+          "Upgrades",
+          [
+            ...topics[3][1].slice(0, 2),
+            [
+              "Clock",
+              "Faster service",
+              "Upgrade prep stations for shorter timers.",
+              "The card reader speeds up payments.",
+            ],
+          ],
+        ],
+        topics[4],
+        ...topics.slice(6),
+      ]
+    : breakfast
+      ? topics.map((topic) =>
+          topic[0] === "Table service" ? breakfastTopic : topic,
+        )
+      : topics;
   r(0, 0, 480, 270, "#241727c9");
   panel(15, 7, 450, 256, cream, "#c98e62");
   panel(21, 13, 438, 34, pine, "#14383a");
