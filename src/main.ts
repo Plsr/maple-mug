@@ -130,7 +130,7 @@ let tourIntro = !!tour && !g.started;
 let confirmExit = false;
 const current = () => venues[career.venue];
 const capacityName = () =>
-  g.takeaway ? "spots" : g.counter ? "stools" : "tables";
+  g.takeaway ? "seats" : g.counter ? "stools" : "tables";
 function showMap(index = career.venue) {
   view = { page: "map", index };
 }
@@ -300,9 +300,9 @@ function showBonus(t: Table, amount: number) {
     students: amount ? "Payment combo" : "Chain payments to earn +12",
   };
   // Stools share a narrow aisle. Slide earlier notices aside for the latest.
-  const x = Math.min(401, t.x);
+  const x = g.takeaway? 366 : Math.min(401, t.x);
   const y = g.counter ? 226 : t.y + 16;
-  if (g.counter) {
+  if (g.counter && !g.takeaway) {
     const slots = [x - 154, x + 154, x - 308, x + 308].filter(
       (px) => px >= 79 && px <= 401,
     );
@@ -746,6 +746,7 @@ function hint() {
       const guest = profiles[party.personality];
       return guest.name + " • " + guest.hint + " • Drop at a highlighted spot";
     }
+    if(g.takeaway)return g.tables.some((_,i)=>g.fits(i,party))?"Drop on a highlighted stool":"All stools are busy";
     if (career.bar && !g.atBar)
       return "Drop at a highlighted table or the juice bar";
     return g.tables.some((_, i) => g.fits(i, party))
@@ -753,6 +754,7 @@ function hint() {
       : "No free table fits • Release to cancel";
   }
   if (g.ttl > 0) return g.notice;
+ if(g.takeaway && g.line.length && g.tables.some((_,i)=>g.fits(i,g.line[0])) && !g.activeMeal && !g.nextPrep)return "Drag a dine-in guest to a free stool";
   if (g.busyTable !== -1) {
     const action =
       g.tables[g.busyTable].phase === "Paying"
@@ -915,7 +917,9 @@ function counterSpot(t: Table, i: number, time: number, planned: Game) {
   const { x, party: p, phase } = t;
   const seconds = time / g.pace;
   table(t, seconds, career.venue);
-  if (p && phase === "Walking") {
+  if(g.takeaway && i===0 && p && phase==="Walking"){
+    person(x,197+42*t.time/t.duration,p.id,Math.round(Math.sin(time*14)),seconds,false,p.personality,0);
+  }else if (p && phase === "Walking") {
     const start = t.from + 12,
       down = 227 - start,
       across = x - 45;
@@ -932,7 +936,8 @@ function counterSpot(t: Table, i: number, time: number, planned: Game) {
     );
   }
   if (g.target === i) highlight(x - 27, 129, 54, 71);
-  if (!p) badge(x, 140, "Open", false, 39);
+  if(g.takeaway && drag && g.fits(i,drag.party)) highlight(x-27,124,54,78);
+  if (!p) badge(x,140,g.takeaway?i===0?"To go":drag?"Seat here":"Seat":"Open",!!drag&&g.fits(i,drag.party),44);
   else if (phase !== "Empty") {
     const [icon, label] = requests[phase];
     const queued = g.stops.some((s) => s.dest === i);
@@ -1580,10 +1585,25 @@ function draw(time: number) {
       g.tables.find((t) => t.phase === "Cooking"),
     );
   if (career.bar) drawBar(seconds);
-  button(7, 56, 71, "Guests  ?", () => (guide = true));
+  if(g.takeaway){
+    panel(8,33,68,21,pine,ink);
+    text("Dine in",42,43,14,cream);
+    if(g.started){
+      panel(88,209,182,36,"#453241",ink);
+      text("To go",111,221,13,gold);
+      text("Line",111,233,11,cream);
+      if(!g.pickupLine.length)text("No one waiting",194,227,12,cream);
+      g.pickupLine.forEach((p,i)=>{
+        const x=138+33*i;
+        person(x,237,p.id,0,seconds,false,p.personality,0);
+        patience(x,239,p.patience);
+      });
+    }
+  }
+  button(7, 56, 71, g.takeaway?"Drag  •  ?":"Guests  ?", () => (guide = true));
   g.line.forEach((p, i) => {
     const y = 101 + i * 42;
-    if (!g.counter && (drag ? p === drag.party : !g.started))
+    if ((!g.counter||g.takeaway) && (drag ? p === drag.party : !g.started))
       highlight(10, y - 20, 65, 39);
     for (let j = 0; j < p.size; j++)
       person(
@@ -1602,7 +1622,7 @@ function draw(time: number) {
 
     if (p.fast) text("!", 13, y - 12, 14, gold);
     patience(40, y + 11, p.patience);
-    if (!g.counter) hit(5, y - 21, 75, 42, p);
+    if (!g.counter||g.takeaway) hit(5, y - 21, 75, 42, p);
   });
   if (!g.started && !drag && !g.counter) arrow(36, 77 + Math.sin(time * 4) * 2);
   const planned = g.forecast();
@@ -1697,7 +1717,7 @@ function draw(time: number) {
     if (g.counter) {
       panel(170, 211, 193, 35, pine, "#133535");
       const brief = g.takeaway
-        ? ["Run all three stations", "Take an order, then tap its station."]
+        ? ["Two lines • One truck","Drag diners to seats. To go lines up."]
         : g.breakfast
           ? ["Bus combo • +12 tips", "Either order works. Coffee is optional."]
           : guided && g.level > 0
@@ -1929,7 +1949,7 @@ function compareRoom(snapshot?: Career) {
 function emptyRoom(snapshot = career) {
   if (g.takeaway) prepStations(undefined, snapshot);
   if (g.counter) counterSurface(snapshot.tables, snapshot);
-  for (let i = 0; i < snapshot.tables; i++)
+  for (let i = 0; i < snapshot.tables+Number(g.takeaway); i++)
     table(
       { ...g.tables[i], phase: "Empty", party: undefined },
       0,
