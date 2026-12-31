@@ -59,7 +59,7 @@ const descriptions = [
     "Time up to three courses. Collect one payment per party.",
   ],
   ["Breakfast counter", "Two to six stools. Pair coffee with breakfast."],
-  ["Takeaway", "Two to five spots. Match bags to ticket numbers."],
+  ["Street food", "One pickup window and two to five dine-in seats."],
 ];
 const starPixels = [
   "....1....",

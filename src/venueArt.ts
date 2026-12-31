@@ -553,20 +553,23 @@ export function pendant(venue: number, x: number) {
 // A single length of laminate. Only its end caps move as new stools are added.
 export function counterSurface(tables: number, career: Career) {
   if (career.venue === tacoTruck) {
-    const w = 58 * tables;
-    box(
-      109,
-      151,
-      w,
-      22,
-      career.finishes.includes("rugs") ? "#b7ffff" : "#a16448",
-    );
-    box(110, 153, w - 2, 14, career.rugs ? "#135253" : "#da9562");
-    for (let i = 0; i < tables; i++) {
+    const chrome = career.finishes.includes("rugs") ? "#b7ffff" : "#a16448";
+    box(110, 151, 56, 22, "#cc5135");
+    box(112, 153, 52, 16, gold);
+    text("1  TO GO", 138, 161, 12, ink);
+    box(169, 151, 58 * tables - 4, 22, chrome);
+    box(171, 153, 58 * tables - 8, 14, career.rugs ? "#135253" : "#da9562");
+    for (let i = 1; i <= tables; i++) {
       const x = 138 + 58 * i;
-      box(x - 10, 153, 20, 15, gold);
+      box(x - 10, 153, 20, 15, cream);
       text(String(i + 1), x, 161, 13, ink);
       for (const dx of [-24, 21]) r(x + dx, 166, 3, 7, ink);
+      oval(x, 192, 28, 8, "#42253588");
+      box(x - 4, 178, 8, 18, "#b2d1c9");
+      box(x - 10, 193, 20, 4, "#9fbdba");
+      oval(x, 173, 29, 14, ink);
+      oval(x, 174, 25, 11, "#be4631");
+      oval(x, 174, 23, 7, "#ff9953");
     }
     return;
   }

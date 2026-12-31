@@ -10,6 +10,13 @@ function play(venue, level, gear, seconds, seed) {
     Object.assign(c, { roof: true, rugs: true, windows: true, floor: true });
   const g = new Game(level, c);
   for (let turn = 0; !g.done && turn < 1600; turn++) {
+    if (g.takeaway && g.line.length) {
+      const seat = g.tables.findIndex((_, i) => g.fits(i, g.line[0]));
+      if (seat >= 0) {
+        g.select(0);
+        g.send(seat);
+      }
+    }
     for (let j = g.line.length - 1; !g.counter && j >= 0; j--) {
       const i = [0, 2, 1, 3].find((k) => g.fits(k, g.line[j]));
       if (i !== undefined) {
@@ -20,7 +27,7 @@ function play(venue, level, gear, seconds, seed) {
     if (!g.stops.length && g.busyTable === -1) {
       const find = (phase) => g.tables.findIndex((t) => t.phase === phase);
       if (g.activeMeal) g.send(g.activeMeal.table);
-      else if(g.nextPrep) g.send(g.nextPrep);
+      else if (g.nextPrep) g.send(g.nextPrep);
       else if (find("Pay") >= 0) g.send(find("Pay"));
       else if ((g.free || c.washer >= 2) && find("Clear") >= 0)
         g.send(find("Clear"));

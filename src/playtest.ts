@@ -49,6 +49,10 @@ export function playtest(name: string | null, query = new URLSearchParams()) {
         scores: venues[c.venue].shifts.map((v, i) => (i < 9 ? v.goal : 0)),
       });
     s.game = new Game(c.completed, c);
+    if (truck && query.has("lines") && query.has("rush")) {
+      while (s.game.arrivals < 6) s.game.arrive();
+      s.game.elapsed = s.game.arrivalTime(5);
+    }
     s.shopping = query.has("shop");
     return s;
   }

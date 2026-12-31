@@ -56,9 +56,9 @@ Grow from two stools to six. Start with pancakes and eggs, then pair plates with
 
 A dented turquoise van parks beneath a freeway mural. Roll up the serving hatch, repaint the menu board and hang warm bulbs over a fold-out pickup shelf. Customers queue along the curb.
 
-Expand from two pickup spots to five. One operator takes orders, starts the taco, salad and nacho stations, collects numbered bags and takes payment. Each station has an independent timer and holds its finished bag until pickup.
+The pickup line advances to one window. Drag solo diners onto two to five stools. One operator takes orders and runs three timed stations for tacos, salad and nachos. Collect payment immediately for takeaway and after the meal for dine-in guests.
 
-*Do you start another dish or collect a finished bag to free up its station?*
+*Do you seat a waiting diner or finish a pickup order to advance the line?*
 
 ### 3. [Little Italy #20](https://github.com/Plsr/maple-mug/issues/20)
 

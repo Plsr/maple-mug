@@ -15,6 +15,10 @@ function orders(stove = 0) {
   Object.assign(s.career, { tables: 4, stove });
   g.arrive();
   g.arrive();
+  for (let i = 1; i <= 3; i++) {
+    g.select(0);
+    g.send(i);
+  }
   g.update(4);
   g.started = true;
   for (let i = 0; i < 4; i++) g.interact(i);
@@ -63,6 +67,8 @@ test("duplicate taco orders keep their numbers on the tray and after a queued de
   g.selectMeal(g.hands[0]);
   const resumed = decode(encode(s)).game;
   for (let i = 0; i < 40; i++) resumed.update(0.025);
+  assert.equal(resumed.tables[3].phase, "Eating");
+  resumed.update(4);
   assert.equal(resumed.tables[3].phase, "Pay");
   assert.equal(resumed.activeMeal.table, 0);
   resumed.interact(3);
@@ -126,4 +132,54 @@ test("an earlier truck preview keeps the shift and moves kitchen orders to the m
   assert.equal(g.stationOrder("Taco").phase, "Ticket");
   g.interact("Taco");
   assert.equal(g.tables[0].phase, "Cooking");
+});
+
+test("the walk-up line advances independently and only diners can be dragged onto stools", () => {
+  const s = fresh(tacoTruck),
+    g = s.game;
+  for (let i = 2; i <= 4; i++) g.arrive();
+  g.update(2);
+  assert.equal(g.tables[0].party.id, 0);
+  assert.equal(g.open(2), true);
+  assert.equal(g.open(3), false);
+  assert.deepEqual(
+    g.line.map((p) => p.id),
+    [1, 2, 3],
+  );
+  assert.deepEqual(
+    g.pickupLine.map((p) => p.id),
+    [4],
+  );
+  assert.equal(g.fits(0, g.line[0]), false);
+  assert.equal(g.fits(1, g.pickupLine[0]), false);
+  g.select(1);
+  g.send(2);
+  assert.equal(g.tables[2].party.id, 2);
+  g.set(g.tables[0], "Pay");
+  g.interact(0);
+  const resumed = decode(encode(s)).game;
+  resumed.update(resumed.pace);
+  assert.equal(resumed.tables[0].party.id, 4);
+  assert.equal(resumed.tables[0].phase, "Walking");
+  assert.equal(resumed.tables[1].phase, "Empty");
+  assert.deepEqual(
+    resumed.line.map((p) => p.id),
+    [1, 3],
+  );
+  assert.ok(!resumed.done);
+});
+
+test("pickup goes straight to payment while a seated guest must finish eating", () => {
+  const g = orders().game;
+  g.interact("Taco");
+  g.interact("Salad");
+  g.update(2);
+  g.interact("Taco");
+  g.interact(0);
+  g.interact("Salad");
+  g.interact(1);
+  assert.equal(g.tables[0].phase, "Pay");
+  assert.equal(g.tables[1].phase, "Eating");
+  g.update(4);
+  assert.equal(g.tables[1].phase, "Pay");
 });

@@ -113,6 +113,7 @@ const run = z.object({
   loyalty,
   bonuses: z.partialRecord(z.enum(personalities), count).default({}),
   line: z.array(party).max(4),
+  pickupLine: z.array(party).max(4).default([]),
   tables: z.array(table).min(4).max(maxPlaces),
   selected: party.optional(),
   atBar: party.optional(),
@@ -572,6 +573,9 @@ export function decode(raw: string): Session {
       }
     }
     if (
+      (saved.pickupLine.length > 0 && !game.takeaway) ||
+      (game.takeaway &&
+        [...saved.line, ...saved.pickupLine].some((p) => p.size !== 1)) ||
       (saved.atBar &&
         (!career.bar || saved.line.some((p) => p.id === saved.atBar?.id))) ||
       (saved.lemonade && !saved.atBar) ||

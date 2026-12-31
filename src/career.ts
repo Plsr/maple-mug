@@ -861,8 +861,8 @@ export function offers(c: Career) {
       name:
         c.venue === tacoTruck
           ? expanded
-            ? "Full shelf"
-            : "Pickup spot " + (c.tables + 1)
+            ? "Full counter"
+            : "Add stool " + (c.tables + 1)
           : counter
             ? expanded
               ? "Full counter"
@@ -873,8 +873,8 @@ export function offers(c: Career) {
       description:
         c.venue === tacoTruck
           ? expanded
-            ? "Five pickup spots"
-            : "Extend the fold-out shelf"
+            ? "Five dine-in seats"
+            : "Seat one more diner"
           : counter
             ? expanded
               ? "Six stools installed"

@@ -37,6 +37,30 @@ async function tap(x, y) {
   else await page.touchscreen.tap(...point);
   await page.waitForTimeout(140);
 }
+async function seatDiner() {
+  const b = await page.locator("canvas").boundingBox();
+  const point = (x, y) => ({
+    x: b.x + (b.width * x) / 480,
+    y: b.y + (b.height * y) / 270,
+  });
+  const from = point(32, 101),
+    to = point(196, 162);
+  if (mouse) {
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 6 });
+    await page.mouse.up();
+  } else {
+    const touch = await page.context().newCDPSession(page);
+    for (const [type, touchPoints] of [
+      ["touchStart", [from]],
+      ["touchMove", [to]],
+      ["touchEnd", []],
+    ])
+      await touch.send("Input.dispatchTouchEvent", { type, touchPoints });
+    await touch.detach();
+  }
+}
 try {
   for (const rush of [false, true]) {
     mouse = rush;
@@ -44,10 +68,12 @@ try {
     await see("Take order");
     await page.waitForTimeout(1100);
     await shot(rush ? "restored" : "opening");
+    await seatDiner();
     await tap(138, 135);
     await see("Start 1");
     await tap(149, 60);
     await see("Preparing");
+    await see("Take order");
     await tap(196, 135);
     await see("Start 2");
     await tap(244, 60);
@@ -64,8 +90,17 @@ try {
     await see("Take payment");
     await tap(138, 135);
     await see("Paying");
-    await see("Open");
+    await see("To go");
+    await tap(244, 60);
+    await see("Serve");
+    await tap(196, 135);
+    await see("Eating");
+    await shot("dining");
+    await see("Take payment");
   }
+  await page.goto(url + "?demo=truck&rush&lines");
+  await see("Take order");
+  await shot("lines");
   await page.goto(url);
   const session = fresh();
   session.shopping = true;

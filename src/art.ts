@@ -1297,7 +1297,7 @@ export function table(t: Table, time: number, venue = 1) {
   }
   // Dishes arrive with the food. Clearing lifts the stack off a bare runner.
   if (
-    venue !== tacoTruck &&
+    (venue !== tacoTruck || phase === "Eating") &&
     party &&
     ["Eating", "Pay", "Paying", "Clear"].includes(phase)
   )

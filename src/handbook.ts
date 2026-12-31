@@ -324,21 +324,21 @@ const truckTopic: [string, Row[]] = [
   [
     [
       "Taco",
-      "Take an order",
-      "Tap a guest, then tap the matching station.",
-      "Your operator walks over and starts the timer.",
+      "Two lines",
+      "To-go guests walk up to spot 1 automatically.",
+      "Drag each dine-in guest onto a free stool.",
     ],
     [
       "Salad",
       "Work on another dish",
-      "All three stations can run at once. Tap Pick up",
-      "when a bag is ready to free that station.",
+      "Take an order and tap its station to start prep.",
+      "Tap again to collect. All three can run at once.",
     ],
     [
       "Nachos",
       "Match the numbers",
-      "Hand each bag to its numbered spot. Tap again",
-      "for payment. You have no plates to clear.",
+      "Deliver to the matching number. Take payment",
+      "at once for to-go orders, after eating for diners.",
     ],
   ],
 ];
