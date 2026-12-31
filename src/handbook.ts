@@ -324,22 +324,40 @@ const truckTopic: [string, Row[]] = [
   [
     [
       "Taco",
-      "Order at the curb",
-      "Tap a spot, then Kitchen to send the ticket.",
-      "Workers arrive in pairs. Watch for lunch break.",
+      "Take an order",
+      "Tap a guest, then tap the matching station.",
+      "Your operator walks over and starts the timer.",
     ],
+    [
+      "Salad",
+      "Work on another dish",
+      "All three stations can run at once. Tap Pick up",
+      "when a bag is ready to free that station.",
+    ],
+    [
+      "Nachos",
+      "Match the numbers",
+      "Hand each bag to its numbered spot. Tap again",
+      "for payment. You have no plates to clear.",
+    ],
+  ],
+];
+const truckTray: [string, Row[]] = [
+  "Tray & route",
+  [
     [
       "Ticket",
-      "Store 2 bags, or 3 with a max stove",
-      "Tap the kitchen to collect ready bags. Cooking",
-      "resumes when there is space on the shelf.",
+      "Tickets stay at the counter",
+      "Start the next order at its matching station.",
+      "Only finished bags take up tray space.",
     ],
     [
-      "Coins",
-      "Match the numbers",
-      "Tap a bag in your tray, then the matching guest.",
-      "Take payment to free the spot. No dishes!",
+      "Taco",
+      "Two orders for the same dish",
+      "Pick up the first bag, then start the next order.",
+      "Tap a bag on the tray to select its number.",
     ],
+    topics[1][1][2],
   ],
 ];
 export function handbook(
@@ -352,14 +370,29 @@ export function handbook(
   breakfast: boolean,
   takeaway: boolean,
 ) {
-  const pages =
-    breakfast || takeaway
+  const pages: [string, Row[]][] = takeaway
+    ? [
+        truckTopic,
+        truckTray,
+        topics[2],
+        [
+          "Upgrades",
+          [
+            ...topics[3][1].slice(0, 2),
+            [
+              "Clock",
+              "Faster service",
+              "Upgrade prep stations for shorter timers.",
+              "The card reader speeds up payments.",
+            ],
+          ],
+        ],
+        topics[4],
+        ...topics.slice(6),
+      ]
+    : breakfast
       ? topics.map((topic) =>
-          topic[0] === "Table service"
-            ? takeaway
-              ? truckTopic
-              : breakfastTopic
-            : topic,
+          topic[0] === "Table service" ? breakfastTopic : topic,
         )
       : topics;
   r(0, 0, 480, 270, "#241727c9");

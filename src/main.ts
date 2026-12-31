@@ -25,6 +25,7 @@ import {
   mainRoute,
   sunnySide,
   tacoTruck,
+  truckDishes,
   visitVenue,
   buyVenue,
   venueProgress,
@@ -109,7 +110,7 @@ let reports = sampleReviews
   : career.journal;
 let topic = 0;
 
-function openGuide(page = g.breakfast || g.takeaway ? 5 : 0) {
+function openGuide(page = g.breakfast ? 5 : 0) {
   topic = page;
   help = true;
 }
@@ -779,8 +780,16 @@ function hint() {
     )
       return itemHint(item);
   }
-  if (g.takeaway && g.readySpots.length === g.shelfCapacity)
-    return "Shelf full • Pick up bags at the kitchen";
+  if (g.nextPrep) {
+    const t = g.stationOrder(g.nextPrep)!;
+    return (
+      "Tap " +
+      g.nextPrep +
+      " to " +
+      (t.phase === "Ready" ? "collect bag " : "start order ") +
+      (g.tables.indexOf(t) + 1)
+    );
+  }
   if (g.canCollect)
     return (
       "Tap Kitchen to pick up " + g.readyMeals.slice(0, g.free).join(" and ")
@@ -829,7 +838,9 @@ function hint() {
   )
     return "Tap Coffee, then the stool with a cup for +12 bonus tips";
   if (g.tables.some((t) => t.phase === "Cooking"))
-    return "Chef is cooking • Pick up at Kitchen when ready";
+    return g.takeaway
+      ? "Preparing • Tap the station again when ready"
+      : "Chef is cooking • Pick up at Kitchen when ready";
   if (
     career.coffee &&
     g.readyCups &&
@@ -928,6 +939,7 @@ function counterSpot(t: Table, i: number, time: number, planned: Game) {
     const full = planned.needsSpace(i);
     const live =
       !!planned.action(i) &&
+      (!g.takeaway || phase !== "Serve" || planned.activeMeal?.table === i) &&
       !queued &&
       !full &&
       phase !== "Paying" &&
@@ -939,21 +951,27 @@ function counterSpot(t: Table, i: number, time: number, planned: Game) {
     const broughtPlate = phase === "Eating" || phase === "Pay";
     const title = queued
       ? "On route"
-      : combo && planned.action(i) === "Coffee"
-        ? "Give coffee"
-        : combo && phase === "Eating"
-          ? p.comboCoffee
-            ? "Combo +12"
-            : "Add coffee"
-          : full
-            ? "Tray full"
-            : phase === "Clear"
-              ? "Clear spot"
-              : phase === "Serve"
-                ? g.takeaway
-                  ? "Hand over"
-                  : "Serve"
-                : label;
+      : g.takeaway && phase === "Ticket"
+        ? "To " + t.dish
+        : g.takeaway && phase === "Ready"
+          ? "Pick up"
+          : g.takeaway && phase === "Cooking"
+            ? "Preparing"
+            : combo && planned.action(i) === "Coffee"
+              ? "Give coffee"
+              : combo && phase === "Eating"
+                ? p.comboCoffee
+                  ? "Combo +12"
+                  : "Add coffee"
+                : full
+                  ? "Tray full"
+                  : phase === "Clear"
+                    ? "Clear spot"
+                    : phase === "Serve"
+                      ? g.takeaway
+                        ? "Hand over"
+                        : "Serve"
+                      : label;
     panel(
       x - 27,
       120,
@@ -1121,24 +1139,45 @@ function bag(x: number, y: number, n: number) {
   r(x - 6, y - 4, 12, 12, cream);
   text(String(n), x, y + 2, 13, ink);
 }
-function counters(planned: Game) {
-  if (g.takeaway) {
-    for (let i = 0; i < g.shelfCapacity; i++) {
-      const x = g.shelfCapacity === 2 ? 344 + i * 24 : 336 + i * 20;
-      box(x - 10, 57, 20, 23, pine);
-      if (g.readySpots[i] !== undefined) bag(x, 68, g.readySpots[i] + 1);
-    }
-    text(
-      g.readySpots.length === g.shelfCapacity ? "Shelf full" : "Pickup",
-      356,
-      49,
-      12,
-      cream,
+function prepStations(planned?: Game, snapshot = career) {
+  for (const dish of truckDishes) {
+    const x = stations[dish],
+      t = planned ? g.stationOrder(dish) : undefined,
+      phase = t?.phase;
+    const n = t ? g.tables.indexOf(t) + 1 : 0;
+    const ready = phase === "Ready",
+      busy = phase === "Cooking";
+    const active = planned && typeof planned.plan(dish) !== "string";
+    const label = ready
+      ? "Pick up " + n
+      : busy
+        ? "Prep " + n + " • " + Math.ceil(t!.time / g.pace) + "s"
+        : n
+          ? "Start " + n
+          : "Idle";
+    const edge = snapshot.finishes.includes("windows") ? "#ffeb71" : ink;
+    panel(x - 44, 46, 88, 40, snapshot.windows ? "#1a4c46" : "#513c3b", edge);
+    box(x - 41, 49, 26, 32, snapshot.windows ? "#3f8274" : "#765649");
+    if (ready) bag(x - 28, 65, n);
+    else serviceIcon(x - 28, 65, dish);
+    text(dish === "Taco" ? "Tacos" : dish, x + 13, 56, 14, cream);
+    box(
+      x - 13,
+      64,
+      54,
+      17,
+      active ? (ready ? "#a5e287" : gold) : busy ? "#943c25" : "#342536",
     );
-    hit(326, 38, 61, 48, () => g.send("Kitchen"));
+    text(label, x + 14, 72, 12, active ? ink : cream);
+    if (busy) bar(x - 40, 81, 80, 1 - t!.time / t!.duration, "#95de71");
+    if (!planned) continue;
+    if (g.target === dish) highlight(x - 44, 46, 88, 40);
+    hit(x - 46, 36, 92, 60, () => g.send(dish));
   }
+}
+function counters(planned: Game) {
+  if (g.takeaway) return prepStations(planned);
   for (const station of ["Coffee", "Kitchen", "Sink"] as const) {
-    if (g.takeaway && station === "Sink") continue;
     if (station === "Coffee" && !career.coffee) continue;
     const x = stations[station];
     const cooking = station === "Kitchen" && !!g.cookingDish;
@@ -1207,7 +1246,7 @@ function counters(planned: Game) {
 }
 function stopLabel(stop: Stop) {
   if (typeof stop.dest === "number") return stop.action + " " + (stop.dest + 1);
-  if (stop.action === "Pickup") return "Pick up";
+  if (stop.action === "Pickup" && stop.dest === "Kitchen") return "Pick up";
   return stop.dest;
 }
 
@@ -1466,7 +1505,7 @@ function draw(time: number) {
   }
   if (shopping && showcase) {
     emptyRoom();
-    chef(time / g.pace);
+    if (!g.takeaway) chef(time / g.pace);
     server(264, g.counter ? 120 : 177, 0, time / g.pace);
     panel(0, 0, 480, 34, pine, "#133535");
     text(current().name + " • Fully restored!", 14, 16, 19, gold, "left");
@@ -1535,10 +1574,11 @@ function draw(time: number) {
     return;
   }
   const seconds = time / g.pace;
-  chef(
-    seconds,
-    g.tables.find((t) => t.phase === "Cooking"),
-  );
+  if (!g.takeaway)
+    chef(
+      seconds,
+      g.tables.find((t) => t.phase === "Cooking"),
+    );
   if (career.bar) drawBar(seconds);
   button(7, 56, 71, "Guests  ?", () => (guide = true));
   g.line.forEach((p, i) => {
@@ -1657,7 +1697,7 @@ function draw(time: number) {
     if (g.counter) {
       panel(170, 211, 193, 35, pine, "#133535");
       const brief = g.takeaway
-        ? ["Match the bag number", "Hand it over, then tap to take payment."]
+        ? ["Run all three stations", "Take an order, then tap its station."]
         : g.breakfast
           ? ["Bus combo • +12 tips", "Either order works. Coffee is optional."]
           : guided && g.level > 0
@@ -1887,6 +1927,7 @@ function compareRoom(snapshot?: Career) {
   backgroundDirty = true;
 }
 function emptyRoom(snapshot = career) {
+  if (g.takeaway) prepStations(undefined, snapshot);
   if (g.counter) counterSurface(snapshot.tables, snapshot);
   for (let i = 0; i < snapshot.tables; i++)
     table(

@@ -45,16 +45,19 @@ try {
     await page.waitForTimeout(1100);
     await shot(rush ? "restored" : "opening");
     await tap(138, 135);
-    await see("To kitchen");
+    await see("Start 1");
+    await tap(149, 60);
+    await see("Preparing");
     await tap(196, 135);
-    await tap(264, 49);
-    await see("Shelf full");
+    await see("Start 2");
+    await tap(244, 60);
+    await see("Pick up 1");
     await tap(460, 15);
     await see("Shift paused");
     await tap(290, 200);
-    await see("Shelf full");
+    await see("Pick up 2");
     await shot(rush ? "lunch" : "full");
-    await tap(345, 68);
+    await tap(149, 60);
     await see("Hand over");
     await shot("bags");
     await tap(138, 135);
@@ -99,11 +102,11 @@ try {
   await tap(365, 190);
   await see("Take order");
   await tap(138, 135);
-  await see("To kitchen");
+  await see("Start 1");
   await page.reload();
   await see("Resume");
   await tap(290, 200);
-  await see("To kitchen");
+  await see("Start 1");
   assert.deepEqual(errors, []);
 } catch (e) {
   await shot("failure");

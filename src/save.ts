@@ -8,12 +8,13 @@ import {
   nextLevel,
   shifts,
   venues,
+  truckDishes,
   mainRoute,
   prerequisite,
   venueProgress,
   type Career,
 } from "./career.ts";
-import { Game, menu, maxStops } from "./game.ts";
+import { Game, isPrep, menu, maxStops } from "./game.ts";
 import { Departures } from "./departures.ts";
 import { personalities } from "./guests.ts";
 
@@ -83,10 +84,18 @@ const item = z.union([
   meal.extend({ type: z.literal("Ticket") }),
   z.object({ type: z.enum(["Dishes", "Coffee"]), table: z.int() }),
 ]);
-const station = z.enum(["Kitchen", "Coffee", "Sink"]);
+const station = z.enum([
+  "Kitchen",
+  "Coffee",
+  "Sink",
+  "Taco",
+  "Salad",
+  "Nachos",
+]);
 const stop = z.union([
   z.object({
     dest: station,
+    orderId: count.optional(),
     action: z.enum(["Send", "Pickup", "Sink", "Coffee"]),
   }),
   z.object({
@@ -533,11 +542,42 @@ export function decode(raw: string): Session {
   const game = new Game(level, career);
   const departures = new Departures();
   if (saved) {
+    // The first truck preview routed paper tickets to a shared kitchen.
+    // Preserve the shift and paid work, returning unfinished prep to the operator.
+    if (
+      game.takeaway &&
+      (saved.kitchen.length ||
+        saved.hands.some((h) => h.type === "Ticket") ||
+        saved.stops.some((s) => s.dest === "Kitchen") ||
+        saved.tables.some(
+          (t) => t.dish && !truckDishes.some((d) => d === t.dish),
+        ))
+    ) {
+      saved.kitchen = [];
+      saved.ready = [];
+      saved.choices = [];
+      saved.route = [];
+      saved.target = undefined;
+      saved.stops = [];
+      saved.hands = saved.hands.filter((h) => h.type === "Meal");
+      for (const [i, t] of saved.tables.entries()) {
+        if (!t.party || !t.dish) continue;
+        t.dish = truckDishes[(t.party.id + level) % truckDishes.length];
+        if (["Queued", "Cooking", "Ready"].includes(t.phase)) {
+          t.phase = "Ticket";
+          t.time = t.duration = 0;
+        }
+        for (const h of saved.hands)
+          if (h.type === "Meal" && h.table === i) h.dish = t.dish;
+      }
+    }
     if (
       (saved.atBar &&
         (!career.bar || saved.line.some((p) => p.id === saved.atBar?.id))) ||
       (saved.lemonade && !saved.atBar) ||
-      (game.takeaway && saved.ready.length > game.shelfCapacity) ||
+      saved.stops.some(
+        (s) => typeof s.dest === "string" && isPrep(s.dest) !== game.takeaway,
+      ) ||
       saved.arrivals > game.shift.sizes.length ||
       saved.tables.length !== game.tables.length ||
       (typeof saved.target === "number" && !game.open(saved.target)) ||

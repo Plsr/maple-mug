@@ -1,4 +1,5 @@
 import type { Report } from "./reviews.ts";
+export const truckDishes = ["Taco", "Salad", "Nachos"] as const;
 export const menu = [
   "Burger",
   "Pizza",
@@ -411,14 +412,14 @@ export const venues: {
     counter: true,
     branchOf: 0,
     takeaway: true,
-    menus: [[["Taco", "Bowl", "Lime", "Nachos", "Wrap"]]],
+    menus: [[[...truckDishes]]],
     shifts: [
       counterShift("Curbside", 2, 5, 360, 8, 0.7, 1.5),
-      counterShift("Lime Time", 2, 6, 450, 6.6, 0.74, 1.8),
+      counterShift("Salad Days", 2, 6, 450, 6.6, 0.74, 1.8),
       counterShift("Day Crew", 3, 7, 540, 5.7, 0.78, 2.1),
       counterShift("Extra Salsa", 3, 8, 640, 5.2, 0.8, 2.3),
       counterShift("Toolbox Lunch", 3, 9, 735, 4.9, 0.82, 2.5),
-      counterShift("Double Wrap", 4, 10, 840, 4.6, 0.84, 2.6),
+      counterShift("Double Crunch", 4, 10, 840, 4.6, 0.84, 2.6),
       counterShift("Shift Change", 4, 11, 945, 4.3, 0.86, 2.7),
       counterShift("Overpass", 4, 12, 1050, 4, 0.88, 2.9),
       counterShift("Block Party", 5, 14, 1240, 3.8, 0.9, 3),
@@ -627,9 +628,13 @@ export function gearOffers(c: Career) {
       );
       return {
         ...item,
+        name:
+          c.venue === tacoTruck && item.id === "stove"
+            ? "Prep stations"
+            : item.name,
         effects:
           c.venue === tacoTruck && item.id === "stove"
-            ? [item.effects[0], item.effects[1], "Cook and store 3 bags"]
+            ? ["15% shorter prep", "30% shorter prep", "45% shorter prep"]
             : item.effects,
         level,
         portable,

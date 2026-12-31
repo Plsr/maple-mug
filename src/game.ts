@@ -7,10 +7,23 @@ import {
   shifts,
   shiftPace,
   venues,
+  truckDishes,
   type Equipment,
   type Dish,
 } from "./career.ts";
-export const stations = { Kitchen: 264, Sink: 409, Coffee: 120 };
+export const stations = {
+  Kitchen: 264,
+  Sink: 409,
+  Coffee: 120,
+  Taco: 149,
+  Salad: 244,
+  Nachos: 339,
+};
+type Prep = (typeof truckDishes)[number];
+const prepSeconds = { Taco: 2.5, Salad: 2, Nachos: 3 };
+export function isPrep(dest: Target): dest is Prep {
+  return truckDishes.some((d) => d === dest);
+}
 type Station = keyof typeof stations;
 type Point = { x: number; y: number };
 export type Party = {
@@ -62,7 +75,11 @@ export type Target = Station | number;
 const tasks = ["Order", "Pay", "Clear"] as const;
 export const maxStops = 5;
 export type Stop =
-  | { dest: Station; action: "Send" | "Pickup" | "Sink" | "Coffee" }
+  | {
+      dest: Station;
+      orderId?: number;
+      action: "Send" | "Pickup" | "Sink" | "Coffee";
+    }
   | {
       dest: number;
       party: number;
@@ -222,6 +239,8 @@ export class Game {
     );
   }
   private chooseDish(t: Table): Dish {
+    if (this.takeaway)
+      return truckDishes[(t.party!.id + this.level) % truckDishes.length];
     if ((t.course ?? 1) > this.courses) return "Party cake";
     // A shuffled menu gives variety without two live orders looking identical.
     const available = (dish: Dish) => !this.tables.some((t) => t.dish === dish);
@@ -268,15 +287,7 @@ export class Game {
   }
   private startCooking() {
     // Queue order determines when dishes start. A small dish can finish first.
-    for (const i of this.kitchen.slice(
-      0,
-      this.takeaway
-        ? Math.min(
-            this.shelfCapacity - this.ready.length,
-            this.equipment.stove || 1,
-          )
-        : this.equipment.stove || 1,
-    )) {
+    for (const i of this.kitchen.slice(0, this.equipment.stove || 1)) {
       const t = this.tables[i];
       if (t.phase !== "Queued") continue;
       this.set(
@@ -393,11 +404,24 @@ export class Game {
   canSeat(i: number) {
     return !!this.selected && this.fits(i, this.selected);
   }
-  get shelfCapacity() {
-    return this.equipment.stove === 3 ? 3 : 2;
+  // Tickets stay at the spot. A finished bag holds its station until collected.
+  stationOrder(dish: Prep) {
+    const matches = this.tables.filter((t) => t.party && t.dish === dish);
+    return (
+      matches.find((t) => t.phase === "Cooking" || t.phase === "Ready") ??
+      matches
+        .filter((t) => t.phase === "Ticket")
+        .sort((a, b) => a.party!.id - b.party!.id)[0]
+    );
   }
-  get readySpots(): readonly number[] {
-    return this.ready;
+  get nextPrep() {
+    if (!this.takeaway) return;
+    const available = truckDishes.filter((d) => this.stationOrder(d));
+    return (
+      (this.free &&
+        available.find((d) => this.stationOrder(d)?.phase === "Ready")) ||
+      available.find((d) => this.stationOrder(d)?.phase === "Ticket")
+    );
   }
   get readyMeals() {
     return this.ready.map((i) => this.tables[i].dish!);
@@ -415,7 +439,8 @@ export class Game {
     const action = this.action(i);
     return (
       !this.free &&
-      (action === "Order" || (action === "Clear" && !this.autoWash))
+      ((action === "Order" && !this.takeaway) ||
+        (action === "Clear" && !this.autoWash))
     );
   }
   get busyTable() {
@@ -432,6 +457,10 @@ export class Game {
   }
   action(i: number, servingMeal = !!this.activeMeal) {
     const t = this.tables[i];
+    if (this.takeaway && servingMeal)
+      return t.phase === "Serve"
+        ? "Serve"
+        : (tasks.find((task) => task === t.phase) ?? "");
     if (
       servingMeal &&
       ["Queued", "Cooking", "Ready", "Serve"].includes(t.phase)
@@ -449,6 +478,11 @@ export class Game {
     return tasks.find((task) => task === t.phase) ?? "";
   }
   private waitHint(t: Table) {
+    if (this.takeaway && t.dish) {
+      if (t.phase === "Ticket") return "Tap the " + t.dish + " station";
+      if (t.phase === "Cooking") return t.dish + " is still preparing";
+      if (t.phase === "Ready") return "Pick up at " + t.dish;
+    }
     switch (t.phase) {
       case "Empty":
         return this.counter
@@ -459,7 +493,6 @@ export class Game {
       case "Ready":
         return this.free ? "Tap Kitchen to pick up the meal" : this.fullHint;
       case "Queued":
-        if (this.takeaway) return "Collect bags to make room on the shelf";
         return "Order queued • The chef cooks one dish at a time";
       case "Cooking":
         return "Still cooking • Pick up at Kitchen when ready";
@@ -476,6 +509,12 @@ export class Game {
       const t = this.tables[dest];
       const action = this.action(dest);
       if (!action || !t.party) return this.waitHint(t);
+      if (
+        this.takeaway &&
+        action === "Serve" &&
+        this.activeMeal?.table !== dest
+      )
+        return "Match the number on the bag";
       if (this.needsSpace(dest)) return this.fullHint;
       return {
         dest,
@@ -484,6 +523,19 @@ export class Game {
         dish: action === "Serve" ? this.activeMeal?.dish : undefined,
       };
     }
+    if (isPrep(dest)) {
+      if (!this.takeaway) return "No prep stations here";
+      const t = this.stationOrder(dest);
+      if (!t) return "Take a " + dest + " order first";
+      if (t.phase === "Cooking") return dest + " is still preparing";
+      if (t.phase === "Ready" && !this.free) return this.fullHint;
+      return {
+        dest,
+        orderId: t.party!.id,
+        action: t.phase === "Ready" ? "Pickup" : "Send",
+      };
+    }
+    if (this.takeaway) return "Tap the matching prep station";
     if (dest === "Kitchen") {
       if (this.has("Ticket")) return { dest, action: "Send" };
       if (this.canCollect) return { dest, action: "Pickup" };
@@ -516,16 +568,29 @@ export class Game {
     if ("party" in stop && stop.action === "Serve")
       return (
         this.action(stop.dest, true) === "Serve" &&
-        this.hands.some((h) => h.type === "Meal" && h.dish === stop.dish)
+        this.hands.some(
+          (h) =>
+            h.type === "Meal" &&
+            h.dish === stop.dish &&
+            (!this.takeaway || h.table === stop.dest),
+        )
       );
     const current = this.plan(stop.dest);
-    return typeof current !== "string" && current.action === stop.action;
+    return (
+      typeof current !== "string" &&
+      current.action === stop.action &&
+      (!("orderId" in stop) ||
+        ("orderId" in current && current.orderId === stop.orderId))
+    );
   }
   private perform(stop: Stop) {
     if ("party" in stop && stop.action === "Coffee") this.selectCoffee();
     if ("dish" in stop && stop.dish) {
       const meal = this.hands.find(
-        (h) => h.type === "Meal" && h.dish === stop.dish,
+        (h) =>
+          h.type === "Meal" &&
+          h.dish === stop.dish &&
+          (!this.takeaway || h.table === stop.dest),
       );
       if (meal?.type === "Meal") this.selectMeal(meal);
     }
@@ -606,7 +671,7 @@ export class Game {
       this.route = [
         typeof dest === "number"
           ? { x: this.tables[dest].x, y: 120 }
-          : { x: stations[dest], y: 103 },
+          : { x: stations[dest], y: this.takeaway ? 118 : 103 },
       ];
     } else if (typeof dest === "number") {
       const t = this.tables[dest];
@@ -630,6 +695,25 @@ export class Game {
       this.selectedMeal = undefined;
   }
   interact(dest: Target) {
+    if (isPrep(dest)) {
+      const plan = this.plan(dest);
+      if (typeof plan === "string") return this.message(plan);
+      const t = this.stationOrder(dest)!;
+      if (plan.action === "Send") {
+        this.set(
+          t,
+          "Cooking",
+          this.pace * prepSeconds[dest] * (1 - 0.15 * this.equipment.stove),
+        );
+      } else {
+        const table = this.tables.indexOf(t);
+        this.ready = this.ready.filter((i) => i !== table);
+        this.set(t, "Serve");
+        this.hands.push({ type: "Meal", dish: dest, table });
+      }
+      return;
+    }
+    if (this.takeaway && typeof dest === "string") return;
     if (dest === "Sink") {
       this.drop("Dishes");
       return;
@@ -665,7 +749,9 @@ export class Game {
     if (!p || !a) return;
     if (
       a === "Serve" &&
-      (t.phase !== "Serve" || t.dish !== this.activeMeal?.dish)
+      (t.phase !== "Serve" ||
+        t.dish !== this.activeMeal?.dish ||
+        (this.takeaway && dest !== this.activeMeal?.table))
     ) {
       if (this.takeaway) return this.message("Match the number on the bag");
       this.message("Wrong dish • They ordered " + t.dish + ". Try again!");
@@ -732,7 +818,8 @@ export class Game {
     }
     let points = 10 * Math.max(1, this.chain);
     if (a === "Order") {
-      this.hands.push({ type: "Ticket", dish: t.dish!, table: dest });
+      if (!this.takeaway)
+        this.hands.push({ type: "Ticket", dish: t.dish!, table: dest });
       this.set(t, "Ticket");
     }
     if (a === "Serve") {

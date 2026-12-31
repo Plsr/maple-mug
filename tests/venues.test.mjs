@@ -226,7 +226,7 @@ test("a saved tour resumes its current course, score, and venue", () => {
   assert.throws(() => decode(encode(s)), /Invalid tour/);
 });
 
-test("every course offers distinct dishes for a full room and survives a reload", () => {
+test("every course uses its menu for a full room and survives a reload", () => {
   for (const [venue, v] of venues.entries()) {
     for (const [level, shift] of v.shifts.entries()) {
       const s = fresh(venue);
@@ -250,7 +250,10 @@ test("every course offers distinct dishes for a full room and survives a reload"
             shift.name,
           );
         }
-        assert.equal(new Set(tables.map((t) => t.dish)).size, tables.length);
+        assert.equal(
+          new Set(tables.map((t) => t.dish)).size,
+          Math.min(allowed.length, tables.length),
+        );
         assert.deepEqual(
           decode(encode(s)).game.tables.map((t) => t.dish),
           game.tables.map((t) => t.dish),

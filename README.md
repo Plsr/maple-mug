@@ -39,11 +39,11 @@ Start with two stools, a coffee machine and a choice of pancakes or eggs. Expand
 
 After winning Penny’s last shift, select **Penny’s → Taco Truck** on the town map. Start with two pickup spots and expand to five over ten shifts. Workers arrive in pairs before the lunch crowd.
 
-Take tickets to the kitchen. Two finished bags fit on the shelf, or three with the best stove. Tap the shelf or kitchen to collect them. Match the selected bag number to the pickup spot, then take payment to release the spot. There are no dishes to clear.
+You run the truck solo. Take an order and tap its station to start preparation. Salad takes 2 seconds, tacos 2.5 seconds and nachos 3 seconds. All three stations can work at once. Tap a station again to collect the numbered bag, deliver it to the matching spot and take payment. Each station holds one bag until collection. Upgrade prep stations to cut all three timers by 15%, 30% or 45%.
 
 Try `?demo=truck`, `?demo=truck&rush` or `?demo=truck&shop` in preview builds. Run `node tests/truck.mjs` against a local dev server to check touch, mouse, purchase and reload.
 
-[Opening shift](docs/truck/opening.png) · [Full shelf](docs/truck/lunch.png) · [Restored truck](docs/truck/restored.png)
+[Opening shift](docs/truck/opening.png) · [Ready for pickup](docs/truck/lunch.png) · [Restored truck](docs/truck/restored.png)
 
 ### Restaurant projects
 

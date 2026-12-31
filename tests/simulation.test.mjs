@@ -173,8 +173,8 @@ function playShift(g, step) {
     }
     if (!g.stops.length && g.busyTable === -1) {
       const find = (phase) => g.tables.findIndex((t) => t.phase === phase);
-      if (g.activeMeal)
-        g.send(g.tables.findIndex((t) => t.dish === g.activeMeal.dish));
+      if (g.activeMeal) g.send(g.activeMeal.table);
+      else if(g.nextPrep) g.send(g.nextPrep);
       else if (find("Pay") >= 0) g.send(find("Pay"));
       else if (g.free && find("Clear") >= 0) g.send(find("Clear"));
       else if (g.free && find("Order") >= 0) g.send(find("Order"));

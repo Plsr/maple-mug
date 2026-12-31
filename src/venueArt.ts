@@ -1080,26 +1080,8 @@ export function truckRoom(shop: Equipment) {
   r(90, 140, 377, 5, gold);
   r(90, 145, 377, 4, "#e84b38");
   box(103, 42, 283, 48, "#633038");
-  box(203, 44, 121, 43, "#b26745");
-  for (let j = 0; j < 3; j++)
-    for (let i = 0; i < 6; i++)
-      box(205 + i * 19 + (j % 2) * 5, 46 + j * 9, 19, 10, "#d48854", "#8c4d39");
-  box(201, 66, 125, 23, "#995047");
-  r(202, 68, 122, 4, cream);
-  box(329, 39, 55, 47, pine);
-  box(
-    108,
-    43,
-    88,
-    42,
-    pine,
-    shop.finishes.includes("windows") ? "#fff370" : ink,
-  );
-  text("TACOS", 152, 58, 18, gold);
-  if (shop.windows) text("BOWLS + LIME", 152, 73, 11, cream);
-  else
-    for (let j = 0; j < 3; j++)
-      r(118 + 3 * j, 69 + 3 * j, 37 - j * 6, 2, "#b29074");
+  r(103, 87, 283, 4, shop.windows ? cream : "#a26b4a");
+  for (const x of [195, 290]) r(x, 44, 3, 44, ink);
   for (let i = 0; i < 24; i++) {
     const x = 100 + i * 12;
     const y = shop.roof ? 30 : 30 + Math.round(4 * Math.sin(i / 2));
@@ -1116,10 +1098,10 @@ export function truckRoom(shop: Equipment) {
           ? "#feae42"
           : "#956250",
     );
-    if (shop.decor && i % 2 && (x < 329 || x > 380)) {
+    if (shop.decor && i % 2) {
       r(x + 3, y + 10, 2, 4, ink);
-      oval(x + 4, y + 12, 12, 11, "#ffc34955");
-      oval(x + 4, y + 13, 6, 7, "#ffed7d");
+      oval(x + 4, y + 9, 12, 9, "#ffc34955");
+      oval(x + 4, y + 10, 6, 5, "#ffed7d");
     }
   }
   if (!shop.roof)
