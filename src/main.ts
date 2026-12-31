@@ -2234,12 +2234,16 @@ class Cafe extends Phaser.Scene {
       ) {
         animationTime += dt / g.pace;
         const wasDone = g.done;
+        const wasLeaving = departures.walkers.length > 0;
         departures.update(dt);
         // Await a decision during the first order only. Timers and queued stops run normally.
         if (firstOrder(g, guided, career.completed) === undefined) g.update(dt);
         else g.ttl = Math.max(0, g.ttl - dt);
-        if (!wasDone && g.done && g.reviews.length) {
-          recordReviews(career, g);
+        if (!wasDone && g.done && g.reviews.length) recordReviews(career, g);
+        // The review overlay pauses animation, so open it only on the last exit.
+        const finished = g.done && !departures.walkers.length;
+        const justFinished = finished && (!wasDone || wasLeaving);
+        if (justFinished && g.reviews.length) {
           // A tour can change venue as soon as the leg settles.
           reviewVenue = current().name;
           reports = career.journal;
@@ -2250,10 +2254,13 @@ class Cafe extends Phaser.Scene {
         bonuses = bonuses.filter((b) => (b.life -= dt / g.pace) > 0);
         floats = floats.filter((f) => (f.life -= dt) > 0);
         sinceSave += delta;
-        if (g.done && !departures.walkers.length && g.score >= g.shift.goal) {
+        if (finished && g.score >= g.shift.goal) {
           settleShift();
           save();
-        } else if (g.started && !wasDone && (g.done || sinceSave >= 500)) {
+        } else if (
+          justFinished ||
+          (g.started && !wasDone && (g.done || sinceSave >= 500))
+        ) {
           sinceSave = 0;
           save();
         }
