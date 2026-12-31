@@ -1,4 +1,4 @@
-import { gearIcon } from "./equipment.ts";
+import { shopIcon } from "./equipment.ts";
 import {
   box,
   cream,
@@ -96,8 +96,8 @@ function sectionArt(section: Section) {
     }
     coin(266, 101);
   } else if (section === "Equipment") {
-    gearIcon("shoes", 224, 94);
-    gearIcon("tray", 256, 94);
+    shopIcon("shoes", 224, 94);
+    shopIcon("tray", 256, 94);
   } else {
     plant(219, 108, 1);
     plant(240, 106, 2);

@@ -1,6 +1,12 @@
 import { briefings, firstOrder, needsIntro, type Section } from "./lessons.ts";
 import { coach, handbook, sectionIntro } from "./handbook.ts";
-import { equipmentShop, gearRowHeight } from "./equipment.ts";
+import {
+  equipmentShop,
+  shopRowHeight,
+  shopIcon,
+  shopIconX,
+  shopLabelX,
+} from "./equipment.ts";
 import { recordReviews } from "./reviews.ts";
 import { reviewBoard } from "./reviewBoard.ts";
 import { guestGuide } from "./guestGuide.ts";
@@ -54,7 +60,6 @@ import {
   coin,
   room,
   counterSurface,
-  plant,
   table,
   person,
   guestIcon,
@@ -1947,9 +1952,9 @@ function shop() {
     : gearOffers(career).filter(
         (item) => item.portable === (shopTab === "Equipment"),
       );
-  const rowHeight = renovating ? 30 : 27;
+  const rowHeight = renovating ? 30 : shopRowHeight;
   const gearTop = 80 + items.length * rowHeight;
-  const footer = renovating ? 222 : gearTop + gear.length * gearRowHeight + 4;
+  const footer = renovating ? 222 : gearTop + gear.length * shopRowHeight + 4;
   const { shifts } = current();
   panel(49, 10, 382, footer + 26);
   panel(55, 16, 370, 38, pine, "#14383a");
@@ -2042,40 +2047,12 @@ function shop() {
       62,
       y,
       356,
-      renovating ? 29 : 26,
+      rowHeight - 1,
       item.owned ? "#dce8b3" : "#ffdc9b",
       "#bc8052",
     );
-    box(67, y + 2, 25, 23, pine);
-    if (renovating) {
-      if (item.id === "roof") {
-        for (let j = 0; j < 9; j++)
-          r(
-            77 - j,
-            y + 6 + j,
-            4 + j * 2,
-            3,
-            j % 3 === 0 ? "#9f4235" : "#fa8254",
-          );
-        r(72, y + 17, 15, 5, cream);
-      } else if (item.id === "windows") {
-        box(70, y + 6, 19, 18, "#74cbdf");
-        r(78, y + 7, 2, 16, cream);
-        r(71, y + 14, 17, 2, cream);
-      } else if (item.id === "floor") {
-        for (let j = 0; j < 4; j++)
-          box(69, y + 5 + j * 5, 21, 5, j % 2 ? "#de8945" : "#ffba61");
-      } else {
-        box(69, y + 7, 21, 16, "#bf4f40", gold);
-        box(72, y + 10, 15, 10, "#b45141", cream);
-        r(78, y + 13, 3, 4, gold);
-      }
-    } else if (i === 0) {
-      box(70, y + 11, 19, 6, "#d7803c");
-      for (const x of [72, 84]) r(x, y + 17, 3, 6, "#eeae68");
-      r(75, y + 7, 9, 4, cream);
-    } else plant(79, y + 25, 1);
-    text(item.name, 99, y + 9, 13, ink, "left");
+    shopIcon(item.id, shopIconX, y + (renovating ? 14 : 11));
+    text(item.name, shopLabelX, y + (renovating ? 9 : 7), 14, ink, "left");
     if ("finish" in item) {
       const steps = Number(item.finish) + Number(item.owned);
       for (let j = 0; j < 2; j++) {
@@ -2091,18 +2068,18 @@ function shop() {
           ? "Fully upgraded"
           : "Installed"
         : item.description,
-      99,
-      y + 21,
+      shopLabelX,
+      y + (renovating ? 21 : 17),
       10,
       pine,
       "left",
     );
     if (!item.owned && !item.available && (renovating || item.id === "decor")) {
-      text(item.cost + " coins", 363, y + 9, 12, ink);
+      text(item.cost + " coins", 363, y + (renovating ? 9 : 7), 12, ink);
       text(
         "Need " + (item.cost - career.coins) + " more",
         363,
-        y + 20,
+        y + (renovating ? 20 : 17),
         11,
         "#883d35",
       );
