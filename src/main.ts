@@ -2239,11 +2239,11 @@ class Cafe extends Phaser.Scene {
         // Await a decision during the first order only. Timers and queued stops run normally.
         if (firstOrder(g, guided, career.completed) === undefined) g.update(dt);
         else g.ttl = Math.max(0, g.ttl - dt);
-        if (!wasDone && g.done && g.reviews.length) recordReviews(career, g);
         // The review overlay pauses animation, so open it only on the last exit.
         const finished = g.done && !departures.walkers.length;
         const justFinished = finished && (!wasDone || wasLeaving);
         if (justFinished && g.reviews.length) {
+          recordReviews(career, g);
           // A tour can change venue as soon as the leg settles.
           reviewVenue = current().name;
           reports = career.journal;
