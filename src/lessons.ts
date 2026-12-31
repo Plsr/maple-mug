@@ -1,5 +1,4 @@
 import type { Game } from "./game.ts";
-import type { Career } from "./career.ts";
 
 export const steps = [
   ["Take the order", "Tap stool 1. The guest’s order goes on your tray."],
@@ -53,11 +52,6 @@ export const tools = [
   "Equipment",
   "Furnish",
 ] as const;
-export function shopStage(c: Career, guided: boolean, expanded: boolean) {
-  return guided && !expanded && c.venue === 0 && c.completed < 6
-    ? c.completed
-    : 6;
-}
 export type Section = (typeof tools)[number];
 export function needsIntro(section: Section, guided: boolean, seen: Section[]) {
   return guided && !seen.includes(section);

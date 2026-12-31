@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fresh, encode, decode } from "../src/save.ts";
-import { firstOrder, shopStage, needsIntro, tools } from "../src/lessons.ts";
+import { firstOrder, needsIntro, tools } from "../src/lessons.ts";
 import { playtest } from "../src/playtest.ts";
 import { purchase, canStartShift, upgrade } from "../src/career.ts";
 
@@ -53,15 +53,7 @@ test("a completed shift, disabled tips or a different venue bypasses coaching", 
   s.guided = false;
   assert.equal(decode(encode(s)).guided, false);
 });
-test("guided shop follows wins with an immediate override and leaves pricing alone", () => {
-  for (let i = 0; i <= 6; i++) {
-    const s = playtest("learn", new URLSearchParams({ after: String(i) }));
-    const c = s.career;
-    assert.equal(shopStage(c, true, false), i);
-    assert.equal(shopStage(c, false, false), 6);
-    assert.equal(shopStage(c, true, true), 6);
-    assert.equal(decode(encode(s)).guided, true);
-  }
+test("guided shop leaves shift requirements and prices unchanged", () => {
   const { career: c } = playtest("learn", new URLSearchParams("after=1"));
   assert.equal(canStartShift(c, 1), false);
   assert.ok(purchase(c, "tables"));
@@ -69,7 +61,6 @@ test("guided shop follows wins with an immediate override and leaves pricing alo
   c.coins = 100;
   assert.ok(upgrade(c, "shoes"));
   assert.equal(c.coins, 25);
-  assert.equal(shopStage(fresh(1).career, true, false), 6);
 });
 test("section intros are optional, independent and remembered by each save", () => {
   const s = fresh(0, true);

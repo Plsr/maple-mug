@@ -8,9 +8,9 @@ A pixel-art restaurant career with 40 shifts for landscape browsers. See the [ga
 
 New players start with a [guided order](docs/learn/first.png) at Penny’s. Follow the gold corners from the first stool to the kitchen and back, then collect payment, clear the stool and drop the plates at the sink. The clock and patience wait for your tap during these seven decisions. Walking, cooking, eating and queued actions continue normally. After that first order, the rest of the shift runs in real time.
 
-Open **?** during service or in the shop to read the [field guide](docs/learn/guide.png). It explains service, the tray, routes, guest behavior, reviews, upgrades, restoration, table service and career goals. Service pauses while you read. **Skip tips** or **Turn tips off** returns to the full interface. Turn tips back on in the guide. Older saves start with tips off.
+Open **?** during service or in the shop to read the [field guide](docs/learn/guide.png). It explains service, the tray, routes, guest behavior, reviews, upgrades, restoration, table service and career goals. Service pauses while you read. **Skip tips** or **Turn tips off** disables the walkthrough and section introductions. Turn tips back on in the guide. Older saves start with tips off.
 
-The [guided shop](docs/learn/shop.png) introduces one area after each of the first five wins at Penny’s. First extend the counter, then read reviews, choose repair projects, upgrade equipment and furnish the room. Each area gets a [short introduction](docs/learn/projects.png) on your first visit. Tap **Got it** to dismiss it for the rest of that career, even across reloads. **All tools** opens the full shop early for that visit. The full shop appears automatically after Shift 6. Prices, replay rules and shift requirements stay the same.
+The [shop](docs/learn/shop.png) shows all three tabs from the first visit. Use **Upgrades** to expand seating and improve the room, **Projects** to restore it and **[Equipment](docs/learn/equipment.png)** to speed up service. **Furnish** opens the decorating view. With tips on, each section gets a [short introduction](docs/learn/projects.png) on first visit. Tap **Got it** to dismiss it for the rest of that career, even across reloads.
 
 ## Restaurant row
 
@@ -69,7 +69,7 @@ Penny’s serves solo guests. The other restaurants also host groups.
 
 ## Reputation and reviews
 
-Open **Reviews** from the upgrade shop, pause screen or after a loss. Each card shows who visited, what happened and one service tip. Use **Older** and **Newer** to browse or **Scoring** to see how stars work. The town map shows each restaurant’s current rating.
+Guest reviews appear automatically after each shift, including losses. Tap **Continue** when you’re ready to move on. Each card shows who visited, what happened and one service tip. Use **Older** and **Newer** to browse or **Scoring** to see how stars work. The town map shows each restaurant’s current rating.
 
 Every party counts once. A walkout or a party turned away from a full line gives one star. Paying guests rate service from one to five stars. Short waits per course, steady patience and a well-kept room help. Cooking and eating time are excluded from the speed calculation. Dirty dishes that block a suitable seat for at least four seconds cost a star.
 
@@ -77,7 +77,7 @@ The rating averages all reviews from that restaurant’s last five finished shif
 
 ## Equipment
 
-Open **Upgrades → Equipment** between shifts or **Equipment** after a loss. Each purchase adds one tier. Green blocks show installed tiers and each row describes the next benefit. All tiers are optional and available as soon as you have the coins.
+Open the **Equipment** tab between shifts or **Equipment** after a loss. Each purchase adds one tier. Green blocks show installed tiers and each row describes the next benefit. All tiers are optional and available as soon as you have the coins.
 
 | Upgrade | Tier 1 | Tier 2 | Tier 3 | Prices per tier |
 | --- | --- | --- | --- | --- |
@@ -111,7 +111,7 @@ Tap **Take payment** once when a party finishes eating. The server spends one se
 - `npm test` exercises the simulation and plays all 40 shifts with a scripted strategy.
 - `npm run build` type-checks and writes the production site to `dist/`.
 - `npm run check` uses headless Chromium against the running dev server at http://127.0.0.1:5173/. Install the browser with `npx playwright install chromium` if needed.
-- `npm run check:learn` tests first service, the guide, saved preferences and shop reveals on a dev or preview server.
+- `npm run check:learn` tests first service, the guide, saved preferences and first visits to shop tabs on a dev or preview server.
 - `npm run check:guests` checks the preview guide, tap hints, birthday seating and save isolation on a dev or preview server.
 - `npm run check:career` checks the counter, town map, purchases, saved visits and tour transitions. Set `CHECK_DEMOS=1` on a dev or preview server to check the later menus and save isolation too.
 - `node tests/mobile-audio.mjs` checks music after a touch and an interruption with the dev server running. Install WebKit with `npx playwright install webkit` first.

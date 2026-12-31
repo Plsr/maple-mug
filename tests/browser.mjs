@@ -199,6 +199,8 @@ try {
       await page.waitForTimeout(3000);
     }
   }
+  await see("Scoring");
+  await tap(390, 243);
   await see("Café upgrades");
   await page.screenshot({ path: "/tmp/mm-shop.png" });
   const progress = () =>

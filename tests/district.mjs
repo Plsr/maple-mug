@@ -244,7 +244,7 @@ try {
     await see("Projects 2/8");
     await see("Need 80 more");
     await shot("repairs");
-    await tap(344, 65);
+    await tap(364, 210);
     await see("2 / 4 repairs   •   4 stools");
     await tap(230, 15);
     await see("0 / 4 repairs   •   1 stool");
@@ -263,7 +263,7 @@ try {
     await see("Cherry mats");
     await tap(360, 187);
     await see("Start shift 10");
-    await tap(344, 65);
+    await tap(364, 210);
     await see("4 / 4 repairs   •   6 stools");
     await shot("restored");
     await tap(230, 15);
@@ -301,7 +301,7 @@ try {
     await see("Fully upgraded");
     await see("Projects 8/8");
     await shot("completed");
-    await tap(342, 65);
+    await tap(364, 210);
     await see("4 / 4 finishes   •   +32 coins per win");
     await shot("finished-diner");
     await tap(423, 15);
@@ -336,7 +336,7 @@ try {
         await see("Projects " + (5 + index) + "/8");
       }
       await see("0 coins");
-      await tap(342, 65);
+      await tap(364, 210);
       await see("4 / 4 finishes   •   +32 coins per win");
       await shot(name + "-finished");
       await tap(423, 15);

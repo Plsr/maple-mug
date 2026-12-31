@@ -45,17 +45,14 @@ async function tap(x, y) {
   await page.touchscreen.tap(x * 2, y * 2);
   await page.waitForTimeout(140);
 }
-async function checkout() {
+async function checkout(won = true) {
   await see("Take payment");
   await tap(138, 135);
   await see("Clear spot");
   await tap(138, 135);
   await see("Clearing");
   await tap(410, 49);
-  await see("Upgrades");
-  await shot("shop");
-  await see("Reviews   3.3/5");
-  await tap(351, 65);
+  await see("Continue");
   await see("Older");
   await shot("board");
   await tap(203, 243);
@@ -66,7 +63,14 @@ async function checkout() {
   await tap(391, 243);
   await see("Newer");
   await tap(391, 243);
+  if (!won) {
+    await see("Try again");
+    await tap(237, 201);
+    await see("Shoes");
+    return;
+  }
   await see("Upgrades");
+  await shot("shop");
   await tap(107, 232);
   await see("Reputation 3.3/5");
   await shot("map");
@@ -84,7 +88,13 @@ try {
   await checkout();
   assert.equal((await read()).career.journal[0].reviews.length, 4);
   await page.reload();
-  await see("Reviews   3.3/5");
+  await see("Equipment");
+  assert.equal(await page.evaluate(() => window.drawn.has("Scoring")), false);
+  const loss = playtest("reviews");
+  loss.game.score = 0;
+  await load(loss, "Take payment");
+  await checkout(false);
+  assert.equal((await read()).career.journal.length, 1);
   assert.deepEqual(errors, []);
 } catch (e) {
   await shot("failure");

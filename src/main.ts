@@ -1,13 +1,7 @@
-import {
-  briefings,
-  firstOrder,
-  shopStage,
-  needsIntro,
-  type Section,
-} from "./lessons.ts";
+import { briefings, firstOrder, needsIntro, type Section } from "./lessons.ts";
 import { coach, handbook, sectionIntro } from "./handbook.ts";
 import { equipmentShop } from "./equipment.ts";
-import { recordReviews, reputation } from "./reviews.ts";
+import { recordReviews } from "./reviews.ts";
 import { reviewBoard } from "./reviewBoard.ts";
 import { guestGuide } from "./guestGuide.ts";
 import { profiles, type Personality } from "./guests.ts";
@@ -77,12 +71,9 @@ import {
 
 import { playtest } from "./playtest.ts";
 declare const __PLAYTEST__: boolean;
-const demo = __PLAYTEST__
-  ? playtest(
-      new URLSearchParams(location.search).get("demo"),
-      new URLSearchParams(location.search),
-    )
-  : undefined;
+const query = new URLSearchParams(location.search);
+const demoName = __PLAYTEST__ ? query.get("demo") : null;
+const demo = __PLAYTEST__ ? playtest(demoName, query) : undefined;
 const storage = new LocalSave();
 let {
   career,
@@ -96,25 +87,19 @@ let {
   muted,
   music: musicEnabled,
 } = demo ?? storage.load();
-let guestIntro =
-  !!demo && new URLSearchParams(location.search).get("demo") === "guests";
+let guestIntro = demoName === "guests";
 let guide = guestIntro;
-let sampleReviews =
-  !!demo && new URLSearchParams(location.search).get("demo") === "reviews";
-let reviewPage: number | undefined = sampleReviews ? 0 : undefined;
-function reviewsButton(x: number, y: number, w: number) {
-  const average = reputation(career.journal);
-  button(
-    x,
-    y,
-    w,
-    average ? "Reviews   " + average + "/5" : "Reviews",
-    () => (reviewPage = 0),
-    !!average,
-  );
-}
-let topic = 0,
-  expandedShop = false;
+let sampleReviews = demoName === "reviews";
+let reviewPage: number | undefined =
+  sampleReviews || (demoName === "learn" && savedShop && query.has("reviews"))
+    ? 0
+    : undefined;
+let reviewVenue = venues[career.venue].name;
+let reports = sampleReviews
+  ? [{ level: g.level, reviews: g.reviews }]
+  : career.journal;
+let topic = 0;
+
 function openGuide(page = 0) {
   topic = page;
   help = true;
@@ -379,9 +364,9 @@ function start(level = nextLevel(career)) {
   view = undefined;
   tourIntro = !!tour;
   confirmExit = false;
-  expandedShop = false;
+
   shopping = choosingShift = false;
-  renovating = false;
+  shopTab = "Upgrades";
   receipt = null;
   g = new Game(level, career);
   departures = new Departures();
@@ -1213,7 +1198,6 @@ function draw(time: number) {
       guided,
       () => {
         guided = !guided;
-        expandedShop = false;
       },
       () => (help = false),
       button,
@@ -1221,11 +1205,8 @@ function draw(time: number) {
     return;
   }
   if (reviewPage !== undefined) {
-    const reports = sampleReviews
-      ? [{ level: g.level, reviews: g.reviews }]
-      : career.journal;
     reviewBoard(
-      current().name,
+      reviewVenue,
       reports,
       reviewPage,
       (n) => (reviewPage = n),
@@ -1662,7 +1643,7 @@ function overlay() {
         143,
         13,
       );
-      reviewsButton(180, 157, 120);
+
       button(119, 185, 108, "Return to shop", openShop);
       button(235, 185, 126, "Restart tour", launchTour, true);
     }
@@ -1697,15 +1678,14 @@ function overlay() {
   }
   if (shopping) {
     shop();
-    if (equipmentOpen) introduce("Equipment");
-    else if (renovating) introduce("Projects");
+    if (shopTab !== "Upgrades") introduce(shopTab);
     else if (career.venue === 0 && career.completed > 0) introduce("Counter");
     return;
   }
   panel(94, 39, 292, 192);
   text(paused ? "Shift paused" : "Try again", 240, 60, 22, pine);
   if (!tour) button(301, 48, 74, "Town map", () => showMap());
-  reviewsButton(101, 48, 88);
+
   text("Shift " + (g.level + 1) + "   •   " + g.shift.name, 240, 83, 15);
   text(
     "Score  " +
@@ -1758,7 +1738,7 @@ function overlay() {
       button(105, 191, 85, "Choose shift", () => (choosingShift = true));
       button(195, 191, 90, "Equipment", () => {
         openShop();
-        equipmentOpen = true;
+        shopTab = "Equipment";
       });
       button(290, 191, 84, "Retry", () => start(g.level), true);
     } else button(183, 191, 114, "Retry", () => start(g.level), true);
@@ -1869,17 +1849,19 @@ function design() {
     });
   }
 }
-let equipmentOpen =
-  !!demo && new URLSearchParams(location.search).get("demo") === "gear";
-let renovating =
-  !!demo &&
-  !!new URLSearchParams(location.search).get("demo")?.startsWith("finishes");
+
+let shopTab: "Upgrades" | "Projects" | "Equipment" =
+  demoName === "gear"
+    ? "Equipment"
+    : demoName?.startsWith("finishes")
+      ? "Projects"
+      : "Upgrades";
 function openShop() {
   receipt = null;
   tour = null;
   view = undefined;
-  equipmentOpen = false;
-  tourIntro = confirmExit = renovating = designing = false;
+  shopTab = "Upgrades";
+  tourIntro = confirmExit = designing = false;
   backgroundDirty = true;
   paused = choosingShift = false;
   shopping = true;
@@ -1953,21 +1935,11 @@ function shiftPicker() {
   else text("Tap an unlocked shift to play", 415, 233, 12, pine, "right");
 }
 function shop() {
-  if (equipmentOpen)
-    return equipmentShop(
-      career,
-      button,
-      () => (equipmentOpen = false),
-      () => (backgroundDirty = true),
-    );
-  const stage = shopStage(career, guided, expandedShop);
-  const compact = stage < 6 && !renovating;
-  const inset = compact ? (stage < 4 ? 52 : 38) : 0;
-  const tabs = 55 + inset,
-    footer = 222 - inset;
+  const renovating = shopTab === "Projects";
+  const footer = 222;
   const { shifts } = current();
-  panel(49, 10 + inset, 382, 248 - inset * 2);
-  panel(55, 16 + inset, 370, 38, pine, "#14383a");
+  panel(49, 10, 382, 248);
+  panel(55, 16, 370, 38, pine, "#14383a");
   if (receipt) {
     text(
       (receipt.level ?? career.completed - 1) === shifts.length - 1
@@ -1976,7 +1948,7 @@ function shop() {
             ((receipt.level ?? career.completed - 1) + 1) +
             " complete!",
       68,
-      29 + inset,
+      29,
       18,
       cream,
       "left",
@@ -1993,17 +1965,17 @@ function shop() {
         "   •   Earned " +
         receipt.earned,
       68,
-      44 + inset,
+      44,
       11,
       cream,
       "left",
     );
   } else {
-    text(current().name, 68, 29 + inset, 18, cream, "left");
+    text(current().name, 68, 29, 18, cream, "left");
     text(
       career.completed + " / " + shifts.length + " shifts complete",
       68,
-      44 + inset,
+      44,
       12,
       cream,
       "left",
@@ -2012,56 +1984,51 @@ function shop() {
   if (receipt)
     rating(
       274,
-      29 + inset,
+      29,
       stars(receipt.score, shifts[receipt.level ?? career.completed - 1].goal),
     );
-  coin(342, 34 + inset);
-  text(career.coins + " coins", 383, 35 + inset, 15, gold);
+  coin(342, 34);
+  text(career.coins + " coins", 383, 35, 15, gold);
+  const completed = repairCount(career);
   button(
     62,
-    tabs,
-    stage < 2 && !storage.problem ? 356 : stage < 3 ? 213 : 103,
+    55,
+    115,
     career.venue === 1 ? "Café upgrades" : "Upgrades",
-    () => (renovating = false),
-    !renovating,
+    () => (shopTab = "Upgrades"),
+    shopTab === "Upgrades",
   );
-  const completed = repairCount(career);
-  if (stage >= 3)
-    button(
-      169,
-      tabs,
-      105,
-      "Projects " + (completed + career.finishes.length) + "/8",
-      () => (renovating = true),
-      renovating,
-    );
-  if (renovating && !storage.problem)
-    button(279, tabs, 139, "Before / After", () => compareRoom(career));
-  else if (!storage.problem && stage >= 2) reviewsButton(279, tabs, 139);
-  else if (storage.problem)
-    text(
-      storage.problem,
-      409,
-      69 + inset,
-      11,
-      storage.problem ? "#a1332d" : pine,
-      "right",
-    );
-  button(9, 15 + inset, 32, "?", () => openGuide(renovating ? 4 : 3));
+  button(
+    182,
+    55,
+    115,
+    "Projects " + (completed + career.finishes.length) + "/8",
+    () => (shopTab = "Projects"),
+    renovating,
+  );
+  button(
+    302,
+    55,
+    116,
+    "Equipment",
+    () => (shopTab = "Equipment"),
+    shopTab === "Equipment",
+  );
+  button(9, 15, 32, "?", () => openGuide(renovating ? 4 : 3));
+  if (shopTab === "Equipment")
+    equipmentShop(career, button, () => (backgroundDirty = true));
   const items = renovating
     ? roomProjects(career)
-    : offers(career).filter(
-        (item) =>
-          !repairs.some((r) => r.id === item.id) &&
-          (stage === 6 || item.id === "tables"),
-      );
+    : shopTab === "Equipment"
+      ? []
+      : offers(career).filter((item) => !repairs.some((r) => r.id === item.id));
   items.forEach((item, i) => {
-    const y = 80 + inset + i * (renovating ? 32 : 27);
+    const y = 80 + i * (renovating ? 30 : 27);
     box(
       62,
       y,
       356,
-      renovating ? 30 : 26,
+      renovating ? 29 : 26,
       item.owned ? "#dce8b3" : "#ffdc9b",
       "#bc8052",
     );
@@ -2159,20 +2126,9 @@ function shop() {
     designing = true;
     choice = undefined;
   };
-  if (compact) {
-    if (stage >= 4)
-      button(
-        62,
-        151,
-        stage >= 5 ? 175 : 356,
-        "Equipment",
-        () => (equipmentOpen = true),
-        true,
-      );
-    if (stage >= 5) button(242, 151, 176, "Furnish", furnishRoom, true);
-  } else if (!renovating) {
+  if (shopTab === "Upgrades") {
     box(62, 135, 356, 78, "#c5e3dd", "#639986");
-    text("Service upgrades", 74, 149, 17, pine, "left");
+    text("Current service", 74, 149, 17, pine, "left");
     text(
       career.tray +
         2 +
@@ -2210,7 +2166,6 @@ function shop() {
       pine,
       "left",
     );
-    button(296, 163, 111, "Equipment", () => (equipmentOpen = true), true);
   }
   if (renovating) {
     const label =
@@ -2220,16 +2175,13 @@ function shop() {
       "/4 finishes   •   Earning +" +
       restorationIncome(career) +
       " per win";
-    text(label, 240, 213, 12, pine);
+    text(label, 62, 210, 11, pine, "left");
+    button(316, 200, 102, "Before / After", () => compareRoom(career));
   }
   const next = nextLevel(career);
   button(63, footer, 91, "Town map", () => showMap());
-  if (stage < 6)
-    button(158, footer, 72, "All tools", () => {
-      expandedShop = true;
-      renovating = false;
-    });
-  else button(158, footer, 72, "Furnish", furnishRoom, true);
+  button(158, footer, 72, "Furnish", furnishRoom, true);
+  if (storage.problem) text(storage.problem, 240, 249, 11, "#a1332d");
   const locked = !canStartShift(career, next);
   if (locked) {
     button(
@@ -2238,28 +2190,29 @@ function shop() {
       182,
       "Choose a shift to replay",
       () => (choosingShift = true),
-      stage === 6 || !items.some((o) => o.id === "tables" && o.available),
+      true,
     );
-    text(
-      career.tables >= shifts[next].tables
-        ? "Shift " +
-            (next + 1) +
-            " needs " +
-            repairTarget(next) +
-            " • Choose a repair in Projects"
-        : "Shift " +
-            (next + 1) +
-            " needs " +
-            shifts[next].tables +
-            " " +
-            capacityName() +
-            " • You have " +
-            career.tables,
-      240,
-      footer + 29,
-      11,
-      "#773833",
-    );
+    if (!storage.problem)
+      text(
+        career.tables >= shifts[next].tables
+          ? "Shift " +
+              (next + 1) +
+              " needs " +
+              repairTarget(next) +
+              " • Choose a repair in Projects"
+          : "Shift " +
+              (next + 1) +
+              " needs " +
+              shifts[next].tables +
+              " " +
+              capacityName() +
+              " • You have " +
+              career.tables,
+        240,
+        footer + 29,
+        11,
+        "#773833",
+      );
   } else {
     const nextVenue = venues[career.venue + 1];
     const milestone = shifts.findIndex(
@@ -2286,7 +2239,7 @@ function shop() {
           : tourUnlocked(career)
             ? "Grand Tour unlocked • Town map > Awards"
             : "Finish every venue to unlock the Grand Tour";
-    text(goal, 240, footer + 29, 11, pine);
+    if (!storage.problem) text(goal, 240, footer + 29, 11, pine);
     button(234, footer, 84, "Shifts", () => (choosingShift = true));
     button(
       322,
@@ -2335,7 +2288,13 @@ class Cafe extends Phaser.Scene {
         // Await a decision during the first order only. Timers and queued stops run normally.
         if (firstOrder(g, guided, career.completed) === undefined) g.update(dt);
         else g.ttl = Math.max(0, g.ttl - dt);
-        if (!wasDone && g.done) recordReviews(career, g);
+        if (!wasDone && g.done && g.reviews.length) {
+          recordReviews(career, g);
+          // A tour can change venue as soon as the leg settles.
+          reviewVenue = current().name;
+          reports = career.journal;
+          reviewPage = 0;
+        }
         if (drag && !g.line.includes(drag.party) && g.atBar !== drag.party)
           drag = undefined;
         bonuses = bonuses.filter((b) => (b.life -= dt / g.pace) > 0);
