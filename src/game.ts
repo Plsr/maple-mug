@@ -441,7 +441,7 @@ export class Game {
         return "Wait for the guests to choose their order";
     }
   }
-  private plan(dest: Target): Stop | string {
+  plan(dest: Target): Stop | string {
     if (typeof dest === "number") {
       const t = this.tables[dest];
       const action = this.action(dest);
@@ -468,8 +468,12 @@ export class Game {
     if (!this.equipment.coffee) return "Buy a coffee machine between shifts";
     if (!this.readyCups)
       return "Coffee refilling • " + Math.ceil(this.coffeeRemaining) + "s left";
-    if (!this.free || this.has("Coffee"))
-      return "Carry one coffee in a free hand";
+    if (!this.free) return "Free a tray slot for coffee";
+    const limit = this.equipment.coffee === 3 ? 2 : 1;
+    if (this.hands.filter((h) => h.type === "Coffee").length >= limit)
+      return limit === 2
+        ? "Already carrying two cups"
+        : "Serve your coffee first";
     return { dest, action: "Coffee" };
   }
   // Validate the original intent, even if a table has since been reseated.
@@ -637,7 +641,10 @@ export class Game {
       return;
     }
     if (a === "Coffee") {
-      this.drop("Coffee");
+      this.hands.splice(
+        this.hands.findIndex((h) => h.type === "Coffee"),
+        1,
+      );
       if (this.combo(t)) {
         p.comboCoffee = true;
         this.message(
