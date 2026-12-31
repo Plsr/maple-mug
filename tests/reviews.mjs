@@ -90,6 +90,18 @@ try {
   await page.reload();
   await see("Equipment");
   assert.equal(await page.evaluate(() => window.drawn.has("Scoring")), false);
+  // Auto-clear finishes while the last guest is still crossing the room.
+  const quick = playtest("reviews");
+  quick.career.washer = 3;
+  await load(quick, "Take payment");
+  await tap(138, 135);
+  await see("Continue");
+  const settled = await read();
+  assert.equal(settled.shopping, true);
+  assert.deepEqual(settled.walkers, []);
+  assert.equal(settled.career.journal.length, 1);
+  await tap(391, 243);
+  await see("Upgrades");
   const loss = playtest("reviews");
   loss.game.score = 0;
   await load(loss, "Take payment");
