@@ -388,10 +388,11 @@ function newVenue(venue: number) {
     journal: [] as Report[],
     scores: venues[venue].shifts.map(() => 0),
     tables: venues[venue].shifts[0].tables,
-    reader: false,
-    coffee: false,
+    reader: 0,
+    washer: 0,
+    coffee: 0,
     decor: false,
-    stove: false,
+    stove: 0,
     bar: false,
     finishes: [] as RepairId[],
     floor: false,
@@ -404,10 +405,14 @@ function newVenue(venue: number) {
 type Progress = ReturnType<typeof newVenue>;
 export type Equipment = Omit<Progress, "scores" | "completed"> & {
   venue: number;
+  shoes: number;
+  tray: number;
 };
 export function newCareer(venue = 1) {
   return {
     ...newVenue(venue),
+    shoes: 0,
+    tray: 0,
     venue,
     coins: 0,
     tourBest: 0,
@@ -425,7 +430,7 @@ export function visitVenue(c: Career, index: number) {
   if (index === c.venue) return true;
   const target = c.others[index];
   if (!target) return false;
-  const { venue, coins, tourBest, others, ...progress } = c;
+  const { venue, coins, tourBest, others, shoes, tray, ...progress } = c;
   others[venue] = progress;
   others[index] = null;
   Object.assign(c, target, { venue: index });
@@ -470,7 +475,7 @@ export function canStartShift(c: Career, level: number) {
       repairCount(c) >= requiredRepairs(level))
   );
 }
-export const coffeeRefillSeconds = 30;
+
 export const earnings = (tips: number, venue = 1) =>
   venues[venue].wage + Math.floor(tips / 10);
 export function completeShift(
@@ -491,35 +496,84 @@ export function completeShift(
 }
 export const patienceRates = [1.2, 2.8, 3.1, 3.4, 3.6, 4, 4.2, 4.4, 4.5, 4.6];
 
-const equipment = [
+export const gear = [
+  {
+    id: "shoes",
+    name: "Shoes",
+    prices: [75, 155, 285],
+    effects: ["Walk 10% faster", "Walk 20% faster", "Walk 30% faster"],
+  },
+  {
+    id: "tray",
+    name: "Tray",
+    prices: [85, 175, 310],
+    effects: ["Carry 3 items", "Carry 4 items", "Carry 5 items"],
+  },
   {
     id: "reader",
     name: "Card reader",
-    description: "Cut payment time from 1s to 0.5s",
-    after: 3,
-    cost: 65,
+    prices: [30, 35, 110],
+    effects: ["Pay in 0.75s", "Pay in 0.5s", "Pay in 0.25s"],
+  },
+  {
+    id: "stove",
+    name: "Stove",
+    prices: [85, 145, 260],
+    effects: [
+      "20% shorter cook time",
+      "Cook 2 dishes at once",
+      "Cook 3 dishes at once",
+    ],
+  },
+  {
+    id: "washer",
+    name: "Dishwasher",
+    prices: [55, 125, 275],
+    effects: [
+      "Clear 40% faster",
+      "Wash without a sink trip",
+      "Collect and wash automatically",
+    ],
   },
   {
     id: "coffee",
     name: "Coffee machine",
-    description: "Free coffee • " + coffeeRefillSeconds + "s refill",
-    after: 4,
-    cost: 60,
-  },
-  {
-    id: "decor",
-    name: "Café makeover",
-    description: "Fresh paint and +5 tips per party",
-    after: 0,
-  },
-  {
-    id: "stove",
-    name: "New stove",
-    description: "Cook meals 20% faster",
-    after: 6,
-    cost: 120,
+    prices: [60, 95, 160],
+    effects: [
+      "One cup every 20s",
+      "One cup every 15s",
+      "Store 2 cups • 15s each",
+    ],
   },
 ] as const;
+export type GearId = (typeof gear)[number]["id"];
+export function gearOffers(c: Career) {
+  const counter = venues[c.venue].counter;
+  return gear
+    .filter((item) => !counter || item.id !== "coffee")
+    .map((item) => {
+      const level = c[item.id],
+        portable = item.id === "shoes" || item.id === "tray";
+      const cost = Math.ceil(
+        (item.prices[level] ?? 0) * (counter && !portable ? 0.5 : 1),
+      );
+      return {
+        ...item,
+        level,
+        portable,
+        cost,
+        available: level < 3 && c.coins >= cost,
+      };
+    });
+}
+export function upgrade(c: Career, id: GearId) {
+  const offer = gearOffers(c).find((o) => o.id === id);
+  if (!offer?.available) return false;
+  c.coins -= offer.cost;
+  c[id]++;
+  return true;
+}
+
 export const repairs = [
   {
     id: "roof",
@@ -702,27 +756,16 @@ export function offers(c: Career) {
       owned: c[item.id],
       after: 0,
     })),
-    ...equipment
-      .filter((item) => !counter || item.id !== "coffee")
-      .map((item) => ({
-        ...item,
-        name: item.id === "decor" ? makeovers[c.venue].name : item.name,
-        description:
-          item.id === "decor" && c.venue !== 1
-            ? "New lighting and +5 tips per party"
-            : item.description,
-        owned: c[item.id],
-        after:
-          item.id === "decor" || c.venue === 1
-            ? item.after
-            : Math.min(item.after - 2, venues[c.venue].shifts.length - 1),
-        cost:
-          item.id === "decor"
-            ? makeovers[c.venue].cost
-            : counter
-              ? Math.ceil(item.cost / 2)
-              : item.cost,
-      })),
+    {
+      id: "decor" as const,
+      ...makeovers[c.venue],
+      after: 0,
+      owned: c.decor,
+      description:
+        c.venue === 1
+          ? "Fresh paint and +5 tips per party"
+          : "New lighting and +5 tips per party",
+    },
   ].map((item) => ({
     ...item,
     available: !item.owned && c.completed >= item.after && c.coins >= item.cost,

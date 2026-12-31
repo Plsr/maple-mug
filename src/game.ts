@@ -1,7 +1,6 @@
 import { paidReview, walkout, type Review } from "./reviews.ts";
 import { guestFor, type Personality } from "./guests.ts";
 import {
-  coffeeRefillSeconds,
   repairs,
   patienceRates,
   newCareer,
@@ -103,6 +102,28 @@ export class Game {
   loyalty: number;
   cups = 0;
   coffeeRemaining = 0;
+  // A full machine has no timer. During brewing, a second slot may still hold a cup.
+  reserveCup = false;
+  get brewSeconds() {
+    return this.equipment.coffee >= 2 ? 15 : 20;
+  }
+  get readyCups() {
+    if (!this.equipment.coffee) return 0;
+    return this.coffeeRemaining > 0
+      ? Number(this.reserveCup)
+      : this.equipment.coffee === 3
+        ? 2
+        : 1;
+  }
+  get capacity() {
+    return 2 + (this.equipment.tray ?? 0);
+  }
+  get autoWash() {
+    return this.equipment.washer >= 2;
+  }
+  get autoCollect() {
+    return this.equipment.washer === 3;
+  }
   started = false;
   done = false;
   chain = 0;
@@ -220,14 +241,17 @@ export class Game {
     return this.tables[this.kitchen[0]]?.dish;
   }
   private startCooking() {
-    if (!this.kitchen.length) return;
-    const t = this.tables[this.kitchen[0]];
-    this.set(
-      t,
-      "Cooking",
-      (this.counter ? 1.5 : 2 + t.party!.size * 0.7) *
-        (this.equipment.stove ? 0.8 : 1),
-    );
+    // Queue order determines when dishes start. A small dish can finish first.
+    for (const i of this.kitchen.slice(0, this.equipment.stove || 1)) {
+      const t = this.tables[i];
+      if (t.phase !== "Queued") continue;
+      this.set(
+        t,
+        "Cooking",
+        (this.counter ? 1.5 : 2 + t.party!.size * 0.7) *
+          (this.equipment.stove ? 0.8 : 1),
+      );
+    }
   }
   private cancelOrder(i: number) {
     this.kitchen = this.kitchen.filter((index) => index !== i);
@@ -339,15 +363,19 @@ export class Game {
   }
   needsSpace(i: number) {
     const action = this.action(i);
-    return !this.free && (action === "Order" || action === "Clear");
+    return (
+      !this.free &&
+      (action === "Order" || (action === "Clear" && !this.autoWash))
+    );
   }
   get busyTable() {
     return this.tables.findIndex(
-      (t) => t.phase === "Clearing" || t.phase === "Paying",
+      (t) =>
+        (t.phase === "Clearing" && !this.autoCollect) || t.phase === "Paying",
     );
   }
   get free() {
-    return 2 - this.hands.length;
+    return this.capacity - this.hands.length;
   }
   has(type: Item["type"]) {
     return this.hands.some((h) => h.type === type);
@@ -416,7 +444,7 @@ export class Game {
         ? { dest, action: "Sink" }
         : "Bring dirty dishes here";
     if (!this.equipment.coffee) return "Buy a coffee machine between shifts";
-    if (this.coffeeRemaining > 0)
+    if (!this.readyCups)
       return "Coffee refilling • " + Math.ceil(this.coffeeRemaining) + "s left";
     if (!this.free || this.has("Coffee"))
       return "Carry one coffee in a free hand";
@@ -460,6 +488,7 @@ export class Game {
       party: t.party && { ...t.party },
     }));
     future.coffeeRemaining = this.coffeeRemaining;
+    future.reserveCup = this.reserveCup;
     future.hands = [...this.hands];
     future.selectedMeal = this.selectedMeal;
     future.ready = [...this.ready];
@@ -552,7 +581,8 @@ export class Game {
     if (dest === "Coffee") {
       if (typeof this.plan(dest) === "string") return;
       this.cups++;
-      this.coffeeRemaining = coffeeRefillSeconds;
+      this.reserveCup = this.readyCups === 2;
+      if (!this.coffeeRemaining) this.coffeeRemaining = this.brewSeconds;
       this.hands.push({ type: "Coffee", table: -1 });
       this.selectCoffee();
       return;
@@ -562,7 +592,7 @@ export class Game {
         if (h.type !== "Ticket") continue;
         this.set(this.tables[h.table], "Queued");
         this.kitchen.push(h.table);
-        if (this.kitchen.length === 1) this.startCooking();
+        this.startCooking();
       }
       this.drop("Ticket");
       while (this.free && this.ready.length) {
@@ -592,18 +622,28 @@ export class Game {
     }
     if (a === "Pay") {
       // Table timers run in shift time. Payment takes one real second at any pace.
-      this.set(t, "Paying", this.pace * (this.equipment.reader ? 0.5 : 1));
-      return;
-    }
-    if (a === "Clear") {
       this.set(
         t,
-        "Clearing",
-        this.counter ? 0.65 : p.personality === "family" ? 1.95 : 1.25,
+        "Paying",
+        this.pace * (1 - (this.equipment.reader || 0) * 0.25),
       );
       return;
     }
+    if (a === "Clear") {
+      this.set(t, "Clearing", this.clearTime(t));
+      return;
+    }
     this.completeService(dest, a);
+  }
+  private clearTime(t: Table) {
+    return (
+      (this.counter ? 0.65 : t.party?.personality === "family" ? 1.95 : 1.25) *
+      (this.equipment.washer ? 0.6 : 1)
+    );
+  }
+  private platesReady(t: Table) {
+    if (this.autoCollect) this.set(t, "Clearing", this.clearTime(t));
+    else this.set(t, "Clear");
   }
   private finishTimedService(i: number) {
     this.completeService(
@@ -683,10 +723,10 @@ export class Game {
         paidReview(p, this.equipment, this.courseCount(t), bonus),
       );
       this.onPayment(t, bonus);
-      this.set(t, "Clear");
+      this.platesReady(t);
     }
     if (a === "Clear") {
-      this.hands.push({ type: "Dishes", table: dest });
+      if (!this.autoWash) this.hands.push({ type: "Dishes", table: dest });
       if (this.moreCourses(t)) {
         t.course = (t.course ?? 1) + 1;
         this.restorePatience(p, 30, t.x, t.y);
@@ -755,7 +795,15 @@ export class Game {
     // The refill lasts the same amount of active play time on every shift.
     if (this.coffeeRemaining > 0) {
       this.coffeeRemaining -= dt / this.pace;
-      if (this.coffeeRemaining < 1e-8) this.coffeeRemaining = 0;
+      if (this.coffeeRemaining < 1e-8) {
+        if (this.equipment.coffee === 3 && !this.reserveCup) {
+          this.reserveCup = true;
+          this.coffeeRemaining += this.brewSeconds;
+        } else {
+          this.reserveCup = false;
+          this.coffeeRemaining = 0;
+        }
+      }
     }
     if (
       this.arrivals < this.shift.sizes.length &&
@@ -805,13 +853,14 @@ export class Game {
             if (this.counter) this.set(t, "Order");
             else this.set(t, "Reading", 1 + t.party.size * 0.5);
           } else if (t.phase === "Reading") this.set(t, "Order");
-          else if (t.phase === "Eating")
-            this.set(t, this.moreCourses(t) ? "Clear" : "Pay");
-          else if (t.phase === "Clearing" || t.phase === "Paying")
+          else if (t.phase === "Eating") {
+            if (this.moreCourses(t)) this.platesReady(t);
+            else this.set(t, "Pay");
+          } else if (t.phase === "Clearing" || t.phase === "Paying")
             this.finishTimedService(i);
           else if (t.phase === "Cooking") {
             this.set(t, "Ready");
-            this.kitchen.shift();
+            this.kitchen = this.kitchen.filter((index) => index !== i);
             this.ready.push(i);
           }
         }
@@ -831,8 +880,7 @@ export class Game {
       }
     });
     if (this.counter && this.line.length) this.fillCounter();
-    if (this.kitchen.length && this.tables[this.kitchen[0]].phase === "Queued")
-      this.startCooking();
+    if (this.kitchen.length) this.startCooking();
     this.startNext();
     const next = this.route[0];
     if (next) {
@@ -840,7 +888,7 @@ export class Game {
         dx = next.x - s.x,
         dy = next.y - s.y,
         d = Math.hypot(dx, dy),
-        step = dt * 185;
+        step = dt * 185 * (1 + (this.equipment.shoes ?? 0) * 0.1);
       if (d <= step) {
         Object.assign(s, next);
         this.route.shift();
