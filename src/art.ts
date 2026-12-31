@@ -714,14 +714,16 @@ function guestStyle(
   top: number,
   kind: Personality,
   member: number,
-  profile: boolean,
+  view: "front" | "profile" | "back",
 ) {
+  const profile = view === "profile";
   const pupil = top + (profile ? 6 : 9);
   switch (kind) {
     case "business":
       r(x - 4, top - 1, 8, 2, ink);
       r(x + 1, top - 2, 5, 2, ink);
       r(x + 2, top - 1, 3, 1, "#996654");
+      if (view === "back") break;
       if (!profile) {
         r(x - 3, top + 14, 6, 2, cream);
         r(x - 2, top + 16, 4, 2, cream);
@@ -736,6 +738,7 @@ function guestStyle(
     case "retired":
       box(x - 6, top - 2, 9, 4, "#eee2e4");
       r(x - 5, top, 10, 2, "#eee2e4");
+      if (view === "back") break;
       if (profile) r(x - 2, pupil - 1, 5, 1, ink);
       else r(x - 1, pupil - 1, 2, 1, ink);
       for (const dx of profile ? [2] : [-6, 1]) {
@@ -769,7 +772,7 @@ function guestStyle(
       box(x, top - 3, 7, 5, "#f37eab");
       box(x - 2, top - 1, 4, 4, "#ffb6b5");
       r(x - 5, top - 2, 3, 1, cream);
-      if (!profile) camera(x, top + 17);
+      if (view === "front") camera(x, top + 17);
       break;
     case "critic":
       box(x - 6, top - 4, 12, 7, "#413348");
@@ -846,7 +849,7 @@ export function person(
     r(x - 7, y - 27, 14, 5, "#fffae5");
     r(x - 7, y - 23, 14, 2, "#dbaf8d");
   } else if (personality) {
-    guestStyle(x, y - 25, personality, member, false);
+    guestStyle(x, y - 25, personality, member, "front");
   } else if (k % 2) {
     box(x - 7, y - 26, 14, 6, shirt);
     box(x - 9, y - 22, 18, 4, shirt);
@@ -1104,7 +1107,7 @@ export function chef(time: number, prep?: Table) {
   box(gripX - 3, gripY - 3, 7, 7, "#ffcb94");
 }
 
-function seatedGuest(t: Table, seat: number, time: number) {
+function seatedGuest(t: Table, seat: number, time: number, standing: boolean) {
   const { x, y } = seatPosition(t.x, t.y, t.capacity, seat);
   const party = t.party!;
   const k = party.id + seat;
@@ -1147,6 +1150,53 @@ function seatedGuest(t: Table, seat: number, time: number) {
     x,
     y + (t.capacity === 1 ? -5 : t.capacity === 2 ? 2 : pair ? 3 : 5),
   );
+  // The counter runs above the stools. Show the guest from behind,
+  // with feet on the stool rest or planted at the takeaway window.
+  if (t.capacity === 1) {
+    const top = head - (standing ? 3 : 0) + Math.round(lift);
+    for (const side of [-1, 1]) {
+      const leg = side * (standing ? 3 : 6);
+      box(leg - 2, -7, 5, standing ? 11 : 7, "#583742");
+      box(leg - 3, standing ? 1 : -2, 6, 4, "#423343");
+      const arm = side * 9;
+      const reach = side > 0 && eating ? Math.round(lift * 5) : 0;
+      box(arm - 2, top + 8, 5, 6, shirt);
+      box(arm - 2, top + 4 + reach, 5, 5, skin);
+      if (side > 0 && eating) {
+        r(arm, top + reach, 2, 5, "#d6eeee");
+        box(arm - 1, top - 1 + reach, 4, 3, gold);
+      }
+    }
+    box(-7, top + 9, 15, -top - 10, shirt);
+    r(-6, -4, 13, 2, "#531c3844");
+    r(-5, top + 11, 10, 1, "#ffffff66");
+    box(-9, top + 5, 19, 5, skin);
+    box(-7, top, 15, 11, hair);
+    box(-8, top + 2, 17, 7, hair);
+    r(-6, top + 2, 10, 2, light);
+    r(-4, top + 1, 7, 1, light);
+    r(-5, top + 8, 11, 2, "#38192d44");
+    if (kind) guestStyle(0, top, kind, seat, "back");
+    else if (k % 2) {
+      box(-7, top - 1, 15, 5, shirt);
+      r(-2, top + 2, 5, 2, cream);
+    }
+    if (kind === "business") briefcase(-12, -2);
+    if (reading) {
+      box(-15, -22, 8, 11, pine);
+      r(-13, -20, 4, 1, cream);
+      r(-13, -17, 4, 1, gold);
+    }
+    if (photo) {
+      camera(12, -16 - Math.round(5 * Math.sin((elapsed * Math.PI) / 1.5)));
+      if (elapsed > 0.65 && elapsed < 0.92) {
+        r(13, -26, 7, 1, cream);
+        r(16, -29, 1, 7, cream);
+      }
+    }
+    c.restore();
+    return;
+  }
   if (right) c.scale(-1, 1);
   // Bent knees and a short seated torso. The feet stay planted.
   box(-4, -5, 12, 6, "#483348");
@@ -1171,7 +1221,7 @@ function seatedGuest(t: Table, seat: number, time: number) {
   r(hx + 4, head + (closed ? 6 : 5), 2, closed ? 1 : 2, ink);
   r(hx + 2, head + 7, 2, 1, "#e77b64");
   r(hx + 5, head + 8, 2, mouth ? 2 : 1, mouth ? ink : "#a14c40");
-  if (kind) guestStyle(hx, head, kind, seat, true);
+  if (kind) guestStyle(hx, head, kind, seat, "profile");
   else if (k % 2) {
     box(hx - 6, head - 1, 12, 5, shirt);
     box(hx - 8, head + 2, 17, 3, shirt);
@@ -1245,7 +1295,7 @@ function seatedGuest(t: Table, seat: number, time: number) {
   c.restore();
 }
 
-export function table(t: Table, time: number, venue = 1) {
+export function table(t: Table, time: number, venue = 1, standing = false) {
   const { x, y, capacity: n, party, phase } = t;
   // Between courses the party stays at the table while dishes are cleared.
   const clearing = phase === "Clear" || phase === "Clearing";
@@ -1310,7 +1360,7 @@ export function table(t: Table, time: number, venue = 1) {
       oval(a, b - 3, 6, 4, cream);
     }
   if (seated) {
-    for (let i = 0; i < party.size; i++) seatedGuest(t, i, time);
+    for (let i = 0; i < party.size; i++) seatedGuest(t, i, time, standing);
   }
 }
 
