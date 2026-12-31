@@ -6,6 +6,7 @@ import {
   venues,
   mainRoute,
   sunnySide,
+  tacoTruck,
   visitVenue,
   completeShift,
 } from "./career.ts";
@@ -14,8 +15,9 @@ import { beginTour } from "./tour.ts";
 
 // Optional shortcuts for preview builds. Play entirely in memory, even on pagehide.
 export function playtest(name: string | null, query = new URLSearchParams()) {
-  if (name === "sunny") {
-    const s = fresh(sunnySide);
+  if (name === "sunny" || name === "truck") {
+    const truck = name === "truck";
+    const s = fresh(truck ? tacoTruck : sunnySide);
     const c = s.career;
     const penny = c.others[0]!;
     Object.assign(penny, {
@@ -31,20 +33,20 @@ export function playtest(name: string | null, query = new URLSearchParams()) {
     if (query.has("rush"))
       Object.assign(c, {
         completed: 9,
-        tables: 6,
+        tables: truck ? 5 : 6,
         roof: true,
         windows: true,
         rugs: true,
         floor: true,
         decor: true,
         finishes: ["roof", "windows", "floor", "rugs"],
-        coffee: 3,
-        washer: 2,
+        coffee: truck ? 0 : 3,
+        washer: truck ? 0 : 2,
         stove: 2,
         reader: 2,
         tray: 1,
         shoes: 1,
-        scores: venues[sunnySide].shifts.map((v, i) => (i < 9 ? v.goal : 0)),
+        scores: venues[c.venue].shifts.map((v, i) => (i < 9 ? v.goal : 0)),
       });
     s.game = new Game(c.completed, c);
     s.shopping = query.has("shop");

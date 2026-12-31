@@ -1,6 +1,6 @@
 # Maple & Mug roadmap
 
-[The current game](../README.md) has five restaurants, 50 shifts and a four-stop Grand Tour. The seven remaining additions would bring the total to **12 restaurants and up to 120 shifts** if each earns a full ten-shift chapter.
+[The current game](../README.md) has six restaurants, 60 shifts and a four-stop Grand Tour. The six remaining additions would bring the total to **12 restaurants and up to 120 shifts** if each earns a full ten-shift chapter.
 
 ## Feature status
 
@@ -15,7 +15,7 @@
 | 5 | Interior customization | Partial | Projects, furnishings and room comparisons are live. [Style choices, naming and a photo album](#making-a-room-your-own) remain. | High | High |
 | 6 | Endless mode | Planned | Add [escalating waves and temporary perks](#endgame). | Very high | Medium |
 | 7 | Staff | Planned | Let players [hire and assign helpers](#staff-and-ownership). | Very high | High |
-| 8 | More restaurants | Partial | [Sunny Side](../README.md#sunny-side) is playable. Taco Truck is next in the [release order](#eight-releases-one-at-a-time). | Very high | High |
+| 8 | More restaurants | Partial | [Sunny Side](../README.md#sunny-side) and [Taco Truck](../README.md#taco-truck) are playable. Little Italy is next in the [release order](#eight-releases-one-at-a-time). | Very high | High |
 | 9 | Daily challenges | Planned | Give everyone [the same daily setup and target](#endgame). | High | Medium |
 | 10 | Restaurant empire | Planned | Add [managers, passive income and reinvestment](#staff-and-ownership). | High | High |
 
@@ -52,7 +52,7 @@ Grow from two stools to six. Start with pancakes and eggs, then pair plates with
 
 ### 2. [Taco Truck #19](https://github.com/Plsr/maple-mug/issues/19)
 
-**Medium · After Penny’s**
+**Playable · Medium · After Penny’s · 95 coins**
 
 A dented turquoise van parks beneath a freeway mural. Roll up the serving hatch, repaint the menu board and hang warm bulbs over a fold-out pickup shelf. Customers queue along the curb.
 

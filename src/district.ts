@@ -8,6 +8,7 @@ import {
   mainRoute,
   prerequisite,
   sunnySide,
+  tacoTruck,
 } from "./career.ts";
 import { standing, tourUnlocked } from "./tour.ts";
 import {
@@ -58,6 +59,7 @@ const descriptions = [
     "Time up to three courses. Collect one payment per party.",
   ],
   ["Breakfast counter", "Two to six stools. Pair coffee with breakfast."],
+  ["Takeaway", "Two to five spots. Match bags to ticket numbers."],
 ];
 const starPixels = [
   "....1....",
@@ -287,7 +289,7 @@ export function district(
   button(393, 4, 80, "Awards", () => go({ page: "awards" }));
   const { index } = view;
   mainRoute.forEach((original, slot) => {
-    const i = slot === 0 && index === sunnySide ? sunnySide : slot;
+    const i = slot === 0 && venues[index].branchOf === 0 ? index : slot;
     const v = i === slot ? original : venues[i];
     const x = 60 + slot * 120;
     const owned = !!venueProgress(career, i);
@@ -341,11 +343,13 @@ export function district(
   if (average)
     text("Reputation " + average + "/5", 461, 194, 12, pine, "right");
   const ready = index === 0 || all[prerequisite(index)].finished;
-  if (index === 0 || index === sunnySide) {
+  if (index === 0 || venues[index].branchOf === 0) {
     const neighbor = index === 0 ? sunnySide : 0;
+    const second = index === tacoTruck ? sunnySide : tacoTruck;
+    button(171, 239, 105, venues[second].name + "  >", () => map(second), true);
     button(
       171,
-      217,
+      215,
       105,
       venues[neighbor].name + "  >",
       () => map(neighbor),
@@ -372,7 +376,7 @@ export function district(
     detail,
     18,
     219,
-    index === 0 || index === sunnySide ? 12 : 14,
+    index === 0 || venues[index].branchOf === 0 ? 12 : 14,
     pine,
     "left",
   );

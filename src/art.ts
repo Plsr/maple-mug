@@ -1,5 +1,11 @@
 import type { Personality } from "./guests.ts";
-import { sunnySide, spots, type Accent, type Equipment } from "./career.ts";
+import {
+  sunnySide,
+  tacoTruck,
+  spots,
+  type Accent,
+  type Equipment,
+} from "./career.ts";
 import type { Dish, Table } from "./game.ts";
 import { seatPosition } from "./departures.ts";
 import {
@@ -16,6 +22,7 @@ import {
   pine,
   finishes,
   breakfastWall,
+  truckRoom,
   breakfastFloor,
   griddleHood,
   venueFloor,
@@ -184,6 +191,13 @@ function brokenBoard(x: number, y: number) {
 
 export function room(shop: Equipment) {
   const venue = shop.venue;
+  if (venue === tacoTruck) {
+    truckRoom(shop);
+    shop.layout.forEach((piece, i) => {
+      if (piece) accent(spots[i][0], spots[i][1], piece);
+    });
+    return;
+  }
   const { wood, trim, cloth, shine, rug, queue } = finishes[venue];
   const opening = !shop.roof && !shop.windows;
   const boarded = !shop.windows;
@@ -1282,7 +1296,11 @@ export function table(t: Table, time: number, venue = 1) {
     }
   }
   // Dishes arrive with the food. Clearing lifts the stack off a bare runner.
-  if (party && ["Eating", "Pay", "Paying", "Clear"].includes(phase))
+  if (
+    venue !== tacoTruck &&
+    party &&
+    ["Eating", "Pay", "Paying", "Clear"].includes(phase)
+  )
     for (let i = 0; i < party.size; i++) {
       const a = n === 1 ? x : x + (i % 2 ? 1 : -1) * (w / 2 - 9),
         b = y + (n <= 2 ? -2 : i < 2 ? -7 : 8);
@@ -1338,6 +1356,42 @@ export function serviceIcon(x: number, y: number, kind: ServiceIcon) {
           r(x + i, v, 1, 4, "#e04436");
           r(x + i, v + 1, 1, 1, cream);
         }
+      break;
+    case "Taco":
+      oval(x, y - 5, 17, 11, "#74b942");
+      r(x - 7, y - 4, 13, 4, "#ec4e32");
+      oval(x, y - 2, 16, 10, gold);
+      r(x - 8, y + 3, 16, 3, "#d47927");
+      break;
+    case "Bowl":
+      oval(x, y - 5, 16, 9, "#90ba4c");
+      r(x - 4, y - 6, 7, 3, cream);
+      r(x + 1, y - 5, 5, 3, "#dc402a");
+      box(x - 8, y - 1, 16, 6, "#3accce");
+      r(x - 5, y + 5, 10, 2, pine);
+      break;
+    case "Lime":
+      box(x - 5, y - 6, 11, 13, "#95da41");
+      r(x - 6, y - 5, 13, 2, cream);
+      r(x + 2, y - 9, 2, 6, "#da3640");
+      oval(x - 5, y - 8, 6, 6, "#f0fc80");
+      break;
+    case "Nachos":
+      for (const dx of [-5, 4, 0])
+        for (let a = 0; a < 8; a++)
+          r(
+            x + dx - Math.floor(a / 2),
+            y - 6 + a + (dx ? 0 : 4),
+            a + 1,
+            1,
+            dx ? gold : "#ef7232",
+          );
+      break;
+    case "Wrap":
+      box(x - 5, y - 6, 11, 14, cream);
+      r(x - 4, y - 6, 8, 3, "#6dae49");
+      r(x, y - 6, 4, 3, "#da4322");
+      r(x - 4, y, 9, 6, "#d04035");
       break;
     case "Berries":
       oval(x, y - 4, 16, 10, "#6dc8cf");

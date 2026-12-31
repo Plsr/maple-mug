@@ -165,6 +165,13 @@ export class Game {
     }));
     if (counter) this.server.y = 120;
     this.arrive();
+    if (this.takeaway) this.arrive();
+  }
+  get takeaway() {
+    return !!venues[this.equipment.venue ?? 1].takeaway;
+  }
+  get lunchStart() {
+    return this.shift.sizes.length - (this.level < 4 ? 3 : 4);
   }
   get counter() {
     return !!venues[this.equipment.venue ?? 1].counter;
@@ -194,6 +201,12 @@ export class Game {
     const first = this.shift.interval;
     if (this.level === 0 && this.equipment.venue === 1)
       return id === 0 ? 0 : first + (id - 1) * 7;
+    if (this.takeaway) {
+      if (id < 2) return 0;
+      // Pairs of workers, then the whole lunch crew leaves the site together.
+      const start = Math.min(id, this.lunchStart);
+      return (start - 0.65 * (start % 2)) * first + (id - start) * 1.25;
+    }
     if (this.counter) return id * first;
     // Compress the last two gaps into a closing rush.
     const short = Math.max(0, id - (this.shift.sizes.length - 3));
@@ -255,7 +268,15 @@ export class Game {
   }
   private startCooking() {
     // Queue order determines when dishes start. A small dish can finish first.
-    for (const i of this.kitchen.slice(0, this.equipment.stove || 1)) {
+    for (const i of this.kitchen.slice(
+      0,
+      this.takeaway
+        ? Math.min(
+            this.shelfCapacity - this.ready.length,
+            this.equipment.stove || 1,
+          )
+        : this.equipment.stove || 1,
+    )) {
       const t = this.tables[i];
       if (t.phase !== "Queued") continue;
       this.set(
@@ -274,6 +295,8 @@ export class Game {
   }
   arrive() {
     const id = this.arrivals++;
+    if (this.takeaway && id === this.lunchStart)
+      this.message("Lunch break • Final crew arriving!");
     if (this.line.length === 4) {
       this.missed++;
       this.reviews.push({ id, stars: 1, reason: "full" });
@@ -370,6 +393,12 @@ export class Game {
   canSeat(i: number) {
     return !!this.selected && this.fits(i, this.selected);
   }
+  get shelfCapacity() {
+    return this.equipment.stove === 3 ? 3 : 2;
+  }
+  get readySpots(): readonly number[] {
+    return this.ready;
+  }
   get readyMeals() {
     return this.ready.map((i) => this.tables[i].dish!);
   }
@@ -430,6 +459,7 @@ export class Game {
       case "Ready":
         return this.free ? "Tap Kitchen to pick up the meal" : this.fullHint;
       case "Queued":
+        if (this.takeaway) return "Collect bags to make room on the shelf";
         return "Order queued • The chef cooks one dish at a time";
       case "Cooking":
         return "Still cooking • Pick up at Kitchen when ready";
@@ -633,6 +663,7 @@ export class Game {
       a === "Serve" &&
       (t.phase !== "Serve" || t.dish !== this.activeMeal?.dish)
     ) {
+      if (this.takeaway) return this.message("Match the number on the bag");
       this.message("Wrong dish • They ordered " + t.dish + ". Try again!");
       return;
     }
@@ -706,7 +737,8 @@ export class Game {
           : p.personality === "influencer"
             ? 1.5
             : 0;
-      this.set(t, "Eating", (this.counter ? 2 : 3 + p.size) + extra);
+      if (this.takeaway) this.set(t, "Pay");
+      else this.set(t, "Eating", (this.counter ? 2 : 3 + p.size) + extra);
     }
     if (a === "Pay") {
       const base = Math.round(Math.min(p.patience, p.tipCap ?? 100) * 0.3);
@@ -754,7 +786,11 @@ export class Game {
         paidReview(p, this.equipment, this.courseCount(t), bonus),
       );
       this.onPayment(t, bonus);
-      this.platesReady(t);
+      if (this.takeaway) {
+        t.party = undefined;
+        this.set(t, "Empty");
+        this.fillCounter();
+      } else this.platesReady(t);
     }
     if (a === "Clear") {
       if (!this.autoWash) this.hands.push({ type: "Dishes", table: dest });

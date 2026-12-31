@@ -6,6 +6,7 @@ import {
   venues,
   mainRoute,
   sunnySide,
+  tacoTruck,
   newCareer,
   completeShift,
   purchase,
@@ -690,4 +691,22 @@ test("Sunny Side can finish all ten shifts with no coffee bonuses and funded rep
   }
   assert.equal(c.completed, 10);
   assert.equal(c.tables, 6);
+});
+test("Taco Truck can finish all ten shifts with no upgrades and funded repairs", () => {
+  const c = newCareer(tacoTruck);
+  for (const [level, shift] of venues[tacoTruck].shifts.entries()) {
+    for (const id of ["tables", "rugs", "roof", "windows", "floor"]) {
+      if (canStartShift(c, level)) break;
+      if (id === "tables" ? c.tables >= shift.tables : c[id]) continue;
+      for (let retry = 0; retry < 5 && !purchase(c, id); retry++)
+        completeShift(c, level - 1, 0);
+    }
+    assert.ok(canStartShift(c, level));
+    const game = new Game(level, c);
+    playShift(game, 0.25);
+    assert.equal(game.cups, 0);
+    completeShift(c, level, game.tips, game.score);
+  }
+  assert.equal(c.completed, 10);
+  assert.equal(c.tables, 5);
 });

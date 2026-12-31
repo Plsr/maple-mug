@@ -38,7 +38,7 @@ test("v9 keeps an impatient guest's pending payment without assigning a new pers
   for (let i = 0; i < 200 && !game.done; i++) game.update(0.05);
   assert.equal(game.done, true);
   assert.equal(game.served, 3);
-  assert.equal(JSON.parse(encode(loaded)).version, 15);
+  assert.equal(JSON.parse(encode(loaded)).version, 16);
 });
 
 test("in-shift loyalty stays separate from settled progress in each venue", () => {

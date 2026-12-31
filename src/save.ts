@@ -18,7 +18,7 @@ import { Departures } from "./departures.ts";
 import { personalities } from "./guests.ts";
 
 export const saveKey = "maple-mug.save";
-const version = 15;
+const version = 16;
 // The diner can grow to six stools. Validate the specific room after parsing.
 const maxPlaces = 6;
 const maxShifts = Math.max(...venues.map((v) => v.shifts.length));
@@ -413,13 +413,14 @@ function migrate(raw: unknown) {
   if (
     typeof data.version === "number" &&
     data.version >= 8 &&
-    data.version <= 14 &&
+    data.version <= 15 &&
     "career" in data
   ) {
     const old = data.career as { others?: unknown[] };
-    if (Array.isArray(old?.others) && old.others.length === 4)
-      old.others.push(null);
+    if (Array.isArray(old?.others) && [4, 5].includes(old.others.length))
+      while (old.others.length < venues.length) old.others.push(null);
   }
+  if (data.version === 15) return { ...data, version };
   if (data.version === 14) return { ...data, version };
   if (data.version === 13) return { ...data, version };
   if (data.version === 12) return { ...data, version };
@@ -501,6 +502,8 @@ export function decode(raw: string): Session {
       state.scores.length !== venue.shifts.length ||
       (venue.counter
         ? state.bar ||
+          (venue.takeaway &&
+            (state.tables < 2 || state.tables > 5 || state.washer)) ||
           (venue.breakfast ? !state.coffee || state.tables < 2 : state.coffee)
         : state.tables > 4) ||
       (i > 0 && !venueProgress(career, prerequisite(i)))
@@ -534,6 +537,7 @@ export function decode(raw: string): Session {
       (saved.atBar &&
         (!career.bar || saved.line.some((p) => p.id === saved.atBar?.id))) ||
       (saved.lemonade && !saved.atBar) ||
+      (game.takeaway && saved.ready.length > game.shelfCapacity) ||
       saved.arrivals > game.shift.sizes.length ||
       saved.tables.length !== game.tables.length ||
       (typeof saved.target === "number" && !game.open(saved.target)) ||

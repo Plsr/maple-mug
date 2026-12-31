@@ -319,6 +319,29 @@ const breakfastTopic: [string, Row[]] = [
     ],
   ],
 ];
+const truckTopic: [string, Row[]] = [
+  "Taco Truck",
+  [
+    [
+      "Taco",
+      "Order at the curb",
+      "Tap a spot, then Kitchen to send the ticket.",
+      "Workers arrive in pairs. Watch for lunch break.",
+    ],
+    [
+      "Ticket",
+      "Store 2 bags, or 3 with a max stove",
+      "Tap the kitchen to collect ready bags. Cooking",
+      "resumes when there is space on the shelf.",
+    ],
+    [
+      "Coins",
+      "Match the numbers",
+      "Tap a bag in your tray, then the matching guest.",
+      "Take payment to free the spot. No dishes!",
+    ],
+  ],
+];
 export function handbook(
   page: number,
   choose: (index: number) => void,
@@ -327,12 +350,18 @@ export function handbook(
   close: () => void,
   button: Button,
   breakfast: boolean,
+  takeaway: boolean,
 ) {
-  const pages = breakfast
-    ? topics.map((topic) =>
-        topic[0] === "Table service" ? breakfastTopic : topic,
-      )
-    : topics;
+  const pages =
+    breakfast || takeaway
+      ? topics.map((topic) =>
+          topic[0] === "Table service"
+            ? takeaway
+              ? truckTopic
+              : breakfastTopic
+            : topic,
+        )
+      : topics;
   r(0, 0, 480, 270, "#241727c9");
   panel(15, 7, 450, 256, cream, "#c98e62");
   panel(21, 13, 438, 34, pine, "#14383a");

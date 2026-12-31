@@ -156,7 +156,7 @@ test("best scores never decrease, and integer star thresholds apply to every shi
       total += stars(c.scores[level], goal);
     }
   }
-  assert.equal(total, 150);
+  assert.equal(total, 180);
 });
 
 test("v7 café saves keep runs, equipment, settings, and completed stars without paying twice", () => {

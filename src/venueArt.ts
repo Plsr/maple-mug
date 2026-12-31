@@ -1,4 +1,4 @@
-import { sunnySide, type Career, type Equipment } from "./career.ts";
+import { sunnySide, tacoTruck, type Career, type Equipment } from "./career.ts";
 // Artwork uses a 480 × 270 grid. Text gets two physical pixels per grid unit.
 export let c: CanvasRenderingContext2D;
 export function use(ctx: CanvasRenderingContext2D) {
@@ -120,6 +120,20 @@ function diamond(x: number, y: number, size: number, color: string) {
 
 // Map sprites fit a box 80 by 54. The door always lands at (x, y).
 export function storefront(venue: number, x: number, y: number) {
+  if (venue === tacoTruck) {
+    box(x - 36, y - 44, 53, 36, "#27b7ac");
+    box(x + 14, y - 34, 20, 26, "#48cbb1");
+    box(x + 17, y - 31, 14, 12, pine);
+    box(x - 31, y - 38, 43, 21, pine);
+    text("TACOS", x - 10, y - 26, 14, gold);
+    for (let i = -32; i < 13; i += 6)
+      r(x + i, y - 41, 6, 6, i % 4 ? cream : "#ec5a38");
+    for (const a of [-20, 20]) {
+      oval(x + a, y - 15, 16, 16, ink);
+      oval(x + a, y - 11, 8, 8, cream);
+    }
+    return;
+  }
   c.save();
   c.translate(Math.round(x), Math.round(y));
   const { wood, trim, cloth, shine } = finishes[venue];
@@ -538,6 +552,24 @@ export function pendant(venue: number, x: number) {
 
 // A single length of laminate. Only its end caps move as new stools are added.
 export function counterSurface(tables: number, career: Career) {
+  if (career.venue === tacoTruck) {
+    const w = 58 * tables;
+    box(
+      109,
+      151,
+      w,
+      22,
+      career.finishes.includes("rugs") ? "#b7ffff" : "#a16448",
+    );
+    box(110, 153, w - 2, 14, career.rugs ? "#135253" : "#da9562");
+    for (let i = 0; i < tables; i++) {
+      const x = 138 + 58 * i;
+      box(x - 10, 153, 20, 15, gold);
+      text(String(i + 1), x, 161, 13, ink);
+      for (const dx of [-24, 21]) r(x + dx, 166, 3, 7, ink);
+    }
+    return;
+  }
   const x = 109,
     width = 58 * tables;
   const { decor, floor, windows, rugs } = career;
@@ -1002,4 +1034,100 @@ export function griddleHood(shop: Equipment) {
   if (!shop.roof)
     for (const x of [223, 226, 272, 283, 303])
       r(x, 39, 3, 4 + (x % 6), "#9d5328");
+}
+
+// A curbside truck seen from the pickup line.
+export function truckRoom(shop: Equipment) {
+  const body = shop.windows ? "#26bdad" : "#378e8d",
+    pavement = shop.floor ? "#d19e73" : "#827278";
+  r(0, 0, 480, 270, "#f89d66");
+  oval(437, 33, 42, 42, "#ffe37d");
+  for (let i = 0; i < 480; i += 19) r(i, 43 + (i % 23), 18, 42, "#a55b64");
+  for (let x = 10; x < 480; x += 78) box(x, 64, 15, 66, "#714156");
+  box(0, 58, 480, 13, "#844854");
+  r(0, 70, 480, 89, "#524251");
+  r(0, 159, 480, 111, pavement);
+  for (let x = 0; x < 480; x += 40) {
+    r(x, 159, 28, 3, gold);
+    r(x, 210, 39, 1, "#43283b55");
+    r(x, 211, 1, 39, "#43283b55");
+    if (!shop.floor)
+      for (let k = 0; k < 6; k++)
+        r(x + 4 + k * 2, 176 + (x % 59) + k * 2, 3, 3, "#544152");
+  }
+  if (shop.finishes.includes("floor")) {
+    for (let i = 0; i < 480; i += 16) {
+      diamond(i, 236, 10, "#ad4642");
+      diamond(i, 236, 6, gold);
+      diamond(i + 8, 225, 5, pine);
+    }
+  }
+  for (const x of [126, 418]) {
+    oval(x, 142, 46, 43, ink);
+    oval(x, 149, 32, 29, "#514050");
+    oval(x, 154, 21, 19, "#d1c5a5");
+    oval(x, 158, 12, 11, ink);
+  }
+  box(88, 31, 309, 124, body);
+  box(394, 63, 59, 90, body);
+  box(403, 69, 44, 37, pine);
+  r(405, 71, 40, 9, "#528995");
+  r(409, 71, 3, 32, "#b7eee8");
+  box(445, 105, 24, 44, body);
+  box(456, 111, 12, 10, gold);
+  box(450, 139, 23, 10, "#cabdb0");
+  box(406, 112, 15, 5, ink);
+  r(90, 140, 377, 5, gold);
+  r(90, 145, 377, 4, "#e84b38");
+  box(103, 42, 283, 48, "#633038");
+  box(203, 44, 121, 43, "#b26745");
+  for (let j = 0; j < 3; j++)
+    for (let i = 0; i < 6; i++)
+      box(205 + i * 19 + (j % 2) * 5, 46 + j * 9, 19, 10, "#d48854", "#8c4d39");
+  box(201, 66, 125, 23, "#995047");
+  r(202, 68, 122, 4, cream);
+  box(329, 39, 55, 47, pine);
+  box(
+    108,
+    43,
+    88,
+    42,
+    pine,
+    shop.finishes.includes("windows") ? "#fff370" : ink,
+  );
+  text("TACOS", 152, 58, 18, gold);
+  if (shop.windows) text("BOWLS + LIME", 152, 73, 11, cream);
+  else
+    for (let j = 0; j < 3; j++)
+      r(118 + 3 * j, 69 + 3 * j, 37 - j * 6, 2, "#b29074");
+  for (let i = 0; i < 24; i++) {
+    const x = 100 + i * 12;
+    const y = shop.roof ? 30 : 30 + Math.round(4 * Math.sin(i / 2));
+    box(
+      x,
+      y,
+      13,
+      12,
+      shop.finishes.includes("roof")
+        ? i % 2
+          ? cream
+          : "#f84d36"
+        : shop.roof
+          ? "#feae42"
+          : "#956250",
+    );
+    if (shop.decor && i % 2 && (x < 329 || x > 380)) {
+      r(x + 3, y + 10, 2, 4, ink);
+      oval(x + 4, y + 12, 12, 11, "#ffc34955");
+      oval(x + 4, y + 13, 6, 7, "#ffed7d");
+    }
+  }
+  if (!shop.roof)
+    for (const x of [112, 164, 335, 371]) {
+      r(x, 98 + (x % 13), 14, 3, pine);
+      r(x + 4, 101 + (x % 13), 9, 2, "#67b7a5");
+    }
+  box(6, 66, 72, 180, "#475363");
+  for (let y = 81; y < 245; y += 42)
+    for (let x = 10; x < 73; x += 10) r(x, y, 6, 2, gold);
 }
