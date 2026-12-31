@@ -4,6 +4,7 @@ import {
   stars,
   venueProgress,
   venues,
+  mainRoute,
   visitVenue,
 } from "./career.ts";
 
@@ -24,7 +25,7 @@ export function standing(career: Career, index: number) {
 }
 
 export function tourUnlocked(career: Career) {
-  return venues.every((_, i) => standing(career, i).finished);
+  return mainRoute.every((_, i) => standing(career, i).finished);
 }
 
 // Each leg uses the actual venue, its installed upgrades and its final shift.
@@ -41,7 +42,7 @@ export function finishLeg(career: Career, tour: Tour, score: number) {
     throw Error("Incomplete tour leg");
   career.scores[final] = Math.max(career.scores[final], score);
   const total = tour.score + score;
-  if (tour.leg === venues.length - 1) {
+  if (tour.leg === mainRoute.length - 1) {
     career.tourBest = Math.max(career.tourBest, total);
     return null;
   }

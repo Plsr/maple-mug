@@ -1,12 +1,77 @@
 import { tools } from "./lessons.ts";
 import { paidReview, walkout } from "./reviews.ts";
 import { fresh } from "./save.ts";
-import { roomProjects, venues, visitVenue, completeShift } from "./career.ts";
+import {
+  roomProjects,
+  venues,
+  mainRoute,
+  sunnySide,
+  tacoTruck,
+  visitVenue,
+  completeShift,
+} from "./career.ts";
 import { Game } from "./game.ts";
 import { beginTour } from "./tour.ts";
 
 // Optional shortcuts for preview builds. Play entirely in memory, even on pagehide.
 export function playtest(name: string | null, query = new URLSearchParams()) {
+  if (name === "sunny" || name === "truck") {
+    const truck = name === "truck";
+    const s = fresh(truck ? tacoTruck : sunnySide);
+    const c = s.career;
+    const penny = c.others[0]!;
+    Object.assign(penny, {
+      completed: 10,
+      tables: 6,
+      roof: true,
+      windows: true,
+      rugs: true,
+      floor: true,
+      scores: venues[0].shifts.map((v) => v.goal),
+    });
+    c.coins = 250;
+    if (query.has("rush"))
+      Object.assign(c, {
+        completed: 9,
+        tables: truck ? 5 : 6,
+        roof: true,
+        windows: true,
+        rugs: true,
+        floor: true,
+        decor: true,
+        finishes: ["roof", "windows", "floor", "rugs"],
+        coffee: truck ? 0 : 3,
+        washer: truck ? 0 : 2,
+        stove: 2,
+        reader: 2,
+        tray: 1,
+        shoes: 1,
+        scores: venues[c.venue].shifts.map((v, i) => (i < 9 ? v.goal : 0)),
+      });
+    s.game = new Game(c.completed, c);
+    if (truck && query.has("match")) {
+      // The fourth arrival also wants tacos. Stage one portion on the tray.
+      const g = s.game;
+      g.arrive();
+      g.arrive();
+      g.select(2);
+      g.send(1);
+      g.update(3);
+      g.interact(0);
+      g.interact(1);
+      g.interact("Taco");
+      g.update(2.5 * g.pace);
+      g.interact("Taco");
+      g.tables[1].party!.patience = 35;
+      g.started = false;
+    }
+    if (truck && query.has("lines") && query.has("rush")) {
+      while (s.game.arrivals < 6) s.game.arrive();
+      s.game.elapsed = s.game.arrivalTime(5);
+    }
+    s.shopping = query.has("shop");
+    return s;
+  }
   if (name === "learn") {
     const s = fresh(0, true);
     const count = Number(query.get("after"));
@@ -207,7 +272,7 @@ export function playtest(name: string | null, query = new URLSearchParams()) {
     name ?? "",
   );
   if (destination < 0) return;
-  const session = fresh(Math.min(destination, venues.length - 1));
+  const session = fresh(Math.min(destination, mainRoute.length - 1));
   const { career } = session;
   for (let i = 0; i < destination; i++) {
     visitVenue(career, i);
@@ -224,7 +289,7 @@ export function playtest(name: string | null, query = new URLSearchParams()) {
     });
     shifts.forEach((_, level) => completeShift(career, level, 0));
   }
-  if (destination === venues.length) {
+  if (destination === mainRoute.length) {
     session.tour = beginTour(career);
   } else {
     visitVenue(career, destination);

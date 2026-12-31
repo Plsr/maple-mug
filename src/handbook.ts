@@ -140,7 +140,7 @@ const topics: [string, Row[]][] = [
       [
         "Menu",
         "Seat the guests",
-        "At Penny’s, guests take a free stool. In other rooms,",
+        "Guests take a free stool at counters. In other rooms,",
         "drag a party from the line to a table that fits.",
       ],
       [
@@ -291,9 +291,73 @@ const topics: [string, Row[]][] = [
         "Menu",
         "Open another restaurant",
         "Win Shift 10, then buy the next venue on Town map.",
-        "Win all 40 shifts to unlock the Grand Tour.",
+        "Win 40 main shifts to unlock the Grand Tour.",
       ],
     ],
+  ],
+];
+const breakfastTopic: [string, Row[]] = [
+  "Sunny Side",
+  [
+    [
+      "Pancakes",
+      "Breakfast by the bus stop",
+      "Finish Penny’s, then select it on the town map.",
+      "Open Sunny Side for 85 coins. Coffee is included.",
+    ],
+    [
+      "Coffee",
+      "Complete a combo",
+      "A plate and a cup on one ticket means +12 tips",
+      "for both. Either order works. Ticks mark deliveries.",
+    ],
+    [
+      "Coins",
+      "Keep the line moving",
+      "If coffee is brewing, take payment after the meal.",
+      "Skip the extra tips to free a stool for the next bus.",
+    ],
+  ],
+];
+const truckTopic: [string, Row[]] = [
+  "Taco Truck",
+  [
+    [
+      "Taco",
+      "Two lines",
+      "To-go guests walk up to spot 1 automatically.",
+      "Drag each dine-in guest onto a free stool.",
+    ],
+    [
+      "Salad",
+      "Work on another dish",
+      "Take an order and tap its station to start prep.",
+      "Tap again to collect. All three can run at once.",
+    ],
+    [
+      "Nachos",
+      "Match the dish",
+      "Serve any matching order. Collect payment",
+      "at once for to-go orders, after eating for diners.",
+    ],
+  ],
+];
+const truckTray: [string, Row[]] = [
+  "Tray & route",
+  [
+    [
+      "Ticket",
+      "Tickets stay at the counter",
+      "Start the next order at its matching station.",
+      "Only finished dishes take up tray space.",
+    ],
+    [
+      "Taco",
+      "Two orders for the same dish",
+      "Both guests light up. Serve either one first.",
+      "The other guest keeps their place in prep.",
+    ],
+    topics[1][1][2],
   ],
 ];
 export function handbook(
@@ -303,16 +367,43 @@ export function handbook(
   toggle: () => void,
   close: () => void,
   button: Button,
+  breakfast: boolean,
+  takeaway: boolean,
 ) {
+  const pages: [string, Row[]][] = takeaway
+    ? [
+        truckTopic,
+        truckTray,
+        topics[2],
+        [
+          "Upgrades",
+          [
+            ...topics[3][1].slice(0, 2),
+            [
+              "Clock",
+              "Faster service",
+              "Upgrade prep stations for shorter timers.",
+              "The card reader speeds up payments.",
+            ],
+          ],
+        ],
+        topics[4],
+        ...topics.slice(6),
+      ]
+    : breakfast
+      ? topics.map((topic) =>
+          topic[0] === "Table service" ? breakfastTopic : topic,
+        )
+      : topics;
   r(0, 0, 480, 270, "#241727c9");
   panel(15, 7, 450, 256, cream, "#c98e62");
   panel(21, 13, 438, 34, pine, "#14383a");
   text("How to play", 32, 30, 21, cream, "left");
   text("Maple & Mug   /   Field guide", 446, 30, 13, gold, "right");
-  topics.forEach(([title], i) =>
+  pages.forEach(([title], i) =>
     button(24, 52 + i * 25, 103, title, () => choose(i), i === page),
   );
-  topics[page][1].forEach(([icon, title, line1, line2], i) => {
+  pages[page][1].forEach(([icon, title, line1, line2], i) => {
     const y = 52 + i * 59;
     box(
       133,

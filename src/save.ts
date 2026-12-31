@@ -8,15 +8,18 @@ import {
   nextLevel,
   shifts,
   venues,
+  truckDishes,
+  mainRoute,
+  prerequisite,
   venueProgress,
   type Career,
 } from "./career.ts";
-import { Game, menu, maxStops } from "./game.ts";
+import { Game, isPrep, menu, maxStops } from "./game.ts";
 import { Departures } from "./departures.ts";
 import { personalities } from "./guests.ts";
 
 export const saveKey = "maple-mug.save";
-const version = 14;
+const version = 16;
 // The diner can grow to six stools. Validate the specific room after parsing.
 const maxPlaces = 6;
 const maxShifts = Math.max(...venues.map((v) => v.shifts.length));
@@ -46,6 +49,7 @@ const party = z.object({
   personality,
   lowest: z.number().min(0).max(100).optional(),
   patience: z.number(),
+  comboCoffee: z.boolean().optional(),
   tipCap: z.number().min(0).max(100).optional(),
 });
 const table = point.extend({
@@ -80,10 +84,18 @@ const item = z.union([
   meal.extend({ type: z.literal("Ticket") }),
   z.object({ type: z.enum(["Dishes", "Coffee"]), table: z.int() }),
 ]);
-const station = z.enum(["Kitchen", "Coffee", "Sink"]);
+const station = z.enum([
+  "Kitchen",
+  "Coffee",
+  "Sink",
+  "Taco",
+  "Salad",
+  "Nachos",
+]);
 const stop = z.union([
   z.object({
     dest: station,
+    orderId: count.optional(),
     action: z.enum(["Send", "Pickup", "Sink", "Coffee"]),
   }),
   z.object({
@@ -101,6 +113,7 @@ const run = z.object({
   loyalty,
   bonuses: z.partialRecord(z.enum(personalities), count).default({}),
   line: z.array(party).max(4),
+  pickupLine: z.array(party).max(4).default([]),
   tables: z.array(table).min(4).max(maxPlaces),
   selected: party.optional(),
   atBar: party.optional(),
@@ -407,6 +420,18 @@ function migrateCafe(data: unknown): unknown {
 function migrate(raw: unknown) {
   const data = migrateCafe(raw);
   if (!data || typeof data !== "object" || !("version" in data)) return data;
+  if (
+    typeof data.version === "number" &&
+    data.version >= 8 &&
+    data.version <= 15 &&
+    "career" in data
+  ) {
+    const old = data.career as { others?: unknown[] };
+    if (Array.isArray(old?.others) && [4, 5].includes(old.others.length))
+      while (old.others.length < venues.length) old.others.push(null);
+  }
+  if (data.version === 15) return { ...data, version };
+  if (data.version === 14) return { ...data, version };
   if (data.version === 13) return { ...data, version };
   if (data.version === 12) return { ...data, version };
   // Preserve all v11 repairs. Each venue defaults to no optional finishes.
@@ -485,8 +510,13 @@ export function decode(raw: string): Session {
           state.finishes.some((id) => !state[id]))) ||
       state.completed > venue.shifts.length ||
       state.scores.length !== venue.shifts.length ||
-      (venue.counter ? state.bar || state.coffee : state.tables > 4) ||
-      (i > 0 && !venueProgress(career, i - 1))
+      (venue.counter
+        ? state.bar ||
+          (venue.takeaway &&
+            (state.tables < 2 || state.tables > 5 || state.washer)) ||
+          (venue.breakfast ? !state.coffee || state.tables < 2 : state.coffee)
+        : state.tables > 4) ||
+      (i > 0 && !venueProgress(career, prerequisite(i)))
     )
       throw Error("Invalid venue progress");
   }
@@ -498,7 +528,8 @@ export function decode(raw: string): Session {
     (!saved ||
       tour.leg !== career.venue ||
       level !== venues[career.venue].shifts.length - 1 ||
-      !venues.every(
+      tour.leg >= mainRoute.length ||
+      !mainRoute.every(
         (v, i) => venueProgress(career, i)?.completed === v.shifts.length,
       ))
   )
@@ -512,10 +543,45 @@ export function decode(raw: string): Session {
   const game = new Game(level, career);
   const departures = new Departures();
   if (saved) {
+    // The first truck preview routed paper tickets to a shared kitchen.
+    // Preserve the shift and paid work, returning unfinished prep to the operator.
     if (
+      game.takeaway &&
+      (saved.kitchen.length ||
+        saved.hands.some((h) => h.type === "Ticket") ||
+        saved.stops.some((s) => s.dest === "Kitchen") ||
+        saved.tables.some(
+          (t) => t.dish && !truckDishes.some((d) => d === t.dish),
+        ))
+    ) {
+      saved.kitchen = [];
+      saved.ready = [];
+      saved.choices = [];
+      saved.route = [];
+      saved.target = undefined;
+      saved.stops = [];
+      saved.hands = saved.hands.filter((h) => h.type === "Meal");
+      for (const [i, t] of saved.tables.entries()) {
+        if (!t.party || !t.dish) continue;
+        t.dish = truckDishes[(t.party.id + level) % truckDishes.length];
+        if (["Queued", "Cooking", "Ready"].includes(t.phase)) {
+          t.phase = "Ticket";
+          t.time = t.duration = 0;
+        }
+        for (const h of saved.hands)
+          if (h.type === "Meal" && h.table === i) h.dish = t.dish;
+      }
+    }
+    if (
+      (saved.pickupLine.length > 0 && !game.takeaway) ||
+      (game.takeaway &&
+        [...saved.line, ...saved.pickupLine].some((p) => p.size !== 1)) ||
       (saved.atBar &&
         (!career.bar || saved.line.some((p) => p.id === saved.atBar?.id))) ||
       (saved.lemonade && !saved.atBar) ||
+      saved.stops.some(
+        (s) => typeof s.dest === "string" && isPrep(s.dest) !== game.takeaway,
+      ) ||
       saved.arrivals > game.shift.sizes.length ||
       saved.tables.length !== game.tables.length ||
       (typeof saved.target === "number" && !game.open(saved.target)) ||
@@ -530,6 +596,7 @@ export function decode(raw: string): Session {
         (t, i) =>
           (t.phase === "Empty") !== !t.party ||
           (t.party && !game.open(i)) ||
+          (t.party?.comboCoffee && !game.combo(t)) ||
           (t.course ?? 1) > game.courseCount(t) ||
           t.capacity !== game.tables[i].capacity,
       ) ||

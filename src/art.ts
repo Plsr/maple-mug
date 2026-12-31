@@ -1,5 +1,11 @@
 import type { Personality } from "./guests.ts";
-import { spots, type Accent, type Equipment } from "./career.ts";
+import {
+  sunnySide,
+  tacoTruck,
+  spots,
+  type Accent,
+  type Equipment,
+} from "./career.ts";
 import type { Dish, Table } from "./game.ts";
 import { seatPosition } from "./departures.ts";
 import {
@@ -15,6 +21,10 @@ import {
   gold,
   pine,
   finishes,
+  breakfastWall,
+  truckRoom,
+  breakfastFloor,
+  griddleHood,
   venueFloor,
   finishedFloor,
   windowFinish,
@@ -181,11 +191,20 @@ function brokenBoard(x: number, y: number) {
 
 export function room(shop: Equipment) {
   const venue = shop.venue;
+  if (venue === tacoTruck) {
+    truckRoom(shop);
+    shop.layout.forEach((piece, i) => {
+      if (piece) accent(spots[i][0], spots[i][1], piece);
+    });
+    return;
+  }
   const { wood, trim, cloth, shine, rug, queue } = finishes[venue];
   const opening = !shop.roof && !shop.windows;
   const boarded = !shop.windows;
 
-  if (venue === 0 || venue === 3) {
+  const sunny = venue === sunnySide;
+  if (sunny) breakfastFloor(shop);
+  else if (venue === 0 || venue === 3) {
     r(0, 0, 480, 270, wood);
     venueFloor(shop);
   } else {
@@ -242,7 +261,8 @@ export function room(shop: Equipment) {
         brokenBoard(x, y);
     }
   }
-  if (venue !== 0 && shop.finishes.includes("floor")) finishedFloor(venue);
+  if (!sunny && venue !== 0 && shop.finishes.includes("floor"))
+    finishedFloor(venue);
   r(
     0,
     82,
@@ -250,7 +270,7 @@ export function room(shop: Equipment) {
     166,
     opening ? "#3b344a66" : boarded ? "#50293635" : "#50293610",
   );
-  if (!shop.roof) {
+  if (!sunny && !shop.roof) {
     // Leave the full counter and its guest aisle unobstructed.
     c.save();
     if (venue === 0) c.translate(-95, 34);
@@ -268,7 +288,8 @@ export function room(shop: Equipment) {
   for (const x of opening ? [] : boarded ? [49, 459] : [49, 176, 348, 459])
     for (let i = 0; i < 87; i++)
       r(x - i * 0.58, 84 + i, 46, 1, venue === 3 ? "#a7bcff16" : "#fff28d26");
-  if (venue !== 1) venueWall(shop);
+  if (sunny) breakfastWall(shop);
+  else if (venue !== 1) venueWall(shop);
   else {
     // Back wall, windows and kitchen pass
     r(0, 28, 480, 54, "#854638");
@@ -292,8 +313,10 @@ export function room(shop: Equipment) {
       r(x + 1, 30, 2, 51, "#aa5c39");
     }
   }
-  if (venue !== 0 && shop.finishes.includes("windows")) windowFinish(venue);
-  if (venue !== 0 && shop.finishes.includes("roof")) ceilingFinish(venue);
+  if (!sunny && venue !== 0 && shop.finishes.includes("windows"))
+    windowFinish(venue);
+  if (!sunny && venue !== 0 && shop.finishes.includes("roof"))
+    ceilingFinish(venue);
   for (const x of opening ? [] : shop.coffee ? [90, 376] : [376]) {
     for (let j = 0; j < 2; j++) {
       box(x, 46 + j * 14, 49, 4, "#ffb65f");
@@ -331,8 +354,8 @@ export function room(shop: Equipment) {
         8,
         8,
         j % 2 === i % 2
-          ? ["#55a29e", "#719887", "#407480", "#483646"][venue]
-          : ["#75beb4", "#90b49a", "#609399", "#6d4855"][venue],
+          ? ["#55a29e", "#719887", "#407480", "#483646", "#e89d45"][venue]
+          : ["#75beb4", "#90b49a", "#609399", "#6d4855", "#ffda86"][venue],
       );
   for (let i = 0; i < 5; i++) jar(220 + 8 * i, 41, i);
   box(218, 50, 45, 4, "#d07a42");
@@ -353,6 +376,7 @@ export function room(shop: Equipment) {
     box(x, 29, 16, 10, x % 2 ? (venue === 3 ? trim : cream) : cloth);
     r(x + 1, 32, 14, 2, x % 2 ? cream : shine);
   }
+  if (sunny) griddleHood(shop);
   if (shop.stove) {
     for (const x of [227, 241, 291, 305]) {
       box(x - 6, 70, 12, 8, ink);
@@ -408,7 +432,7 @@ export function room(shop: Equipment) {
   for (const x of [174, 354])
     for (const y of [137, 211]) {
       const index = (y === 137 ? 0 : 2) + (x === 174 ? 0 : 1);
-      if (venue === 0) continue;
+      if (venue === 0 || sunny) continue;
       if (index >= shop.tables) {
         // Leftover packing crates disappear as the floor is furnished.
         for (let j = 0; j < (index === 1 ? 2 : 1); j++) {
@@ -690,14 +714,16 @@ function guestStyle(
   top: number,
   kind: Personality,
   member: number,
-  profile: boolean,
+  view: "front" | "profile" | "back",
 ) {
+  const profile = view === "profile";
   const pupil = top + (profile ? 6 : 9);
   switch (kind) {
     case "business":
       r(x - 4, top - 1, 8, 2, ink);
       r(x + 1, top - 2, 5, 2, ink);
       r(x + 2, top - 1, 3, 1, "#996654");
+      if (view === "back") break;
       if (!profile) {
         r(x - 3, top + 14, 6, 2, cream);
         r(x - 2, top + 16, 4, 2, cream);
@@ -712,6 +738,7 @@ function guestStyle(
     case "retired":
       box(x - 6, top - 2, 9, 4, "#eee2e4");
       r(x - 5, top, 10, 2, "#eee2e4");
+      if (view === "back") break;
       if (profile) r(x - 2, pupil - 1, 5, 1, ink);
       else r(x - 1, pupil - 1, 2, 1, ink);
       for (const dx of profile ? [2] : [-6, 1]) {
@@ -745,7 +772,7 @@ function guestStyle(
       box(x, top - 3, 7, 5, "#f37eab");
       box(x - 2, top - 1, 4, 4, "#ffb6b5");
       r(x - 5, top - 2, 3, 1, cream);
-      if (!profile) camera(x, top + 17);
+      if (view === "front") camera(x, top + 17);
       break;
     case "critic":
       box(x - 6, top - 4, 12, 7, "#413348");
@@ -822,7 +849,7 @@ export function person(
     r(x - 7, y - 27, 14, 5, "#fffae5");
     r(x - 7, y - 23, 14, 2, "#dbaf8d");
   } else if (personality) {
-    guestStyle(x, y - 25, personality, member, false);
+    guestStyle(x, y - 25, personality, member, "front");
   } else if (k % 2) {
     box(x - 7, y - 26, 14, 6, shirt);
     box(x - 9, y - 22, 18, 4, shirt);
@@ -1080,7 +1107,7 @@ export function chef(time: number, prep?: Table) {
   box(gripX - 3, gripY - 3, 7, 7, "#ffcb94");
 }
 
-function seatedGuest(t: Table, seat: number, time: number) {
+function seatedGuest(t: Table, seat: number, time: number, standing: boolean) {
   const { x, y } = seatPosition(t.x, t.y, t.capacity, seat);
   const party = t.party!;
   const k = party.id + seat;
@@ -1123,6 +1150,53 @@ function seatedGuest(t: Table, seat: number, time: number) {
     x,
     y + (t.capacity === 1 ? -5 : t.capacity === 2 ? 2 : pair ? 3 : 5),
   );
+  // The counter runs above the stools. Show the guest from behind,
+  // with feet on the stool rest or planted at the takeaway window.
+  if (t.capacity === 1) {
+    const top = head - (standing ? 3 : 0) + Math.round(lift);
+    for (const side of [-1, 1]) {
+      const leg = side * (standing ? 3 : 6);
+      box(leg - 2, -7, 5, standing ? 11 : 7, "#583742");
+      box(leg - 3, standing ? 1 : -2, 6, 4, "#423343");
+      const arm = side * 9;
+      const reach = side > 0 && eating ? Math.round(lift * 5) : 0;
+      box(arm - 2, top + 8, 5, 6, shirt);
+      box(arm - 2, top + 4 + reach, 5, 5, skin);
+      if (side > 0 && eating) {
+        r(arm, top + reach, 2, 5, "#d6eeee");
+        box(arm - 1, top - 1 + reach, 4, 3, gold);
+      }
+    }
+    box(-7, top + 9, 15, -top - 10, shirt);
+    r(-6, -4, 13, 2, "#531c3844");
+    r(-5, top + 11, 10, 1, "#ffffff66");
+    box(-9, top + 5, 19, 5, skin);
+    box(-7, top, 15, 11, hair);
+    box(-8, top + 2, 17, 7, hair);
+    r(-6, top + 2, 10, 2, light);
+    r(-4, top + 1, 7, 1, light);
+    r(-5, top + 8, 11, 2, "#38192d44");
+    if (kind) guestStyle(0, top, kind, seat, "back");
+    else if (k % 2) {
+      box(-7, top - 1, 15, 5, shirt);
+      r(-2, top + 2, 5, 2, cream);
+    }
+    if (kind === "business") briefcase(-12, -2);
+    if (reading) {
+      box(-15, -22, 8, 11, pine);
+      r(-13, -20, 4, 1, cream);
+      r(-13, -17, 4, 1, gold);
+    }
+    if (photo) {
+      camera(12, -16 - Math.round(5 * Math.sin((elapsed * Math.PI) / 1.5)));
+      if (elapsed > 0.65 && elapsed < 0.92) {
+        r(13, -26, 7, 1, cream);
+        r(16, -29, 1, 7, cream);
+      }
+    }
+    c.restore();
+    return;
+  }
   if (right) c.scale(-1, 1);
   // Bent knees and a short seated torso. The feet stay planted.
   box(-4, -5, 12, 6, "#483348");
@@ -1147,7 +1221,7 @@ function seatedGuest(t: Table, seat: number, time: number) {
   r(hx + 4, head + (closed ? 6 : 5), 2, closed ? 1 : 2, ink);
   r(hx + 2, head + 7, 2, 1, "#e77b64");
   r(hx + 5, head + 8, 2, mouth ? 2 : 1, mouth ? ink : "#a14c40");
-  if (kind) guestStyle(hx, head, kind, seat, true);
+  if (kind) guestStyle(hx, head, kind, seat, "profile");
   else if (k % 2) {
     box(hx - 6, head - 1, 12, 5, shirt);
     box(hx - 8, head + 2, 17, 3, shirt);
@@ -1221,13 +1295,13 @@ function seatedGuest(t: Table, seat: number, time: number) {
   c.restore();
 }
 
-export function table(t: Table, time: number, venue = 1) {
+export function table(t: Table, time: number, venue = 1, standing = false) {
   const { x, y, capacity: n, party, phase } = t;
   // Between courses the party stays at the table while dishes are cleared.
   const clearing = phase === "Clear" || phase === "Clearing";
   const seated = party && phase !== "Walking" && (!clearing || !!t.dish);
   const w = n <= 2 ? 52 : 68;
-  if (venue !== 0) {
+  if (n !== 1) {
     const { wood, cloth, shine, trim } = finishes[venue];
     oval(x, y + 11, w + 25, 14, "#71323855");
     for (let i = 0; i < n; i++) {
@@ -1272,7 +1346,11 @@ export function table(t: Table, time: number, venue = 1) {
     }
   }
   // Dishes arrive with the food. Clearing lifts the stack off a bare runner.
-  if (party && ["Eating", "Pay", "Paying", "Clear"].includes(phase))
+  if (
+    (venue !== tacoTruck || phase === "Eating") &&
+    party &&
+    ["Eating", "Pay", "Paying", "Clear"].includes(phase)
+  )
     for (let i = 0; i < party.size; i++) {
       const a = n === 1 ? x : x + (i % 2 ? 1 : -1) * (w / 2 - 9),
         b = y + (n <= 2 ? -2 : i < 2 ? -7 : 8);
@@ -1282,7 +1360,7 @@ export function table(t: Table, time: number, venue = 1) {
       oval(a, b - 3, 6, 4, cream);
     }
   if (seated) {
-    for (let i = 0; i < party.size; i++) seatedGuest(t, i, time);
+    for (let i = 0; i < party.size; i++) seatedGuest(t, i, time, standing);
   }
 }
 
@@ -1293,6 +1371,84 @@ export function serviceIcon(x: number, y: number, kind: ServiceIcon) {
   const white = "#fffbea",
     blue = "#86bdc3";
   switch (kind) {
+    case "Pancakes":
+      oval(x, y + 1, 18, 6, cream);
+      for (let j = 0; j < 3; j++) {
+        oval(x, y - 1 - j * 2, 15, 6, "#a34a24");
+        oval(x, y - 2 - j * 2, 15, 5, "#f1a94a");
+      }
+      r(x - 5, y - 4, 9, 2, "#b65223");
+      r(x + 2, y - 3, 2, 5, "#b65223");
+      r(x - 2, y - 6, 5, 3, "#fff285");
+      break;
+    case "Eggs":
+      oval(x - 2, y - 5, 13, 11, white);
+      oval(x + 4, y - 3, 9, 9, cream);
+      oval(x - 2, y - 3, 7, 7, "#ff9b18");
+      r(x - 3, y - 2, 3, 2, gold);
+      break;
+    case "Toast":
+      box(x - 6, y - 4, 12, 11, "#de7c38");
+      oval(x, y - 7, 16, 7, "#de7c38");
+      r(x - 4, y - 4, 8, 9, cream);
+      r(x - 3, y - 2, 6, 5, "#d53e49");
+      break;
+    case "Waffle":
+      box(x - 7, y - 6, 14, 13, "#ffbd48");
+      for (let j = -4; j <= 4; j += 4)
+        for (let i = -4; i <= 4; i += 4)
+          r(x + i - 1, y + j - 1, 2, 2, "#ad5226");
+      break;
+    case "Bacon":
+      for (let i = -6; i < 6; i++)
+        for (const j of [-5, 1]) {
+          const v = y + j + Math.round(Math.sin(i));
+          r(x + i, v, 1, 4, "#e04436");
+          r(x + i, v + 1, 1, 1, cream);
+        }
+      break;
+    case "Taco":
+      oval(x, y - 5, 17, 11, "#74b942");
+      r(x - 7, y - 4, 13, 4, "#ec4e32");
+      oval(x, y - 2, 16, 10, gold);
+      r(x - 8, y + 3, 16, 3, "#d47927");
+      break;
+    case "Bowl":
+      oval(x, y - 5, 16, 9, "#90ba4c");
+      r(x - 4, y - 6, 7, 3, cream);
+      r(x + 1, y - 5, 5, 3, "#dc402a");
+      box(x - 8, y - 1, 16, 6, "#3accce");
+      r(x - 5, y + 5, 10, 2, pine);
+      break;
+    case "Lime":
+      box(x - 5, y - 6, 11, 13, "#95da41");
+      r(x - 6, y - 5, 13, 2, cream);
+      r(x + 2, y - 9, 2, 6, "#da3640");
+      oval(x - 5, y - 8, 6, 6, "#f0fc80");
+      break;
+    case "Nachos":
+      for (const dx of [-5, 4, 0])
+        for (let a = 0; a < 8; a++)
+          r(
+            x + dx - Math.floor(a / 2),
+            y - 6 + a + (dx ? 0 : 4),
+            a + 1,
+            1,
+            dx ? gold : "#ef7232",
+          );
+      break;
+    case "Wrap":
+      box(x - 5, y - 6, 11, 14, cream);
+      r(x - 4, y - 6, 8, 3, "#6dae49");
+      r(x, y - 6, 4, 3, "#da4322");
+      r(x - 4, y, 9, 6, "#d04035");
+      break;
+    case "Berries":
+      oval(x, y - 4, 16, 10, "#6dc8cf");
+      for (const i of [-5, 0, 5])
+        oval(x + i, y - 5, 6, 6, i ? "#e63750" : "#774a98");
+      r(x - 3, y - 7, 5, 2, "#95c955");
+      break;
     case "Ticket":
       box(x - 5, y - 6, 10, 13, white);
       r(x - 3, y - 4, 6, 2, "#e45136");

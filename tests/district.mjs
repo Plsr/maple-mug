@@ -2,7 +2,7 @@ import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { fresh, encode, saveKey } from "../src/save.ts";
 import { Game } from "../src/game.ts";
-import { venues, completeShift, visitVenue } from "../src/career.ts";
+import { venues, mainRoute, completeShift, visitVenue } from "../src/career.ts";
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
 const errors = [];
@@ -47,7 +47,7 @@ async function tap(x, y) {
 }
 function portfolio() {
   const s = fresh(3);
-  for (const [i, v] of venues.entries()) {
+  for (const [i, v] of mainRoute.entries()) {
     visitVenue(s.career, i);
     s.career.tables = i === 0 ? 6 : 4;
     for (const [level, shift] of v.shifts.entries())
