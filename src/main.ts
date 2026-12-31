@@ -1188,7 +1188,7 @@ function counters(planned: Game) {
         station === "Coffee" &&
           planned.readyCups > 0 &&
           !!planned.free &&
-          !planned.has("Coffee"),
+          typeof planned.plan("Coffee") !== "string",
         station === "Coffee" ? 62 : 54,
       );
       if (refilling)

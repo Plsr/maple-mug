@@ -112,7 +112,7 @@ Open **Equipment** for shoes and trays that travel with you. Open **Upgrades** f
 | Card reader | 0.75s payment | 0.5s | 0.25s | 30 / 35 / 110 |
 | Stove | 20% shorter cook time | 2 simultaneous dishes | 3 simultaneous dishes | 85 / 145 / 260 |
 | Dishwasher | 40% faster clearing | Skip the sink trip | Automatic collection and washing | 55 / 125 / 275 |
-| Coffee machine | 20s brew | 15s brew | Store 2 cups, 15s each | 60 / 95 / 160 |
+| Coffee machine | 20s brew | 15s brew | Store and carry 2 cups, 15s each | 60 / 95 / 160 |
 
 All counters charge half price rounded up for machines. Penny’s has no coffee station. Sunny Side includes a tier-one coffee machine. Larger trays show icons with a T on tickets. Tap an item to select it. See the [Shift 10 playtest](docs/equipment/balance.md) for setups, prices and results.
 
