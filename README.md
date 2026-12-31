@@ -10,7 +10,7 @@ New players start with a [guided order](docs/learn/first.png) at Penny’s. Foll
 
 Open **?** during service or in the shop to read the [field guide](docs/learn/guide.png). It explains service, the tray, routes, guest behavior, reviews, upgrades, restoration, table service and career goals. Service pauses while you read. **Skip tips** or **Turn tips off** disables the walkthrough and section introductions. Turn tips back on in the guide. Older saves start with tips off.
 
-The [shop](docs/learn/shop.png) shows all three tabs from the first visit. Use **Upgrades** to expand seating and improve the room, **Projects** to restore it and **[Equipment](docs/learn/equipment.png)** to speed up service. **Furnish** opens the decorating view. With tips on, each section gets a [short introduction](docs/learn/projects.png) on first visit. Tap **Got it** to dismiss it for the rest of that career, even across reloads.
+The [shop](docs/learn/shop.png) shows all three tabs from the first visit. Use **Upgrades** to expand seating, improve the room and install machines, **Projects** to restore it and **[Equipment](docs/learn/equipment.png)** for shoes and trays that travel with you. **Furnish** opens the decorating view. With tips on, each section gets a [short introduction](docs/learn/projects.png) on first visit. Tap **Got it** to dismiss it for the rest of that career, even across reloads.
 
 ## Restaurant row
 
@@ -47,7 +47,7 @@ In a preview build, open `?demo=finishes`, `?demo=finishes-cafe`, `?demo=finishe
 
 Shifts 5, 7, 9 and 10 require one, two, three and four completed repairs respectively. Each repair adds six coins to every future win here, including replays. All four repairs earn 24 extra coins per win. With all four finishes, that rises to 32.
 
-Finish a restaurant’s last shift to unlock the next purchase. Coins travel with you. Each restaurant starts worn and keeps its own tables, equipment, repairs, furnishings and results. Visit an earlier restaurant to earn more coins. Replays always pay on a win.
+Finish a restaurant’s last shift to unlock the next purchase. Coins travel with you. Each restaurant starts worn and keeps its own tables, machines, repairs, furnishings and results. Visit an earlier restaurant to earn more coins. Replays always pay on a win.
 
 For multiple courses, tap **Next course** to clear plates while the guests stay seated. The small counter beside the patience bar shows the course. Take the next order and take payment only after the final course.
 
@@ -75,9 +75,9 @@ Every party counts once. A walkout or a party turned away from a full line gives
 
 The rating averages all reviews from that restaurant’s last five finished shifts, including losses, replays and Grand Tour legs. Abandoning a shift discards its pending reviews. Reputation is separate from the three shift stars and leaves tips, payouts and unlocks unchanged.
 
-## Equipment
+## Equipment and restaurant upgrades
 
-Open the **Equipment** tab between shifts or **Equipment** after a loss. Each purchase adds one tier. Green blocks show installed tiers and each row describes the next benefit. All tiers are optional and available as soon as you have the coins.
+Open **Equipment** for shoes and trays that travel with you. Open **Upgrades** for the card reader, stove, dishwasher and coffee machine. Those machines stay in the restaurant where you buy them. Each purchase adds one tier. Green blocks show installed tiers and each row describes the next benefit. All tiers are optional and available as soon as you have the coins.
 
 | Upgrade | Tier 1 | Tier 2 | Tier 3 | Prices per tier |
 | --- | --- | --- | --- | --- |
@@ -88,7 +88,7 @@ Open the **Equipment** tab between shifts or **Equipment** after a loss. Each pu
 | Dishwasher | 40% faster clearing | Skip the sink trip | Automatic collection and washing | 55 / 125 / 275 |
 | Coffee machine | 20s brew | 15s brew | Store 2 cups, 15s each | 60 / 95 / 160 |
 
-Shoes and trays travel with you. Other equipment stays at the restaurant. Penny’s charges half price rounded up for its local equipment and has no coffee station. Larger trays show icons with a T on tickets. Tap an item to select it. See the [Shift 10 playtest](docs/equipment/balance.md) for setups, prices and results.
+Penny’s charges half price rounded up for its machines and has no coffee station. Larger trays show icons with a T on tickets. Tap an item to select it. See the [Shift 10 playtest](docs/equipment/balance.md) for setups, prices and results.
 
 ## Maple & Mug café
 

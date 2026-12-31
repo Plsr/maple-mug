@@ -211,7 +211,7 @@ try {
   await see("Café upgrades");
   assert.equal((await progress()).career.coins, earned);
   await see("Shift 2 needs 2 tables • You have 1");
-  await tap(343, 152);
+  await tap(343, 240);
   await see("Requires 2 tables");
   await tap(300, 75);
   assert.equal((await progress()).run, null);

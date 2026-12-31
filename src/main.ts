@@ -1,6 +1,6 @@
 import { briefings, firstOrder, needsIntro, type Section } from "./lessons.ts";
 import { coach, handbook, sectionIntro } from "./handbook.ts";
-import { equipmentShop } from "./equipment.ts";
+import { equipmentShop, gearRowHeight } from "./equipment.ts";
 import { recordReviews } from "./reviews.ts";
 import { reviewBoard } from "./reviewBoard.ts";
 import { guestGuide } from "./guestGuide.ts";
@@ -31,6 +31,7 @@ import {
   buyProject,
   type RoomProject,
   requiredRepairs,
+  gearOffers,
   offers,
   purchase,
   nextLevel,
@@ -1936,7 +1937,19 @@ function shiftPicker() {
 }
 function shop() {
   const renovating = shopTab === "Projects";
-  const footer = shopTab === "Upgrades" ? 142 : 222;
+  const items = renovating
+    ? roomProjects(career)
+    : shopTab === "Equipment"
+      ? []
+      : offers(career).filter((item) => !repairs.some((r) => r.id === item.id));
+  const gear = renovating
+    ? []
+    : gearOffers(career).filter(
+        (item) => item.portable === (shopTab === "Equipment"),
+      );
+  const rowHeight = renovating ? 30 : 27;
+  const gearTop = 80 + items.length * rowHeight;
+  const footer = renovating ? 222 : gearTop + gear.length * gearRowHeight + 4;
   const { shifts } = current();
   panel(49, 10, 382, footer + 26);
   panel(55, 16, 370, 38, pine, "#14383a");
@@ -2015,15 +2028,16 @@ function shop() {
     shopTab === "Equipment",
   );
   button(9, 15, 32, "?", () => openGuide(renovating ? 4 : 3));
-  if (shopTab === "Equipment")
-    equipmentShop(career, button, () => (backgroundDirty = true));
-  const items = renovating
-    ? roomProjects(career)
-    : shopTab === "Equipment"
-      ? []
-      : offers(career).filter((item) => !repairs.some((r) => r.id === item.id));
+  if (gear.length)
+    equipmentShop(
+      career,
+      gear,
+      gearTop,
+      button,
+      () => (backgroundDirty = true),
+    );
   items.forEach((item, i) => {
-    const y = 80 + i * (renovating ? 30 : 27);
+    const y = 80 + i * rowHeight;
     box(
       62,
       y,

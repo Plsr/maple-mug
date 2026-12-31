@@ -104,6 +104,8 @@ try {
   await tap(240, 206);
   await see("Buy  35");
   await see("Neon trim");
+  await see("Card reader");
+  await see("Dishwasher");
   await see("Equipment");
   await see("Projects 0/8");
   await see("Furnish");
@@ -118,7 +120,7 @@ try {
   assert.deepEqual((await read()).seenSections, ["Counter"]);
   await tap(362, 92);
   await see("Start shift 2");
-  await tap(362, 152);
+  await tap(362, 217);
   await see("Two stools");
   await page.goto(url + "?demo=learn&after=3");
   await see("Projects 0/8");
@@ -142,7 +144,7 @@ try {
   await see("Scoring");
   await page.goto(url + "?demo=learn&after=5");
   await see("Furnish");
-  await tap(195, 152);
+  await tap(195, 217);
   await see("Make it yours");
   await shot("furnish");
   await tap(240, 206);

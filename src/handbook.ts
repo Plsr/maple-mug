@@ -1,3 +1,4 @@
+import { gearIcon } from "./equipment.ts";
 import {
   box,
   cream,
@@ -65,7 +66,7 @@ const introductions: Record<Section, [string, string, string]> = {
   Equipment: [
     "Speed up service",
     "Buy faster shoes or a bigger tray to use in every restaurant.",
-    "Machines stay here. Try a card reader for quicker payments.",
+    "Find machines for this restaurant under Upgrades.",
   ],
   Furnish: [
     "Make it yours",
@@ -95,9 +96,8 @@ function sectionArt(section: Section) {
     }
     coin(266, 101);
   } else if (section === "Equipment") {
-    serviceIcon(215, 94, "Ticket");
-    serviceIcon(240, 94, "Pot");
-    serviceIcon(265, 94, "Dishes");
+    gearIcon("shoes", 224, 94);
+    gearIcon("tray", 256, 94);
   } else {
     plant(219, 108, 1);
     plant(240, 106, 2);
@@ -216,13 +216,13 @@ const topics: [string, Row[]][] = [
         "Pot",
         "Buy equipment",
         "Shoes speed up walking. Trays hold extra items.",
-        "Both follow you. Other equipment stays here.",
+        "Both travel with you to every restaurant.",
       ],
       [
         "Dishes",
         "Speed up service",
-        "Readers shorten payment. Stoves cook more at",
-        "once. Dishwashers can even collect plates.",
+        "In Upgrades, buy a card reader for faster payment",
+        "or a stove to cook more dishes at once.",
       ],
     ],
   ],

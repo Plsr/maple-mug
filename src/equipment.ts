@@ -1,7 +1,12 @@
 import { box, cream, gold, ink, pine, r, serviceIcon, text } from "./art.ts";
-import { gearOffers, upgrade, type GearId, type Career } from "./career.ts";
+import {
+  type gearOffers,
+  upgrade,
+  type GearId,
+  type Career,
+} from "./career.ts";
 
-function icon(id: GearId, x: number, y: number) {
+export function gearIcon(id: GearId, x: number, y: number) {
   box(x - 11, y - 11, 22, 22, pine);
   switch (id) {
     case "shoes":
@@ -29,8 +34,11 @@ function icon(id: GearId, x: number, y: number) {
       );
   }
 }
+export const gearRowHeight = 23;
 export function equipmentShop(
   c: Career,
+  rows: ReturnType<typeof gearOffers>,
+  top: number,
   button: (
     x: number,
     y: number,
@@ -41,9 +49,8 @@ export function equipmentShop(
   ) => void,
   changed: () => void,
 ) {
-  const rows = gearOffers(c);
   rows.forEach(({ id, name, portable, level, effects, cost, available }, i) => {
-    const y = 79 + i * 23;
+    const y = top + i * gearRowHeight;
     const max = level === 3;
     box(
       62,
@@ -53,7 +60,7 @@ export function equipmentShop(
       max ? "#dce8b3" : portable ? "#c5e3dd" : "#ffdc9b",
       "#bc8052",
     );
-    icon(id, 74, y + 11);
+    gearIcon(id, 74, y + 11);
     text(name, 90, y + 7, 14, ink, "left");
     text(portable ? "All venues" : "Here only", 90, y + 17, 10, pine, "left");
     for (let j = 0; j < 3; j++) {
@@ -86,6 +93,4 @@ export function equipmentShop(
       text("Need " + (cost - c.coins) + " more", 375, y + 17, 11, "#883d35");
     }
   });
-  if (rows.length === 5)
-    text("Penny's counter has no coffee station.", 240, 206, 12, pine);
 }
