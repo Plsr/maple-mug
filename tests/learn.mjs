@@ -108,13 +108,17 @@ try {
   await see("Projects 0/8");
   await see("Furnish");
   assert.equal(await page.evaluate(() => window.drawn.has("All tools")), false);
+  assert.equal(
+    await page.evaluate(() => window.drawn.has("Current service")),
+    false,
+  );
   await shot("shop");
   await page.reload();
   await see("Buy  35");
   assert.deepEqual((await read()).seenSections, ["Counter"]);
   await tap(362, 92);
   await see("Start shift 2");
-  await tap(362, 232);
+  await tap(362, 152);
   await see("Two stools");
   await page.goto(url + "?demo=learn&after=3");
   await see("Projects 0/8");
@@ -138,7 +142,7 @@ try {
   await see("Scoring");
   await page.goto(url + "?demo=learn&after=5");
   await see("Furnish");
-  await tap(195, 232);
+  await tap(195, 152);
   await see("Make it yours");
   await shot("furnish");
   await tap(240, 206);

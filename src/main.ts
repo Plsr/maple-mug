@@ -1936,9 +1936,9 @@ function shiftPicker() {
 }
 function shop() {
   const renovating = shopTab === "Projects";
-  const footer = 222;
+  const footer = shopTab === "Upgrades" ? 142 : 222;
   const { shifts } = current();
-  panel(49, 10, 382, 248);
+  panel(49, 10, 382, footer + 26);
   panel(55, 16, 370, 38, pine, "#14383a");
   if (receipt) {
     text(
@@ -2126,47 +2126,6 @@ function shop() {
     designing = true;
     choice = undefined;
   };
-  if (shopTab === "Upgrades") {
-    box(62, 135, 356, 78, "#c5e3dd", "#639986");
-    text("Current service", 74, 149, 17, pine, "left");
-    text(
-      career.tray +
-        2 +
-        " tray slots   •   " +
-        (career.shoes ? "+" + career.shoes * 10 + "% speed" : "Normal speed"),
-      74,
-      166,
-      12,
-      ink,
-      "left",
-    );
-    text(
-      "Payment " +
-        (1 - career.reader * 0.25) +
-        "s   •   " +
-        (career.stove || 1) +
-        " cooking " +
-        (career.stove > 1 ? "slots" : "slot"),
-      74,
-      180,
-      12,
-      ink,
-      "left",
-    );
-    text(
-      [
-        "Clear plates and take them to the sink",
-        "Faster cleanup • 40% less time",
-        "Clear plates without a sink trip",
-        "Automatic collection and washing",
-      ][career.washer],
-      74,
-      199,
-      12,
-      pine,
-      "left",
-    );
-  }
   if (renovating) {
     const label =
       completed +
@@ -2181,7 +2140,7 @@ function shop() {
   const next = nextLevel(career);
   button(63, footer, 91, "Town map", () => showMap());
   button(158, footer, 72, "Furnish", furnishRoom, true);
-  if (storage.problem) text(storage.problem, 240, 249, 11, "#a1332d");
+  if (storage.problem) text(storage.problem, 240, footer + 27, 11, "#a1332d");
   const locked = !canStartShift(career, next);
   if (locked) {
     button(

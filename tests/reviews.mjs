@@ -71,7 +71,7 @@ async function checkout(won = true) {
   }
   await see("Upgrades");
   await shot("shop");
-  await tap(107, 232);
+  await tap(107, 152);
   await see("Reputation 3.3/5");
   await shot("map");
 }

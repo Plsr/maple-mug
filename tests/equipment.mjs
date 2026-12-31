@@ -65,14 +65,14 @@ try {
   await tap(104, 65);
   await see("Start shift 10");
   await shot("shop");
-  await tap(360, 231);
+  await tap(360, 152);
   await see("SHIFT 10 / 10");
   assert.equal(await read(), null);
   await page.goto(url + "?demo=gear&venue=penny&kit=full");
   await see("Penny's counter has no coffee station.");
   await tap(104, 65);
   await see("Start shift 10");
-  await tap(360, 231);
+  await tap(360, 152);
   await see("Take order");
   await tap(138, 135);
   await see("Kitchen • Send tickets");
