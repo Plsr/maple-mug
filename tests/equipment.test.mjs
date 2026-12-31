@@ -184,3 +184,26 @@ test("automatic collection continues a birthday meal before clearing the table",
   assert.equal(g.served, 0);
   assert.equal(g.hands.length, 0);
 });
+
+test("upgrading coffee speeds brewing and lets two cups travel separately", () => {
+  const s = seated({ coffee: 1, coins: 255, tray: 1 });
+  const g = s.game;
+  assert.equal(g.brewSeconds, 20);
+  assert.ok(upgrade(s.career, "coffee"));
+  assert.equal(g.brewSeconds, 15);
+  assert.ok(upgrade(s.career, "coffee"));
+  g.interact("Coffee");
+  g.interact("Coffee");
+  assert.equal(g.readyCups, 0);
+  assert.equal(g.hands.length, 2);
+  const resumed = decode(encode(s)).game;
+  resumed.update(15 * resumed.pace);
+  assert.equal(resumed.readyCups, 1);
+  resumed.interact("Coffee");
+  assert.equal(resumed.readyCups, 1);
+  resumed.interact(0);
+  assert.equal(resumed.hands.length, 1);
+  assert.ok(resumed.has("Coffee"));
+  resumed.interact(0);
+  assert.equal(resumed.hands.length, 0);
+});
