@@ -58,54 +58,11 @@ export function shopStage(c: Career, guided: boolean, expanded: boolean) {
     ? c.completed
     : 6;
 }
-export function shopLesson(c: Career) {
-  switch (c.completed) {
-    case 0:
-      return [
-        "First orders",
-        "Win a shift to earn coins. You can try again for free.",
-        "Tap Start shift 1 to meet your first guest.",
-      ];
-    case 1:
-      return c.tables === 1
-        ? [
-            "Make room for two",
-            "Buy stool 2 above. It extends your counter for Shift 2.",
-            "Short on coins? Replay Shift 1 to earn more.",
-          ]
-        : [
-            "Your counter is longer!",
-            "Two guests can eat at once. Each stool has its own number.",
-            "Tap Start shift 2 to try it out.",
-          ];
-    case 2:
-      return [
-        "Read your first reviews",
-        "Tap Reviews above to see what your guests noticed.",
-        "Each card has a tip. Recent shifts shape your rating.",
-      ];
-    case 3:
-      return [
-        "Give Penny’s some care",
-        "Open Projects. Each repair adds 6 coins to every win.",
-        c.tables >= 3
-          ? "You need one repair for Shift 5. Finishes are optional."
-          : "Save for stool 3 first. You need a repair for Shift 5.",
-      ];
-    case 4:
-      return [
-        "Make service faster",
-        "Open Equipment to speed up payments or carry more.",
-        "Shoes and trays travel with you. Machines stay here.",
-      ];
-    default:
-      return [
-        "Make it yours",
-        "Tap Furnish to place decorations or move them around.",
-        "A nicer room helps reviews and earns influencer tips.",
-      ];
-  }
+export type Section = (typeof tools)[number];
+export function needsIntro(section: Section, guided: boolean, seen: Section[]) {
+  return guided && !seen.includes(section);
 }
+
 export const briefings = [
   ["Counter service", "Guests walk to a free stool."],
   ["Two stools", "Tap a tray dish to select it."],

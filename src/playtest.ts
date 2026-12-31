@@ -1,3 +1,4 @@
+import { tools } from "./lessons.ts";
 import { paidReview, walkout } from "./reviews.ts";
 import { fresh } from "./save.ts";
 import { roomProjects, venues, visitVenue, completeShift } from "./career.ts";
@@ -23,6 +24,7 @@ export function playtest(name: string | null, query = new URLSearchParams()) {
       ];
       s.game = new Game(count, s.career);
       s.shopping = true;
+      s.seenSections = tools.slice(0, count - 1);
     }
     return s;
   }

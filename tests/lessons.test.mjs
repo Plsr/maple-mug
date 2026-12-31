@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { fresh, encode, decode } from "../src/save.ts";
-import { firstOrder, shopStage, shopLesson } from "../src/lessons.ts";
+import { firstOrder, shopStage, needsIntro, tools } from "../src/lessons.ts";
 import { playtest } from "../src/playtest.ts";
 import { purchase, canStartShift, upgrade } from "../src/career.ts";
 
@@ -60,16 +60,30 @@ test("guided shop follows wins with an immediate override and leaves pricing alo
     assert.equal(shopStage(c, true, false), i);
     assert.equal(shopStage(c, false, false), 6);
     assert.equal(shopStage(c, true, true), 6);
-    if (i < 6) assert.equal(shopLesson(c).length, 3);
     assert.equal(decode(encode(s)).guided, true);
   }
   const { career: c } = playtest("learn", new URLSearchParams("after=1"));
   assert.equal(canStartShift(c, 1), false);
   assert.ok(purchase(c, "tables"));
   assert.equal(canStartShift(c, 1), true);
-  assert.equal(shopLesson(c)[0], "Your counter is longer!");
   c.coins = 100;
   assert.ok(upgrade(c, "shoes"));
   assert.equal(c.coins, 25);
   assert.equal(shopStage(fresh(1).career, true, false), 6);
+});
+test("section intros are optional, independent and remembered by each save", () => {
+  const s = fresh(0, true);
+  for (const section of tools) {
+    assert.equal(needsIntro(section, false, s.seenSections), false);
+    assert.equal(needsIntro(section, true, s.seenSections), true);
+    s.seenSections.push(section);
+    assert.equal(
+      needsIntro(section, true, decode(encode(s)).seenSections),
+      false,
+    );
+  }
+  const raw = JSON.parse(encode(s));
+  delete raw.seenSections;
+  assert.deepEqual(decode(JSON.stringify(raw)).seenSections, []);
+  assert.deepEqual(fresh(0, true).seenSections, []);
 });

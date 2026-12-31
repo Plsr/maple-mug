@@ -1,3 +1,4 @@
+import { tools, type Section } from "./lessons.ts";
 import { comments, historyLimit } from "./reviews.ts";
 import { z } from "zod";
 import {
@@ -187,6 +188,7 @@ const schema = z.object({
   career: careerSchemaCurrent,
   shopping: z.boolean().optional(),
   guided: z.boolean().default(false),
+  seenSections: z.array(z.enum(tools)).max(tools.length).default([]),
   tour: z.object({ leg: venueIndex, score: count }).nullable().optional(),
   receipt: z
     .object({
@@ -211,6 +213,7 @@ export type Session = {
   receipt: Receipt;
   shopping?: boolean;
   guided: boolean;
+  seenSections: Section[];
   tour?: { leg: number; score: number } | null;
   music: boolean;
   muted: boolean;
@@ -222,6 +225,7 @@ export function fresh(venue = 0, guided = false): Session {
   return {
     career,
     guided,
+    seenSections: [],
     receipt: null,
     music: true,
     muted: false,
@@ -235,6 +239,7 @@ export function encode(s: Session) {
   return JSON.stringify({
     version,
     guided: s.guided,
+    seenSections: s.seenSections,
     shopping,
     tour: s.tour ?? null,
     career: s.career,
@@ -462,6 +467,7 @@ export function decode(raw: string): Session {
     career,
     receipt,
     guided,
+    seenSections,
     shopping,
     tour,
     music,
@@ -547,6 +553,7 @@ export function decode(raw: string): Session {
   return {
     career,
     guided,
+    seenSections,
     receipt,
     shopping,
     tour,

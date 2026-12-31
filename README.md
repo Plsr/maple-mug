@@ -8,9 +8,9 @@ A pixel-art restaurant career with 40 shifts for landscape browsers. See the [ga
 
 New players start with a [guided order](docs/learn/first.png) at Penny’s. Follow the gold corners from the first stool to the kitchen and back, then collect payment, clear the stool and drop the plates at the sink. The clock and patience wait for your tap during these seven decisions. Walking, cooking, eating and queued actions continue normally. After that first order, the rest of the shift runs in real time.
 
-Open **?** during service or **Guide** in the guided shop to read the [field guide](docs/learn/guide.png). It explains service, the tray, routes, guest behavior, reviews, upgrades, restoration, table service and career goals. Service pauses while you read. **Skip tips** or **Turn tips off** returns to the full interface. Turn tips back on in the guide. Older saves start with tips off.
+Open **?** during service or in the shop to read the [field guide](docs/learn/guide.png). It explains service, the tray, routes, guest behavior, reviews, upgrades, restoration, table service and career goals. Service pauses while you read. **Skip tips** or **Turn tips off** returns to the full interface. Turn tips back on in the guide. Older saves start with tips off.
 
-The [guided shop](docs/learn/shop.png) introduces one area after each of the first five wins at Penny’s. First extend the counter, then read reviews, choose repair projects, upgrade equipment and furnish the room. **All tools** opens the full shop early for that visit. The full shop appears automatically after Shift 6. Prices, replay rules and shift requirements stay the same.
+The [guided shop](docs/learn/shop.png) introduces one area after each of the first five wins at Penny’s. First extend the counter, then read reviews, choose repair projects, upgrade equipment and furnish the room. Each area gets a [short introduction](docs/learn/projects.png) on your first visit. Tap **Got it** to dismiss it for the rest of that career, even across reloads. **All tools** opens the full shop early for that visit. The full shop appears automatically after Shift 6. Prices, replay rules and shift requirements stay the same.
 
 ## Restaurant row
 

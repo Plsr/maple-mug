@@ -7,10 +7,13 @@ import {
   pine,
   r,
   serviceIcon,
+  plant,
+  coin,
   text,
   type ServiceIcon,
 } from "./art.ts";
-import { steps, tools, shopLesson } from "./lessons.ts";
+import { steps, type Section } from "./lessons.ts";
+import { star } from "./district.ts";
 import type { Career } from "./career.ts";
 
 type Button = (
@@ -43,36 +46,90 @@ export function coach(
   text(steps[step][1], 57, 233, 12, cream, "left");
   button(382, 215, 74, "Skip tips", skip);
 }
-export function shopCard(
+const introductions: Record<Section, [string, string, string]> = {
+  Counter: [
+    "Make room for two",
+    "A longer counter lets you serve more guests at once.",
+    "Buy stool 2 to open Shift 2. Replay Shift 1 for more coins.",
+  ],
+  Reviews: [
+    "Hear from your guests",
+    "Each review explains a guest’s rating and offers a tip.",
+    "Your last five finished shifts shape this restaurant’s reputation.",
+  ],
+  Projects: [
+    "Restore your restaurant",
+    "Each repair adds 6 coins to every win here.",
+    "Preview a project before buying. Its optional finish adds 2 more.",
+  ],
+  Equipment: [
+    "Speed up service",
+    "Buy faster shoes or a bigger tray to use in every restaurant.",
+    "Machines stay here. Try a card reader for quicker payments.",
+  ],
+  Furnish: [
+    "Make it yours",
+    "Choose a decoration, then tap a + to place it in the room.",
+    "Tap a placed item to move it or sell it for a full refund.",
+  ],
+};
+
+function sectionArt(section: Section) {
+  if (section === "Reviews") {
+    for (let i = 0; i < 5; i++) star(208 + i * 16, 94, i < 4);
+  } else if (section === "Counter") {
+    box(204, 83, 72, 10, "#c66340", ink);
+    r(205, 83, 70, 3, gold);
+    for (const x of [221, 259]) {
+      box(x - 3, 94, 6, 13, "#abc9bf", ink);
+      box(x - 9, 105, 18, 3, "#abc9bf", ink);
+      box(x - 11, 93, 22, 8, "#f28162", ink);
+      r(x - 9, 94, 18, 2, cream);
+    }
+  } else if (section === "Projects") {
+    box(219, 78, 42, 30, "#a15338", ink);
+    for (const x of [222, 241]) {
+      box(x, 81, 17, 24, "#94d4db", ink);
+      r(x + 2, 83, 4, 19, cream);
+      r(x, 92, 17, 2, ink);
+    }
+    coin(266, 101);
+  } else if (section === "Equipment") {
+    serviceIcon(215, 94, "Ticket");
+    serviceIcon(240, 94, "Pot");
+    serviceIcon(265, 94, "Dishes");
+  } else {
+    plant(219, 108, 1);
+    plant(240, 106, 2);
+    plant(261, 108, 1);
+  }
+}
+
+export function sectionIntro(
+  section: Section,
   c: Career,
   button: Button,
-  expand: () => void,
-  openGear: () => void,
-  openGuide: () => void,
+  close: () => void,
 ) {
-  const [title, line1, line2] = shopLesson(c);
-  box(62, 109, 356, 106, "#c5e3dd", "#639986");
-  text(title, 73, 123, 17, pine, "left");
-  text(line1, 73, 140, 12, ink, "left");
-  text(line2, 73, 154, 12, ink, "left");
-  tools.forEach((name, i) => {
-    const x = 73 + i * 67,
-      shown = i < c.completed;
-    box(x, 166, 63, 5, shown ? pine : "#92b5ad");
-    text(name, x + 31, 179, 11, shown ? pine : "#625452");
-  });
-  button(73, 189, 81, "Guide", openGuide);
-  button(161, 189, 90, "All tools", expand);
-  if (c.completed >= 4) button(278, 189, 129, "Equipment", openGear, true);
-  else
-    text(
-      tools[c.completed] + " after Shift " + (c.completed + 1),
-      402,
-      199,
-      12,
-      pine,
-      "right",
-    );
+  const [title, first, second] = introductions[section];
+  const hasSeats = section === "Counter" && c.tables > 1;
+  r(0, 0, 480, 270, "#1d1326cc");
+  panel(53, 38, 374, 194, cream, "#bf8153");
+  panel(59, 44, 362, 70, pine, "#14383a");
+  text(section, 240, 60, 17, gold);
+  sectionArt(section);
+  text(hasSeats ? "More seats, more guests" : title, 240, 131, 21, pine);
+  text(first, 240, 155, 14, ink);
+  text(
+    hasSeats
+      ? "Check the next shift’s seating needs before you spend."
+      : second,
+    240,
+    173,
+    14,
+    ink,
+  );
+  button(175, 196, 130, "Got it", close, true);
 }
 
 type Row = [ServiceIcon, string, string, string];
