@@ -925,7 +925,7 @@ function sign(
 function counterSpot(t: Table, i: number, time: number, planned: Game) {
   const { x, party: p, phase } = t;
   const seconds = time / g.pace;
-  table(t, seconds, career.venue);
+  table(t, seconds, career.venue, g.takeaway && i === 0);
   if (g.takeaway && i === 0 && p && phase === "Walking") {
     person(
       x,
