@@ -62,7 +62,7 @@ try {
   await shot("walking");
   await see("Take order");
   await shot("counter");
-  await tap(400, 226);
+  await tap(400, 184);
   await see("Restaurant row");
   await shot("town");
   await tap(304, 85);

@@ -6,6 +6,26 @@ import { beginTour } from "./tour.ts";
 
 // Optional shortcuts for preview builds. Play entirely in memory, even on pagehide.
 export function playtest(name: string | null, query = new URLSearchParams()) {
+  if (name === "learn") {
+    const s = fresh(0, true);
+    const count = Number(query.get("after"));
+    if (Number.isInteger(count) && count >= 1 && count <= 6) {
+      for (let i = 0; i < count; i++) completeShift(s.career, i, 60);
+      s.career.tables = venues[0].shifts[count - 1].tables;
+      if (count >= 5) s.career.roof = true;
+      s.career.journal = [
+        {
+          level: count - 1,
+          reviews: [
+            { id: 0, stars: 4, personality: "regular", reason: "regular" },
+          ],
+        },
+      ];
+      s.game = new Game(count, s.career);
+      s.shopping = true;
+    }
+    return s;
+  }
   if (name === "gear") {
     const venue = ["penny", "cafe", "harbor", "moonrise"].indexOf(
       query.get("venue") ?? "",

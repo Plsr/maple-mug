@@ -90,7 +90,7 @@ try {
   await page.screenshot({ path: "/tmp/maple.png" });
   await tap(400, 14, true);
   await see("How to play");
-  await tap(240, 207, true);
+  await tap(411, 242, true);
   await page.waitForFunction(() => window.musicDuration > 95);
   await tap(461, 13);
   await see("Music on");

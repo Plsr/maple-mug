@@ -4,6 +4,14 @@
 
 A pixel-art restaurant career with 40 shifts for landscape browsers. See the [game design decisions](docs/game-scope.md) and [proposed restaurants and feature roadmap](docs/restaurant-roadmap.md).
 
+## Learning the game
+
+New players start with a [guided order](docs/learn/first.png) at Penny’s. Follow the gold corners from the first stool to the kitchen and back, then collect payment, clear the stool and drop the plates at the sink. The clock and patience wait for your tap during these seven decisions. Walking, cooking, eating and queued actions continue normally. After that first order, the rest of the shift runs in real time.
+
+Open **?** during service or **Guide** in the guided shop to read the [field guide](docs/learn/guide.png). It explains service, the tray, routes, guest behavior, reviews, upgrades, restoration, table service and career goals. Service pauses while you read. **Skip tips** or **Turn tips off** returns to the full interface. Turn tips back on in the guide. Older saves start with tips off.
+
+The [guided shop](docs/learn/shop.png) introduces one area after each of the first five wins at Penny’s. First extend the counter, then read reviews, choose repair projects, upgrade equipment and furnish the room. **All tools** opens the full shop early for that visit. The full shop appears automatically after Shift 6. Prices, replay rules and shift requirements stay the same.
+
 ## Restaurant row
 
 [View the town map](docs/career/town.png) · [See the finished six-stool counter](docs/career/full-counter.png) · [Compare the renovations](docs/career/venue-comparison.png)
@@ -103,6 +111,7 @@ Tap **Take payment** once when a party finishes eating. The server spends one se
 - `npm test` exercises the simulation and plays all 40 shifts with a scripted strategy.
 - `npm run build` type-checks and writes the production site to `dist/`.
 - `npm run check` uses headless Chromium against the running dev server at http://127.0.0.1:5173/. Install the browser with `npx playwright install chromium` if needed.
+- `npm run check:learn` tests first service, the guide, saved preferences and shop reveals on a dev or preview server.
 - `npm run check:guests` checks the preview guide, tap hints, birthday seating and save isolation on a dev or preview server.
 - `npm run check:career` checks the counter, town map, purchases, saved visits and tour transitions. Set `CHECK_DEMOS=1` on a dev or preview server to check the later menus and save isolation too.
 - `node tests/mobile-audio.mjs` checks music after a touch and an interruption with the dev server running. Install WebKit with `npx playwright install webkit` first.
@@ -111,7 +120,7 @@ Tap **Take payment** once when a party finishes eating. The server spends one se
 
 Vercel builds the repository root with the Vite preset, Node.js 22.x and `npm run build`, then serves `dist/`. No environment variables are required. Push to `main` for production or use a feature branch for a preview.
 
-Development and Vercel preview builds accept `?demo=gear` (try equipment before Shift 10), `?demo=coffee` (resume and bring coffee to the diners while they eat), `?demo=reviews` (read sample reviews, then finish the last checkout at Penny’s), `?demo=bonus` (tap the first stool to collect a regular’s bonus), `?demo=guests` (all eight personalities in Full House), `?demo=workshop` (buy a fourth stool), `?demo=rush` (six-stool finale), `?demo=harbor`, `?demo=moonrise` and `?demo=tour` for direct playtesting. These sessions reset on reload and leave your regular save alone. Production builds omit the shortcuts.
+Development and Vercel preview builds accept `?demo=learn` (fresh tutorial) and `?demo=learn&after=1` through `?demo=learn&after=6` (sample shops after each win), `?demo=gear` (try equipment before Shift 10), `?demo=coffee` (resume and bring coffee to the diners while they eat), `?demo=reviews` (read sample reviews, then finish the last checkout at Penny’s), `?demo=bonus` (tap the first stool to collect a regular’s bonus), `?demo=guests` (all eight personalities in Full House), `?demo=workshop` (buy a fourth stool), `?demo=rush` (six-stool finale), `?demo=harbor`, `?demo=moonrise` and `?demo=tour` for direct playtesting. These sessions reset on reload and leave your regular save alone. Production builds omit the shortcuts.
 
 To run the browser check against a deployed build, use `GAME_URL=https://maple-mug.vercel.app npm run check`.
 
