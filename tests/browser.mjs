@@ -90,7 +90,7 @@ try {
   await page.screenshot({ path: "/tmp/maple.png" });
   await tap(400, 14, true);
   await see("How to play");
-  await tap(240, 207, true);
+  await tap(411, 242, true);
   await page.waitForFunction(() => window.musicDuration > 95);
   await tap(461, 13);
   await see("Music on");
@@ -199,6 +199,8 @@ try {
       await page.waitForTimeout(3000);
     }
   }
+  await see("Scoring");
+  await tap(390, 243);
   await see("Café upgrades");
   await page.screenshot({ path: "/tmp/mm-shop.png" });
   const progress = () =>
@@ -209,7 +211,7 @@ try {
   await see("Café upgrades");
   assert.equal((await progress()).career.coins, earned);
   await see("Shift 2 needs 2 tables • You have 1");
-  await tap(343, 232);
+  await tap(343, 240);
   await see("Requires 2 tables");
   await tap(300, 75);
   assert.equal((await progress()).run, null);

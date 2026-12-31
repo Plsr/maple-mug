@@ -1,3 +1,4 @@
+import { tools, type Section } from "./lessons.ts";
 import { comments, historyLimit } from "./reviews.ts";
 import { z } from "zod";
 import {
@@ -186,6 +187,8 @@ const schema = z.object({
   version: z.literal(version),
   career: careerSchemaCurrent,
   shopping: z.boolean().optional(),
+  guided: z.boolean().default(false),
+  seenSections: z.array(z.enum(tools)).max(tools.length).default([]),
   tour: z.object({ leg: venueIndex, score: count }).nullable().optional(),
   receipt: z
     .object({
@@ -209,16 +212,20 @@ export type Session = {
   career: Career;
   receipt: Receipt;
   shopping?: boolean;
+  guided: boolean;
+  seenSections: Section[];
   tour?: { leg: number; score: number } | null;
   music: boolean;
   muted: boolean;
   game: Game;
   departures: Departures;
 };
-export function fresh(venue = 0): Session {
+export function fresh(venue = 0, guided = false): Session {
   const career = newCareer(venue);
   return {
     career,
+    guided,
+    seenSections: [],
     receipt: null,
     music: true,
     muted: false,
@@ -231,6 +238,8 @@ export function encode(s: Session) {
   const shopping = !!(s.shopping || s.receipt);
   return JSON.stringify({
     version,
+    guided: s.guided,
+    seenSections: s.seenSections,
     shopping,
     tour: s.tour ?? null,
     career: s.career,
@@ -457,6 +466,8 @@ export function decode(raw: string): Session {
   const {
     career,
     receipt,
+    guided,
+    seenSections,
     shopping,
     tour,
     music,
@@ -539,7 +550,18 @@ export function decode(raw: string): Session {
     if (active?.type === "Meal") game.selectMeal(active);
     departures.walkers = walkers;
   }
-  return { career, receipt, shopping, tour, music, muted, game, departures };
+  return {
+    career,
+    guided,
+    seenSections,
+    receipt,
+    shopping,
+    tour,
+    music,
+    muted,
+    game,
+    departures,
+  };
 }
 
 export class LocalSave {
@@ -550,14 +572,14 @@ export class LocalSave {
       raw = localStorage.getItem(saveKey);
     } catch {
       this.problem = "Storage unavailable";
-      return fresh();
+      return fresh(0, true);
     }
-    if (raw === null) return fresh();
+    if (raw === null) return fresh(0, true);
     try {
       return decode(raw);
     } catch {
       this.problem = "Incompatible save";
-      return fresh();
+      return fresh(0, true);
     }
   }
   write(s: Session) {

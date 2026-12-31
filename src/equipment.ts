@@ -1,26 +1,62 @@
+import { box, cream, gold, ink, pine, r, serviceIcon, text } from "./art.ts";
 import {
-  box,
-  coin,
-  cream,
-  gold,
-  ink,
-  panel,
-  pine,
-  r,
-  serviceIcon,
-  text,
-} from "./art.ts";
-import {
-  gearOffers,
+  type gearOffers,
   upgrade,
-  venues,
   type GearId,
+  type RepairId,
   type Career,
 } from "./career.ts";
 
-function icon(id: GearId, x: number, y: number) {
-  box(x - 12, y - 12, 24, 24, pine);
+export const shopRowHeight = 24;
+export const shopLabelX = 94;
+export const shopIconX = 78;
+
+export function shopIcon(
+  id: GearId | RepairId | "tables" | "decor",
+  x: number,
+  y: number,
+) {
+  box(x - 11, y - 9, 22, 19, pine);
   switch (id) {
+    case "tables":
+      r(x - 4, y - 6, 8, 4, cream);
+      for (const dx of [-7, 4]) r(x + dx, y + 2, 3, 5, "#eeae68");
+      box(x - 9, y - 3, 18, 6, "#d7803c");
+      break;
+    case "decor":
+      for (const dx of [-5, 0, 5]) {
+        const top = y - (dx ? 4 : 7);
+        box(x + dx - 3, top, 6, 7, "#689944", "#224834");
+        r(x + dx - 2, top + 1, 3, 3, "#a5d359");
+      }
+      box(x - 5, y + 1, 10, 7, "#ed8750");
+      box(x - 7, y, 14, 4, "#ffb25a");
+      break;
+    case "roof":
+      for (let j = 0; j < 8; j++)
+        r(
+          x - 1 - j,
+          y - 6 + j,
+          2 + j * 2,
+          2,
+          j % 3 === 0 ? "#9f4235" : "#fa8254",
+        );
+      r(x - 6, y + 3, 12, 4, cream);
+      break;
+    case "windows":
+      box(x - 8, y - 7, 16, 15, "#74cbdf");
+      r(x - 1, y - 6, 2, 13, cream);
+      r(x - 7, y, 14, 1, cream);
+      break;
+    case "floor":
+      for (let j = 0; j < 4; j++)
+        box(x - 9, y - 6 + j * 4, 18, 3, j % 2 ? "#de8945" : "#ffba61");
+      break;
+    case "rugs":
+      box(x - 9, y - 6, 18, 13, "#bf4f40", gold);
+      box(x - 6, y - 4, 12, 9, "#b45141", cream);
+      r(x - 2, y - 1, 4, 3, gold);
+      break;
     case "shoes":
       box(x - 8, y - 7, 9, 11, "#ef7753", ink);
       box(x - 8, y, 17, 6, "#ef7753", ink);
@@ -46,8 +82,11 @@ function icon(id: GearId, x: number, y: number) {
       );
   }
 }
+
 export function equipmentShop(
   c: Career,
+  rows: ReturnType<typeof gearOffers>,
+  top: number,
   button: (
     x: number,
     y: number,
@@ -56,62 +95,57 @@ export function equipmentShop(
     fn: () => void,
     primary?: boolean,
   ) => void,
-  back: () => void,
   changed: () => void,
 ) {
-  const rows = gearOffers(c);
-  panel(30, 6, 420, 258);
-  panel(36, 12, 408, 37, pine, "#14383a");
-  text("Equipment", 47, 24, 18, cream, "left");
-  text(venues[c.venue].name, 47, 40, 12, gold, "left");
-  coin(331, 30);
-  text(c.coins + " coins", 429, 30, 15, gold, "right");
   rows.forEach(({ id, name, portable, level, effects, cost, available }, i) => {
-    const y = 52 + i * 30;
+    const y = top + i * shopRowHeight;
     const max = level === 3;
     box(
-      37,
+      62,
       y,
-      406,
-      29,
+      356,
+      shopRowHeight - 1,
       max ? "#dce8b3" : portable ? "#c5e3dd" : "#ffdc9b",
       "#bc8052",
     );
-    icon(id, 54, y + 14);
-    text(name, 73, y + 9, 14, ink, "left");
-    text(portable ? "All venues" : "Here only", 73, y + 21, 10, pine, "left");
+    shopIcon(id, shopIconX, y + 11);
+    text(name, shopLabelX, y + 7, 14, ink, "left");
+    text(
+      portable ? "All venues" : "Here only",
+      shopLabelX,
+      y + 17,
+      10,
+      pine,
+      "left",
+    );
     for (let j = 0; j < 3; j++) {
-      box(157 + j * 12, y + 5, 10, 8, j < level ? pine : "#b78961");
-      r(159 + j * 12, y + 7, 6, 4, j < level ? "#a5eb92" : cream);
+      box(180 + j * 12, y + 5, 10, 8, j < level ? pine : "#b78961");
+      r(182 + j * 12, y + 7, 6, 4, j < level ? "#a5eb92" : cream);
     }
     text(
       max ? "Fully upgraded" : "Next   •   Tier " + (level + 1),
-      201,
-      y + 9,
+      218,
+      y + 7,
       11,
       pine,
       "left",
     );
-    text(effects[Math.min(level, 2)], 157, y + 21, 12, ink, "left");
+    text(effects[Math.min(level, 2)], 172, y + 17, 12, ink, "left");
     if (available)
       button(
-        344,
-        y + 4,
-        92,
+        335,
+        y + 1,
+        80,
         "Buy  " + cost,
         () => {
           if (upgrade(c, id)) changed();
         },
         true,
       );
-    else if (max) text("Max", 390, y + 15, 14, pine);
+    else if (max) text("Max", 375, y + 11, 14, pine);
     else {
-      text(cost + " coins", 390, y + 9, 12, ink);
-      text("Need " + (cost - c.coins) + " more", 390, y + 21, 11, "#883d35");
+      text(cost + " coins", 375, y + 7, 12, ink);
+      text("Need " + (cost - c.coins) + " more", 375, y + 17, 11, "#883d35");
     }
   });
-  if (rows.length === 5)
-    text("Penny's counter has no coffee station.", 240, 216, 12, pine);
-  text("Shoes and tray travel with you.", 42, 246, 13, pine, "left");
-  button(327, 235, 114, "Back to shop", back, true);
 }

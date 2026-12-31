@@ -155,5 +155,5 @@ export function reviewBoard(
       "left",
     );
   if (!sample) button(249, 233, 76, "Scoring", () => setPage(-page - 1));
-  button(331, 233, 121, sample ? "Try checkout" : "Back", close, true);
+  button(331, 233, 121, sample ? "Try checkout" : "Continue", close, true);
 }

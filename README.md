@@ -4,6 +4,14 @@
 
 A pixel-art restaurant career with 40 shifts for landscape browsers. See the [game design decisions](docs/game-scope.md) and [proposed restaurants and feature roadmap](docs/restaurant-roadmap.md).
 
+## Learning the game
+
+New players start with a [guided order](docs/learn/first.png) at Penny’s. Follow the gold corners from the first stool to the kitchen and back, then collect payment, clear the stool and drop the plates at the sink. The clock and patience wait for your tap during these seven decisions. Walking, cooking, eating and queued actions continue normally. After that first order, the rest of the shift runs in real time.
+
+Open **?** during service or in the shop to read the [field guide](docs/learn/guide.png). It explains service, the tray, routes, guest behavior, reviews, upgrades, restoration, table service and career goals. Service pauses while you read. **Skip tips** or **Turn tips off** disables the walkthrough and section introductions. Turn tips back on in the guide. Older saves start with tips off.
+
+The [shop](docs/learn/shop.png) shows all three tabs from the first visit. Use **Upgrades** to expand seating, improve the room and install machines, **Projects** to restore it and **[Equipment](docs/learn/equipment.png)** for shoes and trays that travel with you. **Furnish** opens the decorating view. With tips on, each section gets a [short introduction](docs/learn/projects.png) on first visit. Tap **Got it** to dismiss it for the rest of that career, even across reloads.
+
 ## Restaurant row
 
 [View the town map](docs/career/town.png) · [See the finished six-stool counter](docs/career/full-counter.png) · [Compare the renovations](docs/career/venue-comparison.png)
@@ -39,7 +47,7 @@ In a preview build, open `?demo=finishes`, `?demo=finishes-cafe`, `?demo=finishe
 
 Shifts 5, 7, 9 and 10 require one, two, three and four completed repairs respectively. Each repair adds six coins to every future win here, including replays. All four repairs earn 24 extra coins per win. With all four finishes, that rises to 32.
 
-Finish a restaurant’s last shift to unlock the next purchase. Coins travel with you. Each restaurant starts worn and keeps its own tables, equipment, repairs, furnishings and results. Visit an earlier restaurant to earn more coins. Replays always pay on a win.
+Finish a restaurant’s last shift to unlock the next purchase. Coins travel with you. Each restaurant starts worn and keeps its own tables, machines, repairs, furnishings and results. Visit an earlier restaurant to earn more coins. Replays always pay on a win.
 
 For multiple courses, tap **Next course** to clear plates while the guests stay seated. The small counter beside the patience bar shows the course. Take the next order and take payment only after the final course.
 
@@ -61,15 +69,15 @@ Penny’s serves solo guests. The other restaurants also host groups.
 
 ## Reputation and reviews
 
-Open **Reviews** from the upgrade shop, pause screen or after a loss. Each card shows who visited, what happened and one service tip. Use **Older** and **Newer** to browse or **Scoring** to see how stars work. The town map shows each restaurant’s current rating.
+Guest reviews appear automatically after each shift, including losses. Tap **Continue** when you’re ready to move on. Each card shows who visited, what happened and one service tip. Use **Older** and **Newer** to browse or **Scoring** to see how stars work. The town map shows each restaurant’s current rating.
 
 Every party counts once. A walkout or a party turned away from a full line gives one star. Paying guests rate service from one to five stars. Short waits per course, steady patience and a well-kept room help. Cooking and eating time are excluded from the speed calculation. Dirty dishes that block a suitable seat for at least four seconds cost a star.
 
 The rating averages all reviews from that restaurant’s last five finished shifts, including losses, replays and Grand Tour legs. Abandoning a shift discards its pending reviews. Reputation is separate from the three shift stars and leaves tips, payouts and unlocks unchanged.
 
-## Equipment
+## Equipment and restaurant upgrades
 
-Open **Upgrades → Equipment** between shifts or **Equipment** after a loss. Each purchase adds one tier. Green blocks show installed tiers and each row describes the next benefit. All tiers are optional and available as soon as you have the coins.
+Open **Equipment** for shoes and trays that travel with you. Open **Upgrades** for the card reader, stove, dishwasher and coffee machine. Those machines stay in the restaurant where you buy them. Each purchase adds one tier. Green blocks show installed tiers and each row describes the next benefit. All tiers are optional and available as soon as you have the coins.
 
 | Upgrade | Tier 1 | Tier 2 | Tier 3 | Prices per tier |
 | --- | --- | --- | --- | --- |
@@ -80,7 +88,7 @@ Open **Upgrades → Equipment** between shifts or **Equipment** after a loss. Ea
 | Dishwasher | 40% faster clearing | Skip the sink trip | Automatic collection and washing | 55 / 125 / 275 |
 | Coffee machine | 20s brew | 15s brew | Store 2 cups, 15s each | 60 / 95 / 160 |
 
-Shoes and trays travel with you. Other equipment stays at the restaurant. Penny’s charges half price rounded up for its local equipment and has no coffee station. Larger trays show icons with a T on tickets. Tap an item to select it. See the [Shift 10 playtest](docs/equipment/balance.md) for setups, prices and results.
+Penny’s charges half price rounded up for its machines and has no coffee station. Larger trays show icons with a T on tickets. Tap an item to select it. See the [Shift 10 playtest](docs/equipment/balance.md) for setups, prices and results.
 
 ## Maple & Mug café
 
@@ -103,6 +111,7 @@ Tap **Take payment** once when a party finishes eating. The server spends one se
 - `npm test` exercises the simulation and plays all 40 shifts with a scripted strategy.
 - `npm run build` type-checks and writes the production site to `dist/`.
 - `npm run check` uses headless Chromium against the running dev server at http://127.0.0.1:5173/. Install the browser with `npx playwright install chromium` if needed.
+- `npm run check:learn` tests first service, the guide, saved preferences and first visits to shop tabs on a dev or preview server.
 - `npm run check:guests` checks the preview guide, tap hints, birthday seating and save isolation on a dev or preview server.
 - `npm run check:career` checks the counter, town map, purchases, saved visits and tour transitions. Set `CHECK_DEMOS=1` on a dev or preview server to check the later menus and save isolation too.
 - `node tests/mobile-audio.mjs` checks music after a touch and an interruption with the dev server running. Install WebKit with `npx playwright install webkit` first.
@@ -111,7 +120,7 @@ Tap **Take payment** once when a party finishes eating. The server spends one se
 
 Vercel builds the repository root with the Vite preset, Node.js 22.x and `npm run build`, then serves `dist/`. No environment variables are required. Push to `main` for production or use a feature branch for a preview.
 
-Development and Vercel preview builds accept `?demo=gear` (try equipment before Shift 10), `?demo=coffee` (resume and bring coffee to the diners while they eat), `?demo=reviews` (read sample reviews, then finish the last checkout at Penny’s), `?demo=bonus` (tap the first stool to collect a regular’s bonus), `?demo=guests` (all eight personalities in Full House), `?demo=workshop` (buy a fourth stool), `?demo=rush` (six-stool finale), `?demo=harbor`, `?demo=moonrise` and `?demo=tour` for direct playtesting. These sessions reset on reload and leave your regular save alone. Production builds omit the shortcuts.
+Development and Vercel preview builds accept `?demo=learn` (fresh tutorial) and `?demo=learn&after=1` through `?demo=learn&after=6` (sample shops after each win), `?demo=gear` (try equipment before Shift 10), `?demo=coffee` (resume and bring coffee to the diners while they eat), `?demo=reviews` (read sample reviews, then finish the last checkout at Penny’s), `?demo=bonus` (tap the first stool to collect a regular’s bonus), `?demo=guests` (all eight personalities in Full House), `?demo=workshop` (buy a fourth stool), `?demo=rush` (six-stool finale), `?demo=harbor`, `?demo=moonrise` and `?demo=tour` for direct playtesting. These sessions reset on reload and leave your regular save alone. Production builds omit the shortcuts.
 
 To run the browser check against a deployed build, use `GAME_URL=https://maple-mug.vercel.app npm run check`.
 

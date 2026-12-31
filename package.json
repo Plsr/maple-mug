@@ -16,6 +16,7 @@
     "check:guests": "node tests/guests.mjs",
     "check:reviews": "node tests/reviews.mjs",
     "check:equipment": "node tests/equipment.mjs",
+    "check:learn": "node tests/learn.mjs",
     "balance": "node scripts/balance.mjs",
     "check:career": "node tests/district.mjs"
   },
