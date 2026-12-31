@@ -255,8 +255,8 @@ const topics: [string, Row[]][] = [
       [
         "Coffee",
         "Coffee at the table",
-        "Outside Penny’s, buy a coffee machine. Tap it, then",
-        "a table for up to 38 patience, even during a meal.",
+        "Tap Coffee, then a guest for up to 38 patience.",
+        "Tier 2 brews in 15s. Tap twice at tier 3 for two.",
       ],
       [
         "Clock",

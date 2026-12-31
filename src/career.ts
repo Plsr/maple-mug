@@ -541,8 +541,8 @@ export const gear = [
     prices: [60, 95, 160],
     effects: [
       "One cup every 20s",
-      "One cup every 15s",
-      "Store 2 cups • 15s each",
+      "Brew faster • 20s to 15s",
+      "Carry 2 cups • 15s each",
     ],
   },
 ] as const;
