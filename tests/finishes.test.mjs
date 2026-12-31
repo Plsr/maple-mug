@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { fresh, encode, decode } from "../src/save.ts";
 import {
   buyProject,
+  buyVenue,
+  sunnySide,
   roomProjects,
   previewRoom,
   repairCount,
@@ -100,11 +102,13 @@ test("the influencer rewards a finished floor in addition to the basic repair", 
   g.update(t.duration);
   assert.equal(g.bonuses.influencer, 3);
 });
-test("room improvements persist separately in all four restaurants", () => {
+test("room improvements persist separately in all restaurants", () => {
   const s = fresh(3);
   s.shopping = true;
   const c = s.career;
   c.coins = 3000;
+  c.others[0].completed = 10;
+  assert.ok(buyVenue(c, sunnySide));
   let previous;
   for (const i of venues.keys()) {
     visitVenue(c, i);
@@ -113,8 +117,8 @@ test("room improvements persist separately in all four restaurants", () => {
     previous = roomProjects(c)[0];
     assert.ok(buyProject(c, previous));
     if (i > 0) {
-      assert.ok(buyProject(c, roomProjects(c)[i]));
-      assert.ok(buyProject(c, roomProjects(c)[i]));
+      assert.ok(buyProject(c, roomProjects(c)[((i - 1) % 3) + 1]));
+      assert.ok(buyProject(c, roomProjects(c)[((i - 1) % 3) + 1]));
     }
   }
   const restored = decode(encode(s)).career;
@@ -122,7 +126,9 @@ test("room improvements persist separately in all four restaurants", () => {
     visitVenue(restored, i);
     assert.deepEqual(
       restored.finishes,
-      i === 0 ? ["roof"] : ["roof", roomProjects(restored)[i].id],
+      i === 0
+        ? ["roof"]
+        : ["roof", roomProjects(restored)[((i - 1) % 3) + 1].id],
     );
   }
 });

@@ -24,6 +24,7 @@ export type Party = {
   lowest?: number;
   patience: number;
   tipCap?: number;
+  comboCoffee?: boolean;
 };
 export { menu, type Dish } from "./career.ts";
 type Phase =
@@ -168,6 +169,12 @@ export class Game {
   get counter() {
     return !!venues[this.equipment.venue ?? 1].counter;
   }
+  get breakfast() {
+    return !!venues[this.equipment.venue ?? 1].breakfast;
+  }
+  combo(t: Table) {
+    return this.breakfast && t.party?.personality === "business";
+  }
   get courses() {
     return this.shift.courses ?? 1;
   }
@@ -205,10 +212,16 @@ export class Game {
     if ((t.course ?? 1) > this.courses) return "Party cake";
     // A shuffled menu gives variety without two live orders looking identical.
     const available = (dish: Dish) => !this.tables.some((t) => t.dish === dish);
-    const dishes =
+    const menuForCourse =
       venues[this.equipment.venue ?? 1].menus[this.courses - 1][
         (t.course ?? 1) - 1
       ];
+    const dishes = this.breakfast
+      ? menuForCourse.slice(
+          0,
+          Math.max(this.equipment.tables, this.shift.tables),
+        )
+      : menuForCourse;
     this.choices = this.choices.filter((dish) => dishes.includes(dish));
     if (!this.choices.some(available)) this.choices = dishes.filter(available);
     let options = this.choices.filter(available);
@@ -272,7 +285,15 @@ export class Game {
       : this.equipment.tables === 1
         ? Math.min(2, this.shift.sizes[id])
         : this.shift.sizes[id];
-    const personality = guestFor(this.level, id, size, this.counter);
+    const guest = guestFor(this.level, id, size, this.counter);
+    // One introductory combo, then commuter groups at increasingly short intervals.
+    const commuter = id % (this.level < 3 ? 4 : this.level < 7 ? 3 : 2) === 0;
+    let personality = guest;
+    if (this.breakfast) {
+      if (commuter) personality = "business";
+      else if (id === 1) personality = "regular";
+      else if (guest === "business") personality = undefined;
+    }
     this.line.push({
       id,
       size,
@@ -392,6 +413,7 @@ export class Game {
       this.has("Coffee") &&
       t.party &&
       t.phase !== "Paying" &&
+      !t.party.comboCoffee &&
       ((t.phase !== "Clear" && t.phase !== "Clearing") || this.moreCourses(t))
     )
       return "Coffee";
@@ -616,6 +638,14 @@ export class Game {
     }
     if (a === "Coffee") {
       this.drop("Coffee");
+      if (this.combo(t)) {
+        p.comboCoffee = true;
+        this.message(
+          t.phase === "Eating" || t.phase === "Pay"
+            ? "Breakfast complete • +12 tips"
+            : "Coffee served • Plate still needed",
+        );
+      }
       p.tipCap = Math.min(p.tipCap ?? 100, p.patience);
       this.restorePatience(p, 38, t.x, t.y);
       return;
@@ -711,6 +741,7 @@ export class Game {
         default:
           if (p.fast) bonus = base;
       }
+      if (p.comboCoffee && this.combo(t)) bonus = (bonus ?? 0) + 12;
       if (bonus !== undefined) {
         tip += bonus;
         const kind = p.personality ?? "business"; // legacy impatient diners

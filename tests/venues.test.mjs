@@ -18,6 +18,7 @@ import {
   stars,
   venueProgress,
   venues,
+  mainRoute,
   visitVenue,
 } from "../src/career.ts";
 import { fresh, encode, decode } from "../src/save.ts";
@@ -155,7 +156,7 @@ test("best scores never decrease, and integer star thresholds apply to every shi
       total += stars(c.scores[level], goal);
     }
   }
-  assert.equal(total, 120);
+  assert.equal(total, 150);
 });
 
 test("v7 café saves keep runs, equipment, settings, and completed stars without paying twice", () => {
@@ -205,7 +206,7 @@ test("v7 café saves keep runs, equipment, settings, and completed stars without
 
 test("a saved tour resumes its current course, score, and venue", () => {
   const s = fresh(3);
-  for (const [i, venue] of venues.entries()) {
+  for (const [i, venue] of mainRoute.entries()) {
     visitVenue(s.career, i);
     s.career.completed = venue.shifts.length;
     s.career.tables = venue.shifts.at(-1).tables;
@@ -262,7 +263,7 @@ test("every course offers distinct dishes for a full room and survives a reload"
 test("Grand Tour requires every win, keeps the high score and never duplicates wages", () => {
   const c = newCareer(3);
   assert.equal(beginTour(c), null);
-  for (const [i, v] of venues.entries()) {
+  for (const [i, v] of mainRoute.entries()) {
     visitVenue(c, i);
     v.shifts.forEach((_, level) => completeShift(c, level, 0));
   }
@@ -273,7 +274,7 @@ test("Grand Tour requires every win, keeps the high score and never duplicates w
     let tour = beginTour(c);
     assert.throws(() => finishLeg(c, tour, 0));
     let total = 0;
-    for (const [i, v] of venues.entries()) {
+    for (const [i, v] of mainRoute.entries()) {
       assert.equal(c.venue, i);
       const score = v.shifts.at(-1).goal + bonus;
       total += score;

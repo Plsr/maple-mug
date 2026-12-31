@@ -140,7 +140,7 @@ const topics: [string, Row[]][] = [
       [
         "Menu",
         "Seat the guests",
-        "At Penny’s, guests take a free stool. In other rooms,",
+        "Guests take a free stool at counters. In other rooms,",
         "drag a party from the line to a table that fits.",
       ],
       [
@@ -255,7 +255,7 @@ const topics: [string, Row[]][] = [
       [
         "Coffee",
         "Coffee at the table",
-        "Outside Penny’s, buy a coffee machine. Tap it, then",
+        "Tap a coffee machine with a cup ready, then tap",
         "a table for up to 38 patience, even during a meal.",
       ],
       [
@@ -291,8 +291,31 @@ const topics: [string, Row[]][] = [
         "Menu",
         "Open another restaurant",
         "Win Shift 10, then buy the next venue on Town map.",
-        "Win all 40 shifts to unlock the Grand Tour.",
+        "Win 40 main shifts to unlock the Grand Tour.",
       ],
+    ],
+  ],
+];
+const breakfastTopic: [string, Row[]] = [
+  "Sunny Side",
+  [
+    [
+      "Pancakes",
+      "Breakfast by the bus stop",
+      "Finish Penny’s, then select it on the town map.",
+      "Open Sunny Side for 85 coins. Coffee is included.",
+    ],
+    [
+      "Coffee",
+      "Complete a combo",
+      "A plate and a cup on one ticket means +12 tips",
+      "for both. Either order works. Ticks mark deliveries.",
+    ],
+    [
+      "Coins",
+      "Keep the line moving",
+      "If coffee is brewing, take payment after the meal.",
+      "Skip the extra tips to free a stool for the next bus.",
     ],
   ],
 ];
@@ -303,16 +326,22 @@ export function handbook(
   toggle: () => void,
   close: () => void,
   button: Button,
+  breakfast: boolean,
 ) {
+  const pages = breakfast
+    ? topics.map((topic) =>
+        topic[0] === "Table service" ? breakfastTopic : topic,
+      )
+    : topics;
   r(0, 0, 480, 270, "#241727c9");
   panel(15, 7, 450, 256, cream, "#c98e62");
   panel(21, 13, 438, 34, pine, "#14383a");
   text("How to play", 32, 30, 21, cream, "left");
   text("Maple & Mug   /   Field guide", 446, 30, 13, gold, "right");
-  topics.forEach(([title], i) =>
+  pages.forEach(([title], i) =>
     button(24, 52 + i * 25, 103, title, () => choose(i), i === page),
   );
-  topics[page][1].forEach(([icon, title, line1, line2], i) => {
+  pages[page][1].forEach(([icon, title, line1, line2], i) => {
     const y = 52 + i * 59;
     box(
       133,

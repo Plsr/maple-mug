@@ -8,6 +8,8 @@ import {
   nextLevel,
   shifts,
   venues,
+  mainRoute,
+  prerequisite,
   venueProgress,
   type Career,
 } from "./career.ts";
@@ -16,7 +18,7 @@ import { Departures } from "./departures.ts";
 import { personalities } from "./guests.ts";
 
 export const saveKey = "maple-mug.save";
-const version = 14;
+const version = 15;
 // The diner can grow to six stools. Validate the specific room after parsing.
 const maxPlaces = 6;
 const maxShifts = Math.max(...venues.map((v) => v.shifts.length));
@@ -46,6 +48,7 @@ const party = z.object({
   personality,
   lowest: z.number().min(0).max(100).optional(),
   patience: z.number(),
+  comboCoffee: z.boolean().optional(),
   tipCap: z.number().min(0).max(100).optional(),
 });
 const table = point.extend({
@@ -407,6 +410,17 @@ function migrateCafe(data: unknown): unknown {
 function migrate(raw: unknown) {
   const data = migrateCafe(raw);
   if (!data || typeof data !== "object" || !("version" in data)) return data;
+  if (
+    typeof data.version === "number" &&
+    data.version >= 8 &&
+    data.version <= 14 &&
+    "career" in data
+  ) {
+    const old = data.career as { others?: unknown[] };
+    if (Array.isArray(old?.others) && old.others.length === 4)
+      old.others.push(null);
+  }
+  if (data.version === 14) return { ...data, version };
   if (data.version === 13) return { ...data, version };
   if (data.version === 12) return { ...data, version };
   // Preserve all v11 repairs. Each venue defaults to no optional finishes.
@@ -485,8 +499,11 @@ export function decode(raw: string): Session {
           state.finishes.some((id) => !state[id]))) ||
       state.completed > venue.shifts.length ||
       state.scores.length !== venue.shifts.length ||
-      (venue.counter ? state.bar || state.coffee : state.tables > 4) ||
-      (i > 0 && !venueProgress(career, i - 1))
+      (venue.counter
+        ? state.bar ||
+          (venue.breakfast ? !state.coffee || state.tables < 2 : state.coffee)
+        : state.tables > 4) ||
+      (i > 0 && !venueProgress(career, prerequisite(i)))
     )
       throw Error("Invalid venue progress");
   }
@@ -498,7 +515,8 @@ export function decode(raw: string): Session {
     (!saved ||
       tour.leg !== career.venue ||
       level !== venues[career.venue].shifts.length - 1 ||
-      !venues.every(
+      tour.leg >= mainRoute.length ||
+      !mainRoute.every(
         (v, i) => venueProgress(career, i)?.completed === v.shifts.length,
       ))
   )
@@ -530,6 +548,7 @@ export function decode(raw: string): Session {
         (t, i) =>
           (t.phase === "Empty") !== !t.party ||
           (t.party && !game.open(i)) ||
+          (t.party?.comboCoffee && !game.combo(t)) ||
           (t.course ?? 1) > game.courseCount(t) ||
           t.capacity !== game.tables[i].capacity,
       ) ||

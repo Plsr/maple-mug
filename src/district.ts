@@ -5,6 +5,9 @@ import {
   repairs,
   venueProgress,
   venues,
+  mainRoute,
+  prerequisite,
+  sunnySide,
 } from "./career.ts";
 import { standing, tourUnlocked } from "./tour.ts";
 import {
@@ -54,6 +57,7 @@ const descriptions = [
     "Rooftop fine dining",
     "Time up to three courses. Collect one payment per party.",
   ],
+  ["Breakfast counter", "Two to six stools. Pair coffee with breakfast."],
 ];
 const starPixels = [
   "....1....",
@@ -206,7 +210,7 @@ export function district(
           : "Replay the tour to beat your best."
         : tourUnlocked(career)
           ? "The Grand Tour is now open!"
-          : "Finish every venue to open the Grand Tour.",
+          : "Finish the four main venues to open the Grand Tour.",
       240,
       172,
       13,
@@ -237,7 +241,7 @@ export function district(
     cup(78, 55);
     text("The Grand Tour", 116, 61, 23, gold, "left");
     text(
-      "Play every final shift in order. One run, four stops.",
+      "Play the four main finales in order. One run.",
       116,
       81,
       13,
@@ -274,7 +278,7 @@ export function district(
     );
     text("Best tour score   " + (career.tourBest || "—"), 240, 202, 15, cream);
     if (!tourUnlocked(career))
-      text("Complete all four restaurants to unlock", 240, 231, 15, gold);
+      text("Complete all four main restaurants to unlock", 240, 231, 15, gold);
     else if (locked)
       text("Finish this shift before starting a tour", 240, 231, 14, gold);
     else button(123, 219, 234, "Start Grand Tour", controls.tour, true);
@@ -282,8 +286,10 @@ export function district(
   }
   button(393, 4, 80, "Awards", () => go({ page: "awards" }));
   const { index } = view;
-  venues.forEach((v, i) => {
-    const x = 60 + i * 120;
+  mainRoute.forEach((original, slot) => {
+    const i = slot === 0 && index === sunnySide ? sunnySide : slot;
+    const v = i === slot ? original : venues[i];
+    const x = 60 + slot * 120;
     const owned = !!venueProgress(career, i);
     if (i === index) {
       r(x - 50, 36, 100, 89, "#fff8bc55");
@@ -334,7 +340,18 @@ export function district(
   const average = owned && reputation(owned.journal);
   if (average)
     text("Reputation " + average + "/5", 461, 194, 12, pine, "right");
-  const ready = index === 0 || all[index - 1].finished;
+  const ready = index === 0 || all[prerequisite(index)].finished;
+  if (index === 0 || index === sunnySide) {
+    const neighbor = index === 0 ? sunnySide : 0;
+    button(
+      171,
+      217,
+      105,
+      venues[neighbor].name + "  >",
+      () => map(neighbor),
+      true,
+    );
+  }
   const detail = owned
     ? stats.stars +
       " / " +
@@ -343,7 +360,7 @@ export function district(
       stats.repairs +
       " / 4 repairs"
     : !ready
-      ? "Finish " + venues[index - 1].name + " to unlock"
+      ? "Finish " + venues[prerequisite(index)].name + " to unlock"
       : career.coins < v.price
         ? "Earn " +
           (v.price - career.coins) +
@@ -351,7 +368,14 @@ export function district(
           (v.price - career.coins === 1 ? "" : "s") +
           " on replays"
         : "Ready to buy for " + v.price + " coins";
-  text(detail, 18, 219, 14, pine, "left");
+  text(
+    detail,
+    18,
+    219,
+    index === 0 || index === sunnySide ? 12 : 14,
+    pine,
+    "left",
+  );
   text(
     owned
       ? stats.finished

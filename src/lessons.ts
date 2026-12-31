@@ -18,6 +18,7 @@ export function firstOrder(g: Game, guided: boolean, completed: number) {
   if (
     !guided ||
     !g.counter ||
+    g.breakfast ||
     completed ||
     g.level ||
     g.done ||

@@ -15,6 +15,12 @@ export const menu = [
   "Tart",
   "Mousse",
   "Sundae",
+  "Pancakes",
+  "Eggs",
+  "Toast",
+  "Waffle",
+  "Bacon",
+  "Berries",
 ] as const;
 export type Dish = (typeof menu)[number];
 
@@ -127,6 +133,8 @@ export const venues: {
   wage: number;
   shifts: Shift[];
   counter?: boolean;
+  branchOf?: number;
+  breakfast?: boolean;
   // Indexed by number of courses minus one, then course number minus one.
   menus: Dish[][][];
 }[] = [
@@ -369,7 +377,34 @@ export const venues: {
       },
     ],
   },
+  {
+    name: "Sunny Side",
+    price: 85,
+    wage: 35,
+    counter: true,
+    branchOf: 0,
+    breakfast: true,
+    menus: [[["Pancakes", "Eggs", "Toast", "Waffle", "Bacon", "Berries"]]],
+    shifts: [
+      counterShift("Early Birds", 2, 4, 270, 9, 0.68, 1.3),
+      counterShift("Bus Stop", 2, 5, 360, 7, 0.72, 1.7),
+      counterShift("Toast & Jam", 3, 6, 440, 6.1, 0.76, 2.1),
+      counterShift("First Express", 3, 7, 520, 5.6, 0.8, 2.3),
+      counterShift("Waffle Iron", 4, 8, 600, 5.2, 0.82, 2.5),
+      counterShift("Market Morning", 4, 9, 680, 4.9, 0.84, 2.6),
+      counterShift("Crispy Bacon", 5, 10, 750, 4.7, 0.86, 2.8),
+      counterShift("Double Decker", 5, 11, 830, 4.5, 0.89, 2.9),
+      counterShift("Berry Brunch", 6, 13, 970, 4.3, 0.91, 3),
+      counterShift("Morning Bus Rush", 6, 16, 1220, 4.1, 0.93, 3.2),
+    ],
+  },
 ];
+
+// Save slots are append-only. The original route and tour have fixed stops.
+export const mainRoute = venues.filter((v) => v.branchOf === undefined);
+export const sunnySide = venues.findIndex((v) => v.breakfast);
+export const prerequisite = (index: number) =>
+  venues[index].branchOf ?? index - 1;
 
 export const spots = [
   [103, 133],
@@ -390,7 +425,7 @@ function newVenue(venue: number) {
     tables: venues[venue].shifts[0].tables,
     reader: 0,
     washer: 0,
-    coffee: 0,
+    coffee: venues[venue].breakfast ? 1 : 0,
     decor: false,
     stove: 0,
     bar: false,
@@ -418,7 +453,7 @@ export function newCareer(venue = 1) {
     tourBest: 0,
     // Keep active progress flat for gameplay. Only inactive venues need a snapshot.
     others: venues.map((_, i): Progress | null =>
-      i < venue ? newVenue(i) : null,
+      i < venue && i <= prerequisite(venue) ? newVenue(i) : null,
     ),
   };
 }
@@ -439,8 +474,9 @@ export function visitVenue(c: Career, index: number) {
 export function canBuyVenue(c: Career, index: number) {
   if (!venues[index] || index < 1 || venueProgress(c, index)) return false;
   return (
-    venueProgress(c, index - 1)?.completed ===
-      venues[index - 1].shifts.length && c.coins >= venues[index].price
+    venueProgress(c, prerequisite(index))?.completed ===
+      venues[prerequisite(index)].shifts.length &&
+    c.coins >= venues[index].price
   );
 }
 export function buyVenue(c: Career, index: number) {
@@ -550,7 +586,9 @@ export type GearId = (typeof gear)[number]["id"];
 export function gearOffers(c: Career) {
   const counter = venues[c.venue].counter;
   return gear
-    .filter((item) => !counter || item.id !== "coffee")
+    .filter(
+      (item) => !counter || venues[c.venue].breakfast || item.id !== "coffee",
+    )
     .map((item) => {
       const level = c[item.id],
         portable = item.id === "shoes" || item.id === "tray";
@@ -681,12 +719,39 @@ const projects = [
       cost: 120,
     },
   ],
+  [
+    {
+      id: "roof",
+      name: "Griddle hood",
+      description: "Replace the rusty extractor",
+      cost: 50,
+    },
+    {
+      id: "windows",
+      name: "Striped awnings",
+      description: "Clear the mist and hang canvas",
+      cost: 75,
+    },
+    {
+      id: "floor",
+      name: "Butter tiles",
+      description: "Replace the cracked floor",
+      cost: 105,
+    },
+    {
+      id: "rugs",
+      name: "Counter mat",
+      description: "Fit a soft breakfast runner",
+      cost: 45,
+    },
+  ],
 ] as const;
 const makeovers = [
   { name: "Neon trim", cost: 95 },
   { name: "Café makeover", cost: 140 },
   { name: "Harbor lights", cost: 175 },
   { name: "Chandeliers", cost: 210 },
+  { name: "Sunrise lights", cost: 95 },
 ];
 
 export function furnish(
@@ -871,6 +936,28 @@ const venueFinishes = [
       name: "Celestial rugs",
       cost: 80,
       description: "Stitch gold stars on plum velvet",
+    },
+  },
+  {
+    roof: {
+      name: "Brass trim",
+      description: "Polish the hood and add brass",
+      cost: 40,
+    },
+    windows: {
+      name: "Scalloped valance",
+      description: "Finish the awnings with fringe",
+      cost: 45,
+    },
+    floor: {
+      name: "Honey diamonds",
+      description: "Inlay the butter tiles",
+      cost: 65,
+    },
+    rugs: {
+      name: "Sunrise runner",
+      description: "Weave a sunrise pattern",
+      cost: 35,
     },
   },
 ] as const;

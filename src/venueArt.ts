@@ -1,4 +1,4 @@
-import type { Career, Equipment } from "./career.ts";
+import { sunnySide, type Career, type Equipment } from "./career.ts";
 // Artwork uses a 480 × 270 grid. Text gets two physical pixels per grid unit.
 export let c: CanvasRenderingContext2D;
 export function use(ctx: CanvasRenderingContext2D) {
@@ -101,6 +101,14 @@ export const finishes = [
     rug: "#6d274e",
     queue: "#42315a",
   },
+  {
+    wood: "#7a4538",
+    trim: "#ffc155",
+    cloth: "#dd5432",
+    shine: "#ff9252",
+    rug: "#c35133",
+    queue: "#246866",
+  },
 ];
 
 function diamond(x: number, y: number, size: number, color: string) {
@@ -119,8 +127,8 @@ export function storefront(venue: number, x: number, y: number) {
   const harbor = venue === 2;
   const night = venue === 3;
   const h = diner ? 24 : night ? 39 : 30;
-  const facade = [cream, "#e89153", "#92d4cd", "#493756"][venue];
-  const glass = ["#55b6be", "#a3d8ba", "#488da4", "#ff9865"][venue];
+  const facade = [cream, "#e89153", "#92d4cd", "#493756", "#ffd577"][venue];
+  const glass = ["#55b6be", "#a3d8ba", "#488da4", "#ff9865", "#8fcfc6"][venue];
   const top = -h;
   oval(0, -6, 79, 6, "#26173165");
   box(-34, top, 68, h - 2, facade);
@@ -167,7 +175,12 @@ export function storefront(venue: number, x: number, y: number) {
       r(-w, -45 + row, 2 * w, 1, ink);
       r(-w + 2, -45 + row, 2 * w - 4, 1, row % 4 ? cloth : shine);
     }
-    if (harbor) {
+    if (venue === sunnySide) {
+      oval(0, -54, 28, 21, ink);
+      oval(0, -53, 26, 19, cream);
+      oval(0, -50, 13, 13, gold);
+      r(-3, -48, 4, 2, "#fff4ad");
+    } else if (harbor) {
       // A miniature striped beacon set into the gable.
       box(-5, -45, 10, 17, cream);
       r(-4, -39, 8, 4, shine);
@@ -529,8 +542,15 @@ export function counterSurface(tables: number, career: Career) {
     width = 58 * tables;
   const { decor, floor, windows, rugs } = career;
   const chrome = windows ? "#bcf4ee" : "#91afa8";
-  const vinyl = decor ? "#f24749" : "#b44344";
-  const mint = decor ? "#59d1be" : "#569e95";
+  const sunny = career.venue === sunnySide;
+  const vinyl = sunny
+    ? decor
+      ? "#ff823e"
+      : "#c96832"
+    : decor
+      ? "#f24749"
+      : "#b44344";
+  const mint = sunny ? "#f8b840" : decor ? "#59d1be" : "#569e95";
   if (rugs) {
     // One long cherry runner, matching the front panels.
     box(x - 3, 172, width + 6, 30, "#8c2f42");
@@ -566,6 +586,11 @@ export function counterSurface(tables: number, career: Career) {
   r(x + 1, 167, width - 2, 1, decor ? "#ffa072" : "#df7a59");
   r(x + 1, 152, width - 2, 14, floor ? "#fff6d8" : "#d1ceae");
   r(x + 2, 153, width - 4, 2, windows ? "#ffffff" : "#e4deb7");
+  if (sunny && floor) {
+    r(x + 1, 152, width - 2, 14, "#fff2cb");
+    for (let i = 8; i < width - 10; i += 58)
+      for (let j = 0; j < 12; j++) r(x + i + j, 165 - j, 5, 1, "#ffffff96");
+  }
   if (decor) {
     for (let i = 2; i < width - 4; i += 6) {
       r(x + i, 153, 3, 2, vinyl);
@@ -866,4 +891,115 @@ export function finishedRug(v: number, x: number, y: number, width: number) {
   for (const a of [x - half + 6, x + half - 6])
     for (const b of [y - 5, y + 5, y + 13])
       diamond(a, b, 3, v === 2 ? cream : gold);
+}
+
+// Breakfast service shares the counter footprint. The street runs behind the pass.
+export function breakfastFloor(shop: Equipment) {
+  r(0, 0, 480, 270, "#ab7143");
+  const inlay = shop.finishes.includes("floor");
+  for (let y = 81; y < 260; y += 18)
+    for (let x = 0; x < 480; x += 18) {
+      const light = ((x + y - 81) / 18) % 2;
+      r(
+        x,
+        y,
+        17,
+        17,
+        shop.floor
+          ? light
+            ? "#fff0c1"
+            : "#ffcc57"
+          : light
+            ? "#dbb477"
+            : "#bf9665",
+      );
+      r(x + 1, y + 1, 15, 1, "#fff9c388");
+      if (inlay) diamond(x, y, 4, "#c36428");
+      if (!shop.floor && (x * 3 + y * 7) % 11 === 0)
+        for (let k = 0; k < 12; k++)
+          r(x + k, y + 3 + Math.floor(k / 2) + (k % 4), 2, 1, "#865335");
+    }
+  for (const x of [166, 343, 433])
+    for (let i = 0; i < 150; i++) {
+      const a = x - Math.floor(i * 0.49);
+      r(a, 84 + i, 23, 1, "#fffcc646");
+      r(a + 28, 84 + i, 14, 1, "#fffcc646");
+    }
+  oval(134, 218, 68, 28, "#98422c");
+  oval(134, 219, 64, 24, "#f59435");
+  text("Sunny Side", 134, 231, 14, cream);
+  // A tiled sun fills the open end until the last stools arrive.
+  if (shop.tables <= 4) {
+    const x = 388,
+      y = 165;
+    for (let i = 0; i < 16; i++) {
+      const a = (i * Math.PI) / 8;
+      for (let j = 25; j < 34; j++)
+        r(x + Math.cos(a) * j, y + Math.sin(a) * j, 3, 3, "#c27936");
+    }
+    oval(x, y - 21, 45, 45, "#a95435");
+    oval(x, y - 19, 41, 41, "#e99743");
+    oval(x, y - 16, 35, 35, "#ffe483");
+    oval(x - 5, y - 11, 13, 9, "#fff9c6");
+  }
+}
+export function breakfastWall(shop: Equipment) {
+  r(0, 28, 480, 55, "#a55333");
+  for (let x = 0; x < 480; x += 9) r(x + 1, 30, 8, 49, "#ffc558");
+  for (const x of [8, 142, 322, 412]) {
+    box(x, 31, 65, 46, "#7c422f");
+    r(x + 2, 33, 61, 40, "#9fdddf");
+    oval(x + 43, 36, 15, 15, "#fff6ac");
+    r(x + 2, 51, 61, 18, "#ffeab0");
+    for (let j = 0; j < 7; j++) {
+      const h = 5 + ((j * 11 + x) % 12);
+      r(x + 2 + j * 9, 65 - h, 7, h, j % 2 ? "#da9f7b" : "#b27b62");
+      r(x + 4 + j * 9, 67 - h, 3, 2, cream);
+    }
+    r(x + 2, 65, 61, 7, "#76615e");
+    if (x === 142 || x === 322) {
+      box(x + 5, 51, 38, 16, "#ed6c36");
+      r(x + 6, 53, 36, 6, cream);
+      for (let j = 0; j < 5; j++) r(x + 7 + j * 7, 53, 5, 5, "#347075");
+      for (const dx of [13, 35]) {
+        oval(x + dx, 64, 7, 6, ink);
+        r(x + dx - 1, 66, 2, 2, cream);
+      }
+      r(x + 49, 48, 2, 22, ink);
+      box(x + 44, 46, 12, 10, pine);
+      text("B", x + 50, 51, 10, cream);
+    }
+    if (!shop.windows) {
+      r(x + 2, 33, 61, 39, "#ccdeda99");
+      for (let j = 0; j < 9; j++)
+        r(x + 5 + j * 6, 39 + (j % 3) * 5, 2, 8 + (j % 4) * 3, "#f1faf69b");
+      for (let j = 0; j < 5; j++) r(x + 25 + j, 33 + j * 3, 2, 4, ink);
+    } else {
+      for (let j = 0; j < 10; j++) {
+        const a = x + 2 + j * 6,
+          shade = j % 2 ? cream : "#ec5a31";
+        r(a, 32, 6, 10, shade);
+        r(a, 41, 6, 2, "#64333144");
+        if (shop.finishes.includes("windows")) {
+          oval(a + 3, 40, 6, 6, shade);
+          r(a + 1, 45, 4, 1, gold);
+        }
+      }
+    }
+    r(x + 1, 71, 63, 3, cream);
+  }
+  r(0, 77, 480, 5, "#9c452f");
+  r(0, 78, 480, 2, "#ffda88");
+}
+export function griddleHood(shop: Equipment) {
+  const trim = shop.finishes.includes("roof");
+  for (let y = 0; y < 11; y++)
+    r(222 - y, 29 + y, 84 + y * 2, 1, shop.roof ? "#bbd7d2" : "#935641");
+  box(210, 38, 108, 5, trim ? gold : shop.roof ? "#e5f4e3" : "#703931");
+  for (let i = 0; i < 18; i++)
+    r(224 + i * 5, 31, 2, 5, shop.roof ? "#427778" : "#643931");
+  if (trim) for (let x = 215; x < 317; x += 9) r(x, 39, 4, 2, cream);
+  if (!shop.roof)
+    for (const x of [223, 226, 272, 283, 303])
+      r(x, 39, 3, 4 + (x % 6), "#9d5328");
 }

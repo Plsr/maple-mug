@@ -1,10 +1,10 @@
 # Maple & Mug roadmap
 
-[The current game](../README.md) has four restaurants, 40 shifts and a four-stop Grand Tour. The eight proposed additions would bring the total to **12 restaurants and up to 120 shifts** if each earns a full ten-shift chapter.
+[The current game](../README.md) has five restaurants, 50 shifts and a four-stop Grand Tour. The seven remaining additions would bring the total to **12 restaurants and up to 120 shifts** if each earns a full ten-shift chapter.
 
 ## Feature status
 
-**3 complete · 1 partial · 6 planned** across the ten original priorities. The order below follows the original brainstorm. The [restaurant release order](#eight-releases-one-at-a-time) is separate.
+**3 complete · 2 partial · 5 planned** across the ten original priorities. The order below follows the original brainstorm. The [restaurant release order](#eight-releases-one-at-a-time) is separate.
 
 | Priority | Feature | Status | Shipped or remaining work | Impact | Effort |
 | --- | --- | --- | --- | --- | --- |
@@ -15,7 +15,7 @@
 | 5 | Interior customization | Partial | Projects, furnishings and room comparisons are live. [Style choices, naming and a photo album](#making-a-room-your-own) remain. | High | High |
 | 6 | Endless mode | Planned | Add [escalating waves and temporary perks](#endgame). | Very high | Medium |
 | 7 | Staff | Planned | Let players [hire and assign helpers](#staff-and-ownership). | Very high | High |
-| 8 | More restaurants | Planned | All [eight proposed venues](#eight-releases-one-at-a-time) have open issues. | Very high | High |
+| 8 | More restaurants | Partial | [Sunny Side](../README.md#sunny-side) is playable. Taco Truck is next in the [release order](#eight-releases-one-at-a-time). | Very high | High |
 | 9 | Daily challenges | Planned | Give everyone [the same daily setup and target](#endgame). | High | Medium |
 | 10 | Restaurant empire | Planned | Add [managers, passive income and reinvestment](#staff-and-ownership). | High | High |
 
@@ -38,11 +38,11 @@ The player carries coins and keeps each room’s equipment, repairs and best sco
 
 ## Eight releases, one at a time
 
-The order below is a recommendation. Start with Sunny Side because it reuses the counter and coffee systems and tests whether one new decision can make a familiar room feel different. Each linked issue has its own layout, capacity, shift progression and playtest question.
+The order below is a recommendation. Sunny Side reuses counter service and coffee refills to introduce breakfast combos. Each linked issue has its own layout, capacity, shift progression and playtest question.
 
 ### 1. [Sunny Side #18](https://github.com/Plsr/maple-mug/issues/18)
 
-**Easy · After Penny’s**
+**Playable · Easy · After Penny’s · 85 coins**
 
 Morning light falls across butter-yellow tiles, chrome stools and a fogged window overlooking a bus stop. Repair the griddle hood and striped awning, then watch the sun catch a polished six-seat counter.
 

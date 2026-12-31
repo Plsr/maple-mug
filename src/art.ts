@@ -1,5 +1,5 @@
 import type { Personality } from "./guests.ts";
-import { spots, type Accent, type Equipment } from "./career.ts";
+import { sunnySide, spots, type Accent, type Equipment } from "./career.ts";
 import type { Dish, Table } from "./game.ts";
 import { seatPosition } from "./departures.ts";
 import {
@@ -15,6 +15,9 @@ import {
   gold,
   pine,
   finishes,
+  breakfastWall,
+  breakfastFloor,
+  griddleHood,
   venueFloor,
   finishedFloor,
   windowFinish,
@@ -185,7 +188,9 @@ export function room(shop: Equipment) {
   const opening = !shop.roof && !shop.windows;
   const boarded = !shop.windows;
 
-  if (venue === 0 || venue === 3) {
+  const sunny = venue === sunnySide;
+  if (sunny) breakfastFloor(shop);
+  else if (venue === 0 || venue === 3) {
     r(0, 0, 480, 270, wood);
     venueFloor(shop);
   } else {
@@ -242,7 +247,8 @@ export function room(shop: Equipment) {
         brokenBoard(x, y);
     }
   }
-  if (venue !== 0 && shop.finishes.includes("floor")) finishedFloor(venue);
+  if (!sunny && venue !== 0 && shop.finishes.includes("floor"))
+    finishedFloor(venue);
   r(
     0,
     82,
@@ -250,7 +256,7 @@ export function room(shop: Equipment) {
     166,
     opening ? "#3b344a66" : boarded ? "#50293635" : "#50293610",
   );
-  if (!shop.roof) {
+  if (!sunny && !shop.roof) {
     // Leave the full counter and its guest aisle unobstructed.
     c.save();
     if (venue === 0) c.translate(-95, 34);
@@ -268,7 +274,8 @@ export function room(shop: Equipment) {
   for (const x of opening ? [] : boarded ? [49, 459] : [49, 176, 348, 459])
     for (let i = 0; i < 87; i++)
       r(x - i * 0.58, 84 + i, 46, 1, venue === 3 ? "#a7bcff16" : "#fff28d26");
-  if (venue !== 1) venueWall(shop);
+  if (sunny) breakfastWall(shop);
+  else if (venue !== 1) venueWall(shop);
   else {
     // Back wall, windows and kitchen pass
     r(0, 28, 480, 54, "#854638");
@@ -292,8 +299,10 @@ export function room(shop: Equipment) {
       r(x + 1, 30, 2, 51, "#aa5c39");
     }
   }
-  if (venue !== 0 && shop.finishes.includes("windows")) windowFinish(venue);
-  if (venue !== 0 && shop.finishes.includes("roof")) ceilingFinish(venue);
+  if (!sunny && venue !== 0 && shop.finishes.includes("windows"))
+    windowFinish(venue);
+  if (!sunny && venue !== 0 && shop.finishes.includes("roof"))
+    ceilingFinish(venue);
   for (const x of opening ? [] : shop.coffee ? [90, 376] : [376]) {
     for (let j = 0; j < 2; j++) {
       box(x, 46 + j * 14, 49, 4, "#ffb65f");
@@ -331,8 +340,8 @@ export function room(shop: Equipment) {
         8,
         8,
         j % 2 === i % 2
-          ? ["#55a29e", "#719887", "#407480", "#483646"][venue]
-          : ["#75beb4", "#90b49a", "#609399", "#6d4855"][venue],
+          ? ["#55a29e", "#719887", "#407480", "#483646", "#e89d45"][venue]
+          : ["#75beb4", "#90b49a", "#609399", "#6d4855", "#ffda86"][venue],
       );
   for (let i = 0; i < 5; i++) jar(220 + 8 * i, 41, i);
   box(218, 50, 45, 4, "#d07a42");
@@ -353,6 +362,7 @@ export function room(shop: Equipment) {
     box(x, 29, 16, 10, x % 2 ? (venue === 3 ? trim : cream) : cloth);
     r(x + 1, 32, 14, 2, x % 2 ? cream : shine);
   }
+  if (sunny) griddleHood(shop);
   if (shop.stove) {
     for (const x of [227, 241, 291, 305]) {
       box(x - 6, 70, 12, 8, ink);
@@ -408,7 +418,7 @@ export function room(shop: Equipment) {
   for (const x of [174, 354])
     for (const y of [137, 211]) {
       const index = (y === 137 ? 0 : 2) + (x === 174 ? 0 : 1);
-      if (venue === 0) continue;
+      if (venue === 0 || sunny) continue;
       if (index >= shop.tables) {
         // Leftover packing crates disappear as the floor is furnished.
         for (let j = 0; j < (index === 1 ? 2 : 1); j++) {
@@ -1227,7 +1237,7 @@ export function table(t: Table, time: number, venue = 1) {
   const clearing = phase === "Clear" || phase === "Clearing";
   const seated = party && phase !== "Walking" && (!clearing || !!t.dish);
   const w = n <= 2 ? 52 : 68;
-  if (venue !== 0) {
+  if (n !== 1) {
     const { wood, cloth, shine, trim } = finishes[venue];
     oval(x, y + 11, w + 25, 14, "#71323855");
     for (let i = 0; i < n; i++) {
@@ -1293,6 +1303,48 @@ export function serviceIcon(x: number, y: number, kind: ServiceIcon) {
   const white = "#fffbea",
     blue = "#86bdc3";
   switch (kind) {
+    case "Pancakes":
+      oval(x, y + 1, 18, 6, cream);
+      for (let j = 0; j < 3; j++) {
+        oval(x, y - 1 - j * 2, 15, 6, "#a34a24");
+        oval(x, y - 2 - j * 2, 15, 5, "#f1a94a");
+      }
+      r(x - 5, y - 4, 9, 2, "#b65223");
+      r(x + 2, y - 3, 2, 5, "#b65223");
+      r(x - 2, y - 6, 5, 3, "#fff285");
+      break;
+    case "Eggs":
+      oval(x - 2, y - 5, 13, 11, white);
+      oval(x + 4, y - 3, 9, 9, cream);
+      oval(x - 2, y - 3, 7, 7, "#ff9b18");
+      r(x - 3, y - 2, 3, 2, gold);
+      break;
+    case "Toast":
+      box(x - 6, y - 4, 12, 11, "#de7c38");
+      oval(x, y - 7, 16, 7, "#de7c38");
+      r(x - 4, y - 4, 8, 9, cream);
+      r(x - 3, y - 2, 6, 5, "#d53e49");
+      break;
+    case "Waffle":
+      box(x - 7, y - 6, 14, 13, "#ffbd48");
+      for (let j = -4; j <= 4; j += 4)
+        for (let i = -4; i <= 4; i += 4)
+          r(x + i - 1, y + j - 1, 2, 2, "#ad5226");
+      break;
+    case "Bacon":
+      for (let i = -6; i < 6; i++)
+        for (const j of [-5, 1]) {
+          const v = y + j + Math.round(Math.sin(i));
+          r(x + i, v, 1, 4, "#e04436");
+          r(x + i, v + 1, 1, 1, cream);
+        }
+      break;
+    case "Berries":
+      oval(x, y - 4, 16, 10, "#6dc8cf");
+      for (const i of [-5, 0, 5])
+        oval(x + i, y - 5, 6, 6, i ? "#e63750" : "#774a98");
+      r(x - 3, y - 7, 5, 2, "#95c955");
+      break;
     case "Ticket":
       box(x - 5, y - 6, 10, 13, white);
       r(x - 3, y - 4, 6, 2, "#e45136");

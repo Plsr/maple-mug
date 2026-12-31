@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import {
   shifts,
   venues,
+  mainRoute,
+  sunnySide,
   newCareer,
   completeShift,
   purchase,
@@ -202,7 +204,7 @@ for (const level of [6, 7])
 
 test("buying seating first and investing spare coins in repairs can finish all 40 shifts without replays", () => {
   const c = newCareer(0);
-  for (const [index, venue] of venues.entries()) {
+  for (const [index, venue] of mainRoute.entries()) {
     assert.equal(c.venue, index);
     for (const [level, shift] of venue.shifts.entries()) {
       if (c.tables < shift.tables) assert.ok(purchase(c, "tables"), shift.name);
@@ -211,12 +213,13 @@ test("buying seating first and investing spare coins in repairs can finish all 4
         if (!c[id] && !purchase(c, id)) break;
       }
       assert.ok(canStartShift(c, level), venue.name + " / " + shift.name);
-      if (level === 4) assert.equal(c.floor, false, venue.name + " finished too early");
+      if (level === 4)
+        assert.equal(c.floor, false, venue.name + " finished too early");
       const g = new Game(level, c);
       playShift(g, 0.25);
       completeShift(c, level, g.tips, g.score);
     }
-    if (index + 1 === venues.length) break;
+    if (index + 1 === mainRoute.length) break;
     assert.ok(canBuyVenue(c, index + 1), venue.name);
     assert.ok(buyVenue(c, index + 1));
   }
@@ -668,4 +671,23 @@ test("the final diner rush uses all six stools and sends the server to the chose
   assert.equal(game.tables[5].phase, "Ticket");
   assert.equal(game.server.x, game.tables[5].x);
   assert.ok(game.server.y < game.tables[5].y);
+});
+
+test("Sunny Side can finish all ten shifts with no coffee bonuses and funded repairs", () => {
+  const c = newCareer(sunnySide);
+  for (const [level, shift] of venues[sunnySide].shifts.entries()) {
+    for (const id of ["tables", "rugs", "roof", "windows", "floor"]) {
+      if (canStartShift(c, level)) break;
+      if (id === "tables" ? c.tables >= shift.tables : c[id]) continue;
+      for (let retry = 0; retry < 5 && !purchase(c, id); retry++)
+        completeShift(c, level - 1, 0);
+    }
+    assert.ok(canStartShift(c, level));
+    const game = new Game(level, c);
+    playShift(game, 0.25);
+    assert.equal(game.cups, 0);
+    completeShift(c, level, game.tips, game.score);
+  }
+  assert.equal(c.completed, 10);
+  assert.equal(c.tables, 6);
 });
