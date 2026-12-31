@@ -559,6 +559,16 @@ export function counterSurface(tables: number, career: Career) {
     text("1  TO GO", 138, 161, 12, ink);
     box(169, 151, 58 * tables - 4, 22, chrome);
     box(171, 153, 58 * tables - 8, 14, career.rugs ? "#135253" : "#da9562");
+    if (!career.rugs) {
+      for (let i = 0; i <= tables; i++) {
+        const x = 138 + 58 * i;
+        for (const side of [-1, 1]) {
+          r(x + side * 22 - 2, 154, 5, 4, "#864437");
+          r(x + side * 22, 157, 3, 4, "#ac6344");
+          r(x + side * 18, 168, 6, 4, "#59383a");
+        }
+      }
+    }
     for (let i = 1; i <= tables; i++) {
       const x = 138 + 58 * i;
       box(x - 10, 153, 20, 15, cream);
@@ -1041,7 +1051,7 @@ export function griddleHood(shop: Equipment) {
 
 // A curbside truck seen from the pickup line.
 export function truckRoom(shop: Equipment) {
-  const body = shop.windows ? "#26bdad" : "#378e8d",
+  const body = shop.windows ? "#26bdad" : "#777c70",
     pavement = shop.floor ? "#d19e73" : "#827278";
   r(0, 0, 480, 270, "#f89d66");
   oval(437, 33, 42, 42, "#ffe37d");
@@ -1057,6 +1067,23 @@ export function truckRoom(shop: Equipment) {
     if (!shop.floor)
       for (let k = 0; k < 6; k++)
         r(x + 4 + k * 2, 176 + (x % 59) + k * 2, 3, 3, "#544152");
+  }
+  if (!shop.floor) {
+    for (const [x, y] of [
+      [101, 219],
+      [304, 188],
+      [438, 231],
+    ]) {
+      oval(x, y, 45, 13, "#aa8d7a");
+      oval(x, y - 2, 42, 12, "#4c3b48");
+      oval(x + 3, y, 30, 6, "#63515a");
+      for (let j = 0; j < 8; j++) {
+        r(x + 14 + j * 3, y - 3 - j * 2, 4, 2, "#4c3b48");
+        if (j > 2) r(x + 23 + j, y - 9 - j * 2, 2, 3, "#4c3b48");
+      }
+      r(x - 17, y + 8, 6, 3, "#584652");
+      r(x + 12, y + 6, 4, 3, "#584652");
+    }
   }
   if (shop.finishes.includes("floor")) {
     for (let i = 0; i < 480; i += 16) {
@@ -1082,6 +1109,48 @@ export function truckRoom(shop: Equipment) {
   box(406, 112, 15, 5, ink);
   r(90, 140, 377, 5, gold);
   r(90, 145, 377, 4, "#e84b38");
+  if (!shop.windows) {
+    // Mismatched sheet metal, worn paint and a taped cab window.
+    for (let x = 91; x < 390; x += 50) {
+      r(x, 91, 48, 62, x % 100 < 50 ? "#7c8073" : "#626965");
+      r(x, 91, 1, 62, "#464048");
+      for (let y = 95; y < 153; y += 17) r(x + 2, y, 2, 2, "#c8ac83");
+    }
+    for (const [x, y, w] of [
+      [92, 94, 34],
+      [137, 137, 19],
+      [169, 92, 42],
+      [221, 141, 25],
+      [306, 120, 31],
+      [352, 95, 34],
+      [397, 131, 23],
+      [428, 114, 12],
+      [444, 141, 19],
+    ]) {
+      r(x, y, w, 5, "#a35b3d");
+      r(x + 4, y - 2, w - 6, 10, "#854137");
+      r(x + 6, y, w - 9, 5, "#5b3738");
+      r(x + 4, y + 6, 3, 7, "#a35b3d");
+      r(x + w - 4, y + 4, 2, 6, "#a35b3d");
+      r(x + 1, y + 7, 2, 2, "#d39054");
+    }
+    for (const [x, y] of [
+      [114, 107],
+      [193, 98],
+      [340, 126],
+    ]) {
+      box(x, y, 29, 17, "#9f9282", "#563e41");
+      r(x + 2, y + 2, 24, 1, "#d5bb93");
+      for (const dx of [3, 24])
+        for (const dy of [3, 12]) r(x + dx, y + dy, 2, 2, ink);
+    }
+    for (let i = 0; i < 8; i++) {
+      r(416 + i * 3, 84 + i * 2, 4, 2, "#b8c5a6");
+      r(427 + i * 2, 92 - i * 3, 2, 4, "#b8c5a6");
+    }
+    r(450, 139, 17, 5, "#836558");
+    r(457, 112, 10, 8, "#9e7b5a");
+  }
   box(103, 42, 283, 48, "#633038");
   r(103, 87, 283, 4, shop.windows ? cream : "#a26b4a");
   for (const x of [195, 290]) r(x, 44, 3, 44, ink);
@@ -1107,11 +1176,24 @@ export function truckRoom(shop: Equipment) {
       oval(x + 4, y + 10, 6, 5, "#ffed7d");
     }
   }
-  if (!shop.roof)
-    for (const x of [112, 164, 335, 371]) {
-      r(x, 98 + (x % 13), 14, 3, pine);
-      r(x + 4, 101 + (x % 13), 9, 2, "#67b7a5");
+  if (!shop.roof) {
+    // Splintered fascia with dangling ends and crude timber braces.
+    for (const x of [97, 185, 302, 379]) {
+      r(x, 33, 6, 10, "#59383a");
+      r(x, 39, 3, 6, "#b88157");
+      r(x + 8, 35, 7, 2, "#56383a");
     }
+    for (const x of [92, 389]) {
+      box(x, 41, 6, 66, "#9d6142");
+      for (let j = 0; j < 15; j++)
+        r(x + (x < 200 ? j : -j), 104 - j, 6, 5, "#c08c5b");
+      r(x + 2, 103, 2, 2, ink);
+    }
+    for (const x of [135, 267, 349]) {
+      for (let j = 0; j < 9; j++) r(x + j * 3, 31 + j, 4, 4, "#dfb374");
+      for (const j of [1, 7]) r(x + j * 3, 32 + j, 2, 2, ink);
+    }
+  }
   box(6, 66, 72, 180, "#475363");
   for (let y = 81; y < 245; y += 42)
     for (let x = 10; x < 73; x += 10) r(x, y, 6, 2, gold);
