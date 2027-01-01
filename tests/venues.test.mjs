@@ -1,7 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  availableVenues,
   buyVenue,
+  townOrder,
+  sunnySide,
+  tacoTruck,
   canBuyVenue,
   canStartShift,
   completeShift,
@@ -430,4 +434,22 @@ test("A second oven is a one-time Little Italy purchase, independent of stove sp
   assert.equal(loaded.secondOven, true);
   assert.equal(new Game(0, loaded).ovens.length, 2);
   assert.equal(new Game(9, newCareer(littleItaly)).ovens.length, 1);
+});
+
+test("one storefront per save slot and purchases remain available across town", () => {
+  assert.deepEqual(
+    [...townOrder].sort((a, b) => a - b),
+    venues.map((_, i) => i),
+  );
+  const c = newCareer(0);
+  c.coins = 1000;
+  assert.deepEqual(availableVenues(c), []);
+  completeShift(c, 9, 0);
+  assert.deepEqual(availableVenues(c), [sunnySide, tacoTruck, 1]);
+  assert.ok(buyVenue(c, 1));
+  completeShift(c, 9, 0);
+  assert.deepEqual(availableVenues(c), [sunnySide, tacoTruck, littleItaly, 2]);
+  for (const i of [littleItaly, tacoTruck, sunnySide, 2])
+    assert.ok(buyVenue(c, i));
+  assert.deepEqual(availableVenues(c), []);
 });

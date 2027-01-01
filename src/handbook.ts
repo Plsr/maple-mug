@@ -303,7 +303,7 @@ const breakfastTopic: [string, Row[]] = [
     [
       "Pancakes",
       "Breakfast by the bus stop",
-      "Finish Penny’s, then select it on the town map.",
+      "Finish Penny’s, then tap Sunny Side on the map.",
       "Open Sunny Side for 85 coins. Coffee is included.",
     ],
     [

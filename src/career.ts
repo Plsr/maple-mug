@@ -539,6 +539,20 @@ export const littleItaly = venues.findIndex((v) => v.pizzeria);
 export const prerequisite = (index: number) =>
   venues[index].branchOf ?? index - 1;
 
+// Display the town in buy-in order without changing the venue IDs in saves.
+export const townOrder = venues
+  .map((_, i) => i)
+  .sort((a, b) => venues[a].price - venues[b].price);
+export function availableVenues(c: Career) {
+  return townOrder.filter(
+    (i) =>
+      i > 0 &&
+      !venueProgress(c, i) &&
+      venueProgress(c, prerequisite(i))?.completed ===
+        venues[prerequisite(i)].shifts.length,
+  );
+}
+
 export const spots = [
   [103, 133],
   [103, 181],
@@ -606,12 +620,7 @@ export function visitVenue(c: Career, index: number) {
   return true;
 }
 export function canBuyVenue(c: Career, index: number) {
-  if (!venues[index] || index < 1 || venueProgress(c, index)) return false;
-  return (
-    venueProgress(c, prerequisite(index))?.completed ===
-      venues[prerequisite(index)].shifts.length &&
-    c.coins >= venues[index].price
-  );
+  return availableVenues(c).includes(index) && c.coins >= venues[index].price;
 }
 export function buyVenue(c: Career, index: number) {
   if (!canBuyVenue(c, index)) return false;

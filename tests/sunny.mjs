@@ -100,9 +100,9 @@ try {
   await page.reload();
   await see("Replay final");
   await tap(103, 217);
-  await see("Sunny Side  >");
+  await see("Sunny Side");
   await shot("map");
-  await tap(218, 227);
+  await tap(103, 90);
   await see("Buy for 85 coins");
   await shot("branch");
   await tap(371, 228);

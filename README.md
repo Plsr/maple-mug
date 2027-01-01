@@ -16,7 +16,7 @@ The [shop](docs/learn/shop.png) shows all three tabs from the first visit. Use *
 
 [View the town map](docs/career/town.png) · [See the finished six-stool counter](docs/career/full-counter.png) · [Compare the renovations](docs/career/venue-comparison.png)
 
-Start with a single stool at Penny’s. Walk-ins seat themselves. Tap **Take order** to begin, then use the kitchen, payment and cleanup controls below. Extend the counter after shifts 1, 3, 5, 7 and 9. Each purchase adds a stool and lengthens the same worktop. The finale brings in 18 diners for six stools. Tap the restaurant name or **Town map** to browse the neighborhood.
+Start with a single stool at Penny’s. Walk-ins seat themselves. Tap **Take order** to begin, then use the kitchen, payment and cleanup controls below. Extend the counter after shifts 1, 3, 5, 7 and 9. Each purchase adds a stool and lengthens the same worktop. The finale brings in 18 diners for six stools. Tap the restaurant name or **Town map** to browse the neighborhood. All seven restaurants have their own storefronts in buy-in order. Tap any building or nameplate to see progress, unlock conditions or purchase options. Try `?demo=town` on a preview build to browse with the first two finales completed.
 
 | Restaurant | Buy-in | Shifts | Base wage | Service |
 | --- | ---: | ---: | ---: | --- |
@@ -30,7 +30,7 @@ Start with a single stool at Penny’s. Walk-ins seat themselves. Tap **Take ord
 
 ### Sunny Side
 
-Win Penny’s last shift, open **Town map**, select **Penny’s**, then tap **Sunny Side**. You can buy the breakfast counter or keep saving for Maple & Mug. The other route stays open. Two replays at a fully repaired Penny’s cover the 85-coin price even without tips.
+Win Penny’s last shift, open **Town map**, then tap **Sunny Side**. You can buy the breakfast counter or keep saving for Maple & Mug. The other route stays open. Two replays at a fully repaired Penny’s cover the 85-coin price even without tips.
 
 Start with two stools, a coffee machine and a choice of pancakes or eggs. Expand to six seats as the menu grows. Commuters order a plate and coffee on one ticket. A check mark replaces each delivered item. Serve both in either order for 12 extra tips at payment. If the machine is brewing, take payment after the plate and skip the bonus. The machine uses the usual refill timer.
 
@@ -38,7 +38,7 @@ Start with two stools, a coffee machine and a choice of pancakes or eggs. Expand
 
 ### Taco Truck
 
-After winning Penny’s last shift, select **Penny’s → Taco Truck** on the town map. Spot 1 is the pickup window. The to-go line advances automatically. Drag solo guests from the dine-in line to a free stool. Expand from two stools to five over ten shifts.
+After winning Penny’s last shift, select **Taco Truck** on the town map. Spot 1 is the pickup window. The to-go line advances automatically. Drag solo guests from the dine-in line to a free stool. Expand from two stools to five over ten shifts.
 
 You run the truck solo. Take an order and tap its station to start preparation. Salad takes 2 seconds, tacos 2.5 seconds and nachos 3 seconds. All three stations can work at once. Tap a station again to collect the order and serve any guest with a matching order. If two guests want the same dish, both light up. You can serve the less patient guest first without losing progress on the other order. Take payment immediately at the pickup window or after a seated guest finishes eating. Each station holds one order until collection. Upgrade prep stations to cut all three timers by 15%, 30% or 45%.
 
@@ -48,7 +48,7 @@ Try `?demo=truck&match` for two taco orders with one portion ready, `?demo=truck
 
 ### Little Italy
 
-After winning the Maple & Mug finale, choose **Town map → Maple & Mug → Little Italy**. Grow from two gingham tables to four. The pizzeria costs 160 coins. Three replays of a fully repaired café cover that even without tips. Harbor Grill remains available.
+After winning the Maple & Mug finale, choose **Town map → Little Italy**. Grow from two gingham tables to four. The pizzeria costs 160 coins. Three replays of a fully repaired café cover that even without tips. Harbor Grill remains available.
 
 Take orders and send pizzas to a free oven. Send pasta, salad and birthday cake to the kitchen. Each stop takes only its own tickets. Queue both stops to cook in parallel. Tap a station again to collect ready dishes. Serve a matching table, take payment and clear plates as usual. On birthdays, clear the plates and take the cake order before payment.
 
@@ -163,7 +163,7 @@ Tap **Take payment** once when a party finishes eating. The server spends one se
 
 Vercel builds the repository root with the Vite preset, Node.js 22.x and `npm run build`, then serves `dist/`. No environment variables are required. Push to `main` for production or use a feature branch for a preview.
 
-Use `?demo=sunny` for opening day, `?demo=sunny&rush` for the fully restored finale or `?demo=sunny&shop` for the store. Run `node tests/sunny.mjs` against a development or preview build to check phone controls and buying the branch.
+Use `?demo=sunny` for opening day, `?demo=sunny&rush` for the fully restored finale or `?demo=sunny&shop` for the store. Run `node tests/sunny.mjs` against a development or preview build to check phone controls and buying the restaurant.
 
 Development and Vercel preview builds accept `?demo=learn` (fresh tutorial) and `?demo=learn&after=1` through `?demo=learn&after=6` (sample shops after each win), `?demo=gear` (try equipment before Shift 10), `?demo=coffee` (resume and bring coffee to the diners while they eat), `?demo=reviews` (read sample reviews, then finish the last checkout at Penny’s), `?demo=bonus` (tap the first stool to collect a regular’s bonus), `?demo=guests` (all eight personalities in Full House), `?demo=workshop` (buy a fourth stool), `?demo=rush` (six-stool finale), `?demo=harbor`, `?demo=moonrise` and `?demo=tour` for direct playtesting. These sessions reset on reload and leave your regular save alone. Production builds omit the shortcuts.
 

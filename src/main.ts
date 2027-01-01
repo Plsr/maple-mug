@@ -23,9 +23,8 @@ import {
   type Accent,
   venues,
   mainRoute,
-  sunnySide,
-  tacoTruck,
-  littleItaly,
+  availableVenues,
+  prerequisite,
   truckDishes,
   visitVenue,
   buyVenue,
@@ -135,7 +134,10 @@ let shopping =
   (!canStartShift(career, g.level) &&
     (!g.started || (g.done && g.score < g.shift.goal)));
 let choosingShift = false;
-let view: DistrictView | undefined;
+let view: DistrictView | undefined =
+  demo && demoName === "town"
+    ? { page: "map", index: career.venue }
+    : undefined;
 let showcase = false;
 let tourIntro = !!tour && !g.started;
 let confirmExit = false;
@@ -1753,29 +1755,18 @@ function draw(time: number) {
       cream,
       "left",
     );
-    const next = mainRoute[career.venue + 1];
+    const options = availableVenues(career);
+    const next =
+      options.find((i) => prerequisite(i) === career.venue) ?? options[0];
     text(
-      career.venue === 0
-        ? "Sunny Side " +
-            venues[sunnySide].price +
-            " • Taco Truck " +
-            venues[tacoTruck].price +
-            "   •   Maple & Mug " +
-            venues[1].price +
-            " coins"
-        : career.venue === 1
-          ? "Little Italy " +
-            venues[littleItaly].price +
-            " • Harbor Grill " +
-            venues[2].price +
-            " coins"
-          : !next
-            ? current().name + " restored • Back to town"
-            : next.name +
-              "   •   " +
-              next.price +
-              " coins   /   You have " +
-              career.coins,
+      next === undefined
+        ? current().name + " restored • Back to town"
+        : "Visit " +
+            venues[next].name +
+            " • " +
+            venues[next].price +
+            " coins" +
+            (options.length > 1 ? " or explore town" : ""),
       14,
       252,
       13,
@@ -1790,7 +1781,7 @@ function draw(time: number) {
       "Town map",
       () => {
         showcase = false;
-        showMap(career.venue <= 1 || !next ? career.venue : career.venue + 1);
+        showMap(next);
       },
       true,
     );
@@ -2606,7 +2597,7 @@ function shop() {
         "#773833",
       );
   } else {
-    const nextVenue = mainRoute[career.venue + 1];
+    const options = availableVenues(career);
     const milestone = shifts.findIndex(
       (_, level) => level >= next && requiredRepairs(level) > completed,
     );
@@ -2619,30 +2610,18 @@ function shop() {
           " • Each adds " +
           repairBonus +
           " coins per win"
-        : career.venue === 1 &&
-            career.completed === shifts.length &&
-            !venueProgress(career, littleItaly)
-          ? "Town map • Little Italy " +
-            venues[littleItaly].price +
-            " coins • Harbor Grill " +
-            venues[2].price +
-            " coins"
-          : nextVenue && !venueProgress(career, career.venue + 1)
-            ? "Next • " +
-              nextVenue.name +
-              " / " +
-              nextVenue.price +
-              " coins • " +
-              (career.completed === shifts.length
-                ? "Open Town map"
-                : "Win shift " + shifts.length)
+        : career.completed < shifts.length
+          ? "Win shift " + shifts.length + " • " + current().name + " finale"
+          : options.length
+            ? "Town map • " +
+              options.length +
+              (options.length === 1 ? " restaurant" : " restaurants") +
+              " available from " +
+              venues[options[0]].price +
+              " coins"
             : tourUnlocked(career)
               ? "Grand Tour unlocked • Town map > Awards"
-              : current().branchOf !== undefined
-                ? "Visit " +
-                  venues[current().branchOf!].name +
-                  " on the map to continue the main route"
-                : "Finish the four main restaurants for the Grand Tour";
+              : "Town map • Visit another restaurant to continue";
     if (!storage.problem) text(goal, 240, footer + 29, 11, pine);
     button(234, footer, 84, "Shifts", () => (choosingShift = true));
     button(

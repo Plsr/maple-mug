@@ -127,9 +127,9 @@ try {
   await page.reload();
   await see("Replay final");
   await tap(103, 217);
-  await see("Taco Truck  >");
+  await see("Taco Truck");
   await shot("map");
-  await tap(218, 247);
+  await tap(171, 90);
   await see("Buy for 95 coins");
   await shot("branch");
   await tap(371, 228);
