@@ -7,6 +7,7 @@ import {
   mainRoute,
   sunnySide,
   tacoTruck,
+  littleItaly,
   newCareer,
   completeShift,
   purchase,
@@ -181,12 +182,12 @@ function playShift(g, step) {
     if (!g.stops.length && g.busyTable === -1) {
       const find = (phase) => g.tables.findIndex((t) => t.phase === phase);
       if (g.activeMeal) g.send(g.activeMeal.table);
+      else if (g.nextOven) g.send(g.nextOven);
       else if (g.nextPrep) g.send(g.nextPrep);
       else if (find("Pay") >= 0) g.send(find("Pay"));
       else if (g.free && find("Clear") >= 0) g.send(find("Clear"));
       else if (g.free && find("Order") >= 0) g.send(find("Order"));
-      else if (g.has("Ticket") || (g.free && find("Ready") >= 0))
-        g.send("Kitchen");
+      else if (g.nextKitchen) g.send("Kitchen");
       else if (g.has("Dishes")) g.send("Sink");
     }
     tick(g, step);
@@ -717,3 +718,28 @@ test("Taco Truck can finish all ten shifts with no upgrades and funded repairs",
   assert.equal(c.completed, 10);
   assert.equal(c.tables, 5);
 });
+
+for (const count of [1, 2])
+  test(`Little Italy can fund all ten shifts with ${count === 1 ? "one oven" : "two ovens"}`, () => {
+    const c = newCareer(littleItaly);
+    if (count === 2) {
+      // Spend savings before the first shift, leaving the same starting cash.
+      c.coins = 100;
+      assert.ok(purchase(c, "secondOven"));
+      assert.equal(c.coins, 0);
+    }
+    for (const [level, shift] of venues[littleItaly].shifts.entries()) {
+      if (c.tables < shift.tables) assert.ok(purchase(c, "tables"), shift.name);
+      for (const id of ["rugs", "roof", "windows", "floor"]) {
+        if (canStartShift(c, level)) break;
+        if (!c[id]) assert.ok(purchase(c, id), shift.name);
+      }
+      assert.ok(canStartShift(c, level));
+      const game = new Game(level, c);
+      assert.equal(game.ovens.length, count);
+      playShift(game, 0.25);
+      completeShift(c, level, game.tips, game.score);
+    }
+    assert.equal(c.completed, 10);
+    assert.equal(c.tables, 4);
+  });

@@ -13,6 +13,7 @@ import {
   text,
   type ServiceIcon,
 } from "./art.ts";
+import { burnSeconds } from "./game.ts";
 import { steps, type Section } from "./lessons.ts";
 import { star } from "./district.ts";
 import type { Career } from "./career.ts";
@@ -369,11 +370,48 @@ export function handbook(
   button: Button,
   breakfast: boolean,
   takeaway: boolean,
+  pizzeria: boolean,
 ) {
-  const pages: [string, Row[]][] = takeaway
+  const pages: [string, Row[]][] = pizzeria
     ? [
-        truckTopic,
-        truckTray,
+        [
+          "Little Italy",
+          [
+            [
+              "Margherita",
+              "Load a free oven",
+              "Take an order, then tap a free oven to start",
+              "the next pizza. Tap Remake after a burn.",
+            ],
+            [
+              "Clock",
+              "Listen for the bell",
+              "Tap again to collect, then serve a matching table.",
+              "From shift 2, collect pizzas within " +
+                burnSeconds +
+                " seconds.",
+            ],
+            [
+              "Pasta",
+              "Use the kitchen",
+              "Take pasta, salad and cake tickets to Kitchen.",
+              "Tap again to pick up. These dishes never burn.",
+            ],
+          ],
+        ],
+        [
+          "Tray & route",
+          [
+            [
+              "Ticket",
+              "Split your tickets",
+              "Each stop takes only its own tickets. Queue",
+              "both stops to cook pizza and pasta together.",
+            ],
+            topics[1][1][1],
+            topics[1][1][2],
+          ],
+        ],
         topics[2],
         [
           "Upgrades",
@@ -381,20 +419,39 @@ export function handbook(
             ...topics[3][1].slice(0, 2),
             [
               "Clock",
-              "Faster service",
-              "Upgrade prep stations for shorter timers.",
-              "The card reader speeds up payments.",
+              "Two pizzas at once",
+              "Buy a second oven to bake in parallel.",
+              "Oven speed tiers cut baking time by 15% each.",
             ],
           ],
         ],
-        topics[4],
-        ...topics.slice(6),
+        ...topics.slice(4),
       ]
-    : breakfast
-      ? topics.map((topic) =>
-          topic[0] === "Table service" ? breakfastTopic : topic,
-        )
-      : topics;
+    : takeaway
+      ? [
+          truckTopic,
+          truckTray,
+          topics[2],
+          [
+            "Upgrades",
+            [
+              ...topics[3][1].slice(0, 2),
+              [
+                "Clock",
+                "Faster service",
+                "Upgrade prep stations for shorter timers.",
+                "The card reader speeds up payments.",
+              ],
+            ],
+          ],
+          topics[4],
+          ...topics.slice(6),
+        ]
+      : breakfast
+        ? topics.map((topic) =>
+            topic[0] === "Table service" ? breakfastTopic : topic,
+          )
+        : topics;
   r(0, 0, 480, 270, "#241727c9");
   panel(15, 7, 450, 256, cream, "#c98e62");
   panel(21, 13, 438, 34, pine, "#14383a");

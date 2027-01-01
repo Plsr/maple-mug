@@ -94,7 +94,7 @@ test("walking to a station survives reload and a walkout releases only that gues
 test("v15 keeps Sunny Side, two Penny’s replays fund the truck independently", () => {
   const old = JSON.parse(encode(fresh(sunnySide)));
   old.version = 15;
-  old.career.others.pop();
+  old.career.others.length = 5;
   const c = decode(JSON.stringify(old)).career;
   assert.equal(c.venue, sunnySide);
   assert.equal(c.others[tacoTruck], null);

@@ -27,6 +27,8 @@ export const menu = [
   "Lime",
   "Nachos",
   "Wrap",
+  "Margherita",
+  "Mushroom",
 ] as const;
 export type Dish = (typeof menu)[number];
 
@@ -142,6 +144,7 @@ export const venues: {
   branchOf?: number;
   breakfast?: boolean;
   takeaway?: boolean;
+  pizzeria?: boolean;
   // Indexed by number of courses minus one, then course number minus one.
   menus: Dish[][][];
 }[] = [
@@ -426,12 +429,113 @@ export const venues: {
       counterShift("Lunch Break", 5, 16, 1440, 3.6, 0.92, 3.2),
     ],
   },
+  {
+    name: "Little Italy",
+    price: 160,
+    wage: 50,
+    branchOf: 1,
+    pizzeria: true,
+    menus: [[["Margherita", "Mushroom", "Salad", "Pasta"]]],
+    shifts: [
+      {
+        name: "First Slice",
+        tables: 2,
+        goal: 430,
+        interval: 10,
+        sizes: [2, 3, 1, 2],
+        pace: 0.72,
+        patience: 2.2,
+      },
+      {
+        name: "Pasta Night",
+        tables: 2,
+        goal: 580,
+        interval: 8,
+        sizes: [2, 4, 1, 2, 2],
+        pace: 0.75,
+        patience: 2.5,
+      },
+      {
+        name: "Family Lunch",
+        tables: 3,
+        goal: 670,
+        interval: 7.6,
+        sizes: [2, 4, 2, 2, 1, 3],
+        pace: 0.78,
+        patience: 2.8,
+      },
+      {
+        name: "Birthday Pie",
+        tables: 3,
+        goal: 800,
+        interval: 7.8,
+        sizes: [2, 3, 1, 2, 2, 4, 2],
+        pace: 0.8,
+        patience: 2.9,
+      },
+      {
+        name: "Piazza Market",
+        tables: 3,
+        goal: 870,
+        interval: 7.2,
+        sizes: [2, 1, 4, 2, 2, 1, 3, 2],
+        pace: 0.82,
+        patience: 3,
+      },
+      {
+        name: "Dinner Bell",
+        tables: 4,
+        goal: 990,
+        interval: 7,
+        sizes: [2, 1, 4, 2, 2, 3, 4, 2, 2],
+        pace: 0.84,
+        patience: 3.2,
+      },
+      {
+        name: "Seven Candles",
+        tables: 4,
+        goal: 1080,
+        interval: 7.1,
+        sizes: [2, 1, 3, 4, 2, 2, 3, 2, 2, 1],
+        pace: 0.86,
+        patience: 3.3,
+      },
+      {
+        name: "Street Music",
+        tables: 4,
+        goal: 1160,
+        interval: 6.7,
+        sizes: [2, 1, 4, 2, 2, 3, 4, 2, 1, 2, 2],
+        pace: 0.88,
+        patience: 3.4,
+      },
+      {
+        name: "Festival Eve",
+        tables: 4,
+        goal: 1300,
+        interval: 6.6,
+        sizes: [2, 2, 1, 3, 2, 4, 3, 2, 2, 2, 1, 4],
+        pace: 0.91,
+        patience: 3.5,
+      },
+      {
+        name: "La Festa",
+        tables: 4,
+        goal: 1420,
+        interval: 6.8,
+        sizes: [2, 1, 4, 2, 2, 3, 4, 2, 3, 2, 1, 4, 2],
+        pace: 0.94,
+        patience: 3.4,
+      },
+    ],
+  },
 ];
 
 // Save slots are append-only. The original route and tour have fixed stops.
 export const mainRoute = venues.filter((v) => v.branchOf === undefined);
 export const tacoTruck = venues.findIndex((v) => v.takeaway);
 export const sunnySide = venues.findIndex((v) => v.breakfast);
+export const littleItaly = venues.findIndex((v) => v.pizzeria);
 export const prerequisite = (index: number) =>
   venues[index].branchOf ?? index - 1;
 
@@ -457,6 +561,7 @@ function newVenue(venue: number) {
     coffee: venues[venue].breakfast ? 1 : 0,
     decor: false,
     stove: 0,
+    secondOven: false,
     bar: false,
     finishes: [] as RepairId[],
     floor: false,
@@ -626,16 +731,20 @@ export function gearOffers(c: Career) {
       const cost = Math.ceil(
         (item.prices[level] ?? 0) * (counter && !portable ? 0.5 : 1),
       );
+      const timedStation =
+        item.id === "stove" &&
+        (c.venue === tacoTruck || c.venue === littleItaly);
+      const task = c.venue === tacoTruck ? "prep" : "bake time";
       return {
         ...item,
-        name:
-          c.venue === tacoTruck && item.id === "stove"
+        name: timedStation
+          ? c.venue === tacoTruck
             ? "Prep stations"
-            : item.name,
-        effects:
-          c.venue === tacoTruck && item.id === "stove"
-            ? ["15% shorter prep", "30% shorter prep", "45% shorter prep"]
-            : item.effects,
+            : "Pizza ovens"
+          : item.name,
+        effects: timedStation
+          ? [15, 30, 45].map((percent) => percent + "% shorter " + task)
+          : item.effects,
         level,
         portable,
         cost,
@@ -810,6 +919,32 @@ const projects = [
       cost: 45,
     },
   ],
+  [
+    {
+      id: "roof",
+      name: "Restore lamps",
+      description: "Clean soot from the lamps",
+      cost: 75,
+    },
+    {
+      id: "windows",
+      name: "Repair shutters",
+      description: "Reopen the street windows",
+      cost: 105,
+    },
+    {
+      id: "floor",
+      name: "Patch mosaic",
+      description: "Replace the cracked tiles",
+      cost: 150,
+    },
+    {
+      id: "rugs",
+      name: "Herb mats",
+      description: "Lay mats beneath the tables",
+      cost: 65,
+    },
+  ],
 ] as const;
 const makeovers = [
   { name: "Neon trim", cost: 95 },
@@ -818,6 +953,7 @@ const makeovers = [
   { name: "Chandeliers", cost: 210 },
   { name: "Sunrise lights", cost: 95 },
   { name: "String lights", cost: 95 },
+  { name: "Basil garden", cost: 155 },
 ];
 
 export function furnish(
@@ -892,6 +1028,18 @@ export function offers(c: Career) {
             : 70,
       owned: expanded,
     },
+    ...(c.venue === littleItaly
+      ? [
+          {
+            id: "secondOven" as const,
+            name: "Second oven",
+            description: "Bake two pizzas at once",
+            cost: 100,
+            after: 0,
+            owned: c.secondOven,
+          },
+        ]
+      : []),
     ...projects[c.venue].map((item) => ({
       ...item,
       owned: c[item.id],
@@ -905,7 +1053,9 @@ export function offers(c: Career) {
       description:
         c.venue === 1
           ? "Fresh paint and +5 tips per party"
-          : "New lighting and +5 tips per party",
+          : c.venue === littleItaly
+            ? "Fresh basil and +5 tips per party"
+            : "New lighting and +5 tips per party",
     },
   ].map((item) => ({
     ...item,
@@ -1056,6 +1206,28 @@ const venueFinishes = [
       name: "Chrome ledge",
       description: "Polish the pickup shelf",
       cost: 40,
+    },
+  },
+  {
+    roof: {
+      name: "Brass pendants",
+      description: "Fit polished brass shades",
+      cost: 60,
+    },
+    windows: {
+      name: "Striped awnings",
+      description: "Shade the street windows",
+      cost: 75,
+    },
+    floor: {
+      name: "Terrazzo stars",
+      description: "Set stars in the mosaic",
+      cost: 100,
+    },
+    rugs: {
+      name: "Olive borders",
+      description: "Weave an olive leaf trim",
+      cost: 45,
     },
   },
 ] as const;

@@ -2,7 +2,13 @@ import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { fresh, encode, saveKey } from "../src/save.ts";
 import { Game } from "../src/game.ts";
-import { venues, mainRoute, completeShift, visitVenue } from "../src/career.ts";
+import {
+  venues,
+  littleItaly,
+  mainRoute,
+  completeShift,
+  visitVenue,
+} from "../src/career.ts";
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM });
 const errors = [];
@@ -131,6 +137,31 @@ try {
   await tap(355, 227);
   await see("Replay final");
   assert.equal((await read()).career.tables, 6);
+  const cafe = portfolio();
+  visitVenue(cafe.career, 1);
+  cafe.career.coins = venues[littleItaly].price;
+  await load(cafe, "Café upgrades");
+  await tap(107, 237);
+  await see("Little Italy  >");
+  await tap(220, 225);
+  await see("Maple & Mug  >");
+  await shot("little-italy-map");
+  await tap(380, 225);
+  await see("Buy Little Italy?");
+  await tap(311, 181);
+  await see("Pizza ovens");
+  await shot("little-italy-shop");
+  await page.reload();
+  await see("Start shift 1");
+  const pizzeria = (await read()).career;
+  assert.equal(pizzeria.venue, littleItaly);
+  assert.equal(pizzeria.coins, 0);
+  assert.equal(pizzeria.tables, 2);
+  await tap(107, 237);
+  await tap(220, 225);
+  await see("Visit Maple & Mug");
+  await tap(380, 225);
+  await see("Café upgrades");
   const end = portfolio();
   await load(end, "Replay final");
   await tap(107, 217);

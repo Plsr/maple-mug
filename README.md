@@ -2,7 +2,7 @@
 
 [Play Maple & Mug](https://maple-mug.vercel.app)
 
-A pixel-art restaurant career with 60 shifts for landscape browsers. See the [game design decisions](docs/game-scope.md) and [proposed restaurants and feature roadmap](docs/restaurant-roadmap.md).
+A pixel-art restaurant career with 70 shifts for landscape browsers. See the [game design decisions](docs/game-scope.md) and [proposed restaurants and feature roadmap](docs/restaurant-roadmap.md).
 
 ## Learning the game
 
@@ -26,6 +26,7 @@ Start with a single stool at Penny’s. Walk-ins seat themselves. Tap **Take ord
 | Moonrise | 300 | 10 | 75 | Rooftop dining with up to three courses |
 | Sunny Side | 85 | 10 | 35 | Optional breakfast counter after Penny’s |
 | Taco Truck | 95 | 10 | 35 | Optional pickup and dine-in service after Penny’s |
+| Little Italy | 160 | 10 | 50 | Optional pizzeria after Maple & Mug |
 
 ### Sunny Side
 
@@ -45,6 +46,20 @@ Try `?demo=truck&match` for two taco orders with one portion ready, `?demo=truck
 
 [Opening shift](docs/truck/opening.png) · [Both queues](docs/truck/lines.png) · [Dine-in service](docs/truck/dining.png) · [Ready for pickup](docs/truck/lunch.png) · [Restored truck](docs/truck/restored.png)
 
+### Little Italy
+
+After winning the Maple & Mug finale, choose **Town map → Maple & Mug → Little Italy**. Grow from two gingham tables to four. The pizzeria costs 160 coins. Three replays of a fully repaired café cover that even without tips. Harbor Grill remains available.
+
+Take orders and send pizzas to a free oven. Send pasta, salad and birthday cake to the kitchen. Each stop takes only its own tickets. Queue both stops to cook in parallel. Tap a station again to collect ready dishes. Serve a matching table, take payment and clear plates as usual. On birthdays, clear the plates and take the cake order before payment.
+
+- Start with one oven. Buy a second for 100 coins in Upgrades whenever you can afford it. Both ovens draw from the same pizza queue. Pizzas cannot burn during shift 1.
+- Margherita takes 3.5 seconds and mushroom pizza takes 4. Collect each within 8 seconds of the bell. The countdown turns red for the last 3 seconds. A burnt pizza returns to the queue for a free remake.
+- The chef makes pasta in 3 seconds and salad or birthday cake in 1.5 seconds. Kitchen dishes never burn. Local oven upgrades shorten pizza baking times by 15%, 30% or 45%. The pickup window stays the same.
+
+Preview builds support `?demo=italy`, `?demo=italy&mixed` (one pizza and one pasta ticket), `?demo=italy&rush` (two ready pizzas), `?demo=italy&finale` and `?demo=italy&shop`. Run `node tests/italy.mjs` against the dev server for touch and mouse checks.
+
+[Opening shift](docs/italy/opening.png) · [Pizza and pasta](docs/italy/mixed.png) · [Two ready pizzas](docs/italy/rush.png) · [Restored dining room](docs/italy/restored.png)
+
 ### Restaurant projects
 
 Buy any repair or makeover as soon as you can afford it. The shop shows how much you still need. Savings carry over, so you can renovate a new restaurant immediately. Open **Projects → Before / After** to compare opening day with your room today.
@@ -55,6 +70,7 @@ Buy any repair or makeover as soon as you can afford it. The shop shows how much
 | Taco Truck | 50 | 75 | 100 | 45 | 270 | 95 |
 | Sunny Side | 50 | 75 | 105 | 45 | 275 | 95 |
 | Maple & Mug | 55 | 95 | 150 | 50 | 350 | 140 |
+| Little Italy | 75 | 105 | 150 | 65 | 395 | 155 |
 | Harbor Grill | 90 | 125 | 170 | 75 | 460 | 175 |
 | Moonrise | 150 | 200 | 230 | 120 | 700 | 210 |
 
@@ -66,6 +82,7 @@ Each repair opens a second project. Each optional finish adds two coins per win 
 | Sunny Side | Brass trim (40) | Scalloped valance (45) | Honey diamonds (65) | Sunrise runner (35) |
 | Penny’s | Marquee bulbs (40) | Striped awnings (45) | Jade inlay (65) | Sunburst runner (30) |
 | Maple & Mug | Garden garlands (50) | Flower boxes (60) | Honey parquet (90) | Fern borders (40) |
+| Little Italy | Brass pendants (60) | Striped awnings (75) | Terrazzo stars (100) | Olive borders (45) |
 | Harbor Grill | Signal flags (65) | Brass portholes (85) | Yacht decking (110) | Tide runners (55) |
 | Moonrise | Crystal drops (95) | Gilded arches (120) | Midnight mosaic (150) | Celestial rugs (80) |
 
@@ -77,7 +94,7 @@ Finish a restaurant’s last shift to unlock the next purchase. Coins travel wit
 
 For multiple courses, tap **Next course** to clear plates while the guests stay seated. The small counter beside the patience bar shows the course. Take the next order and take payment only after the final course.
 
-Finish the 40 main shifts from Penny’s through Moonrise and open **Town map → Awards** to take the **Grand Tour**. Play the four final shifts in order with each restaurant’s upgrades. Miss a goal and the tour ends. The best complete tour score stays on the board. Tour legs improve shift records but pay no coins. For full completion, collect 180 stars and finish 24 repairs across all six restaurants. Each shift awards one, two or three stars at 100%, 110% or 125% of its goal.
+Finish the 40 main shifts from Penny’s through Moonrise and open **Town map → Awards** to take the **Grand Tour**. Play the four final shifts in order with each restaurant’s upgrades. Miss a goal and the tour ends. The best complete tour score stays on the board. Tour legs improve shift records but pay no coins. For full completion, collect 210 stars and finish 28 repairs across all seven restaurants. Each shift awards one, two or three stars at 100%, 110% or 125% of its goal.
 
 ## Meet the guests
 
@@ -134,7 +151,7 @@ Tap up to five stops in order, including the current walk. For example, tap two 
 
 Tap **Take payment** once when a party finishes eating. The server spends one second at the table while the [**Paying** bar](docs/table-payment.png) fills. The second reader tier halves this time for 65 coins total. You can queue cleanup during payment. Clear each table and take dirty dishes to the sink until the dishwasher handles these steps. Gold signs show available actions. Green signs show what the table is waiting for. The question mark opens help and pauses play.
 
-- `npm test` exercises the simulation and plays all 60 shifts with a scripted strategy.
+- `npm test` exercises the simulation and plays all 70 shifts with a scripted strategy.
 - `npm run build` type-checks and writes the production site to `dist/`.
 - `npm run check` uses headless Chromium against the running dev server at http://127.0.0.1:5173/. Install the browser with `npx playwright install chromium` if needed.
 - `npm run check:learn` tests first service, the guide, saved preferences and first visits to shop tabs on a dev or preview server.
@@ -162,6 +179,6 @@ Launch from the mug icon and rotate to landscape if needed. The game requests fu
 
 ## Save compatibility
 
-The game uses the localStorage key `maple-mug.save`. Version 16 adds an unowned Taco Truck slot. Version 15 adds an unowned Sunny Side slot to older careers and retains the original tour and its records. Existing readers become tier two, and installed stoves and coffee machines become tier one. Active shifts keep their timers. Version 12 saves keep existing progress and start with empty review histories. Only new departures and payments generate reviews. Version 11 keeps all existing repairs and starts with no optional finishes. Version 10 retains tips and starts tracking the breakdown from the next payment. Version 9 saves keep active guests and start each restaurant at zero loyalty. Version 8 saves keep money, ownership, upgrades and completed shifts. An active old counter run returns to the shop because the seating layout changed. Other active tour legs become regular shifts. The expanded Grand Tour opens after all 40 wins. Existing saves through version 7 keep their café progress at Maple & Mug and can also visit Penny’s. Earlier completed shifts receive at least one star. Versions 5 and 6 keep queued payments and drop obsolete cashier stops. Earlier saves keep completed payouts and start with a ready coffee machine. Existing payment requests can be settled directly. Earlier saves keep previously bundled repairs. Version 2 saves retain the current shift and shop progress and start with empty decoration spots and no juice bar. Version 1 is a progress-only migration fixture with `completed`, `coins`, `tables` and `coffee`. The original three-shift release had no saves to import.
+The game uses the localStorage key `maple-mug.save`. Version 18 splits kitchen and pizza tickets and preserves a second oven unlocked in the earlier preview. Version 17 adds Little Italy and preserves oven assignments, countdowns and remake tickets. Version 16 adds an unowned Taco Truck slot. Version 15 adds an unowned Sunny Side slot to older careers and retains the original tour and its records. Existing readers become tier two, and installed stoves and coffee machines become tier one. Active shifts keep their timers. Version 12 saves keep existing progress and start with empty review histories. Only new departures and payments generate reviews. Version 11 keeps all existing repairs and starts with no optional finishes. Version 10 retains tips and starts tracking the breakdown from the next payment. Version 9 saves keep active guests and start each restaurant at zero loyalty. Version 8 saves keep money, ownership, upgrades and completed shifts. An active old counter run returns to the shop because the seating layout changed. Other active tour legs become regular shifts. The expanded Grand Tour opens after all 40 wins. Existing saves through version 7 keep their café progress at Maple & Mug and can also visit Penny’s. Earlier completed shifts receive at least one star. Versions 5 and 6 keep queued payments and drop obsolete cashier stops. Earlier saves keep completed payouts and start with a ready coffee machine. Existing payment requests can be settled directly. Earlier saves keep previously bundled repairs. Version 2 saves retain the current shift and shop progress and start with empty decoration spots and no juice bar. Version 1 is a progress-only migration fixture with `completed`, `coins`, `tables` and `coffee`. The original three-shift release had no saves to import.
 
 When changing saved fields or shift rules, bump the version in [save.ts](src/save.ts), add a migration from the preceding version and extend [the compatibility tests](tests/career.test.mjs). Restore current rules and callbacks from code. If a change makes a running shift impossible to restore, migrate the career and start that shift again. Test shop saves separately so a completed shift cannot pay twice. An incompatible save blocks automatic writes until the user explicitly deletes it or a compatible version loads it.

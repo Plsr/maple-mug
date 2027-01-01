@@ -6,6 +6,7 @@ import {
   buyVenue,
   sunnySide,
   tacoTruck,
+  littleItaly,
   roomProjects,
   previewRoom,
   repairCount,
@@ -107,13 +108,15 @@ test("room improvements persist separately in all restaurants", () => {
   const s = fresh(3);
   s.shopping = true;
   const c = s.career;
-  c.coins = 3000;
+  c.coins = 4000;
   c.others[0].completed = 10;
   assert.ok(buyVenue(c, sunnySide));
   assert.ok(buyVenue(c, tacoTruck));
+  c.others[1].completed = 10;
+  assert.ok(buyVenue(c, littleItaly));
   let previous;
   for (const i of venues.keys()) {
-    visitVenue(c, i);
+    assert.ok(visitVenue(c, i));
     assert.ok(buyProject(c, roomProjects(c)[0]));
     if (previous) assert.equal(buyProject(c, previous), false);
     previous = roomProjects(c)[0];
@@ -125,7 +128,7 @@ test("room improvements persist separately in all restaurants", () => {
   }
   const restored = decode(encode(s)).career;
   for (const i of venues.keys()) {
-    visitVenue(restored, i);
+    assert.ok(visitVenue(restored, i));
     assert.deepEqual(
       restored.finishes,
       i === 0

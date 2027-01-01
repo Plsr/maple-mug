@@ -7,6 +7,7 @@ import {
   mainRoute,
   sunnySide,
   tacoTruck,
+  littleItaly,
   visitVenue,
   completeShift,
 } from "./career.ts";
@@ -15,6 +16,77 @@ import { beginTour } from "./tour.ts";
 
 // Optional shortcuts for preview builds. Play entirely in memory, even on pagehide.
 export function playtest(name: string | null, query = new URLSearchParams()) {
+  if (name === "italy") {
+    const s = fresh(littleItaly);
+    const c = s.career;
+    for (const i of [0, 1]) {
+      Object.assign(c.others[i]!, {
+        completed: venues[i].shifts.length,
+        scores: venues[i].shifts.map((v) => v.goal),
+        tables: venues[i].shifts.at(-1)!.tables,
+        roof: true,
+        windows: true,
+        floor: true,
+        rugs: true,
+      });
+    }
+    c.coins = 1200;
+    const rush = query.has("rush");
+    if (rush || query.has("finale")) {
+      Object.assign(c, {
+        secondOven: true,
+        completed: 9,
+        tables: 4,
+        roof: true,
+        windows: true,
+        floor: true,
+        rugs: true,
+        finishes: ["roof", "windows", "floor", "rugs"],
+        decor: true,
+        coffee: 2,
+        reader: 1,
+        stove: 1,
+        tray: 1,
+        shoes: 1,
+        scores: venues[littleItaly].shifts.map((v, i) => (i < 9 ? v.goal : 0)),
+      });
+    }
+    const g = (s.game = new Game(c.completed, c));
+    if (query.has("mixed")) {
+      g.arrive();
+      for (const i of [0, 1]) {
+        const t = g.tables[i];
+        t.party = g.line.shift()!;
+        g.set(t, "Order");
+        t.dish = i === 0 ? "Margherita" : "Pasta";
+        g.interact(i);
+      }
+    } else if (rush) {
+      // Hold two real oven orders at different stages until the first tap.
+      g.arrive();
+      for (const i of [0, 1]) {
+        const t = g.tables[i];
+        t.party = g.line.shift()!;
+        if (i === 1)
+          Object.assign(t.party, {
+            personality: "birthday",
+            fast: false,
+            size: 3,
+          });
+        g.set(t, "Order");
+        t.dish = i === 0 ? "Margherita" : "Mushroom";
+        g.interact(i);
+      }
+      g.started = true;
+      g.interact("Oven1");
+      for (let frame = 0; frame < 100; frame++) g.update(0.05 * g.pace);
+      g.interact("Oven2");
+      for (let frame = 0; frame < 70; frame++) g.update(0.05 * g.pace);
+      g.started = false;
+    }
+    s.shopping = query.has("shop");
+    return s;
+  }
   if (name === "sunny" || name === "truck") {
     const truck = name === "truck";
     const s = fresh(truck ? tacoTruck : sunnySide);
