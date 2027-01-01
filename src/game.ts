@@ -13,12 +13,23 @@ import {
 } from "./career.ts";
 export const stations = {
   Kitchen: 264,
+  Oven1: 205,
+  Oven2: 295,
   Sink: 409,
   Coffee: 120,
   Taco: 149,
   Salad: 244,
   Nachos: 339,
 };
+const ovenNames = ["Oven1", "Oven2"] as const;
+export type Oven = (typeof ovenNames)[number];
+export const burnSeconds = 8;
+export function isOven(dest: Target): dest is Oven {
+  return dest === "Oven1" || dest === "Oven2";
+}
+export function isPizza(dish?: Dish) {
+  return dish === "Margherita" || dish === "Mushroom";
+}
 type Prep = (typeof truckDishes)[number];
 const prepSeconds = { Taco: 2.5, Salad: 2, Nachos: 3 };
 export function isPrep(dest: Target): dest is Prep {
@@ -65,6 +76,9 @@ export type Table = Point & {
   dish?: Dish;
   from: number;
   fromBar?: boolean;
+  oven?: Oven;
+  burnRemaining?: number;
+  burnt?: boolean;
 };
 type Meal = { type: "Meal"; dish: Dish; table: number };
 export type Item =
@@ -150,6 +164,7 @@ export class Game {
   last = "";
   notice = "";
   ttl = 0;
+  onOvenReady = (dest: Oven) => {};
   onPayment = (table: Table, bonus?: number) => {};
   feedback = (text: string, x: number, y: number, kind?: "patience") => {};
   private restorePatience(party: Party, amount: number, x: number, y: number) {
@@ -184,6 +199,39 @@ export class Game {
     if (counter) this.server.y = 120;
     this.arrive();
     if (this.takeaway) this.arrive();
+  }
+  get pizzeria() {
+    return !!venues[this.equipment.venue ?? 1].pizzeria;
+  }
+  get ovens(): readonly Oven[] {
+    if (!this.pizzeria) return [];
+    return this.level === 0 ? ["Oven1"] : ovenNames;
+  }
+  // An idle oven offers the oldest submitted ticket, then the next tray ticket.
+  ovenOrder(dest: Oven): Table | undefined {
+    if (!this.ovens.includes(dest)) return;
+    const occupied = this.tables.find((t) => t.oven === dest);
+    if (occupied) return occupied;
+    const next =
+      this.kitchen[0] ?? this.hands.find((h) => h.type === "Ticket")?.table;
+    if (next !== undefined) return this.tables[next];
+  }
+  get nextOven(): Oven | undefined {
+    let next: Oven | undefined;
+    let priority = Infinity;
+    for (const dest of this.ovens) {
+      const t = this.ovenOrder(dest);
+      if (!t || typeof this.plan(dest) === "string") continue;
+      const urgency =
+        t.phase === "Ready"
+          ? (t.burnRemaining ?? burnSeconds + 1)
+          : burnSeconds + 2;
+      if (urgency < priority) {
+        next = dest;
+        priority = urgency;
+      }
+    }
+    return next;
   }
   get takeaway() {
     return !!venues[this.equipment.venue ?? 1].takeaway;
@@ -249,6 +297,15 @@ export class Game {
       venues[this.equipment.venue ?? 1].menus[this.courses - 1][
         (t.course ?? 1) - 1
       ];
+    if (this.pizzeria) {
+      // The first table always learns to bake a pizza. A fourth table can
+      // repeat a dish, but prefer menu variety while there are free choices.
+      const options = menuForCourse.filter(available);
+      const rotation = options.length ? options : menuForCourse;
+      if (t.party!.id === 0 && rotation.includes("Margherita"))
+        return "Margherita";
+      return rotation[(t.party!.id + this.level) % rotation.length];
+    }
     const dishes = this.breakfast
       ? menuForCourse.slice(
           0,
@@ -301,11 +358,11 @@ export class Game {
   }
   // Only unserved, confirmed tickets can share a prepared dish.
   private pendingPrep(t: Table) {
-    return t.phase === "Ticket" || t.phase === "Cooking" || t.phase === "Ready";
+    return ["Ticket", "Queued", "Cooking", "Ready"].includes(t.phase);
   }
   private cancelOrder(i: number) {
     // A walkout should not discard a carried meal another guest can use.
-    if (this.takeaway && this.tables[i].phase === "Serve") {
+    if ((this.takeaway || this.pizzeria) && this.tables[i].phase === "Serve") {
       const meal = this.hands.find((h) => h.type === "Meal" && h.table === i);
       const waiting = this.tables.filter(
         (t) => this.pendingPrep(t) && t.dish === this.tables[i].dish,
@@ -314,6 +371,8 @@ export class Game {
       if (meal && next) {
         meal.table = this.tables.indexOf(next);
         this.ready = this.ready.filter((j) => j !== meal.table);
+        this.kitchen = this.kitchen.filter((j) => j !== meal.table);
+        this.drop("Ticket", meal.table);
         this.set(next, "Serve");
       }
     }
@@ -427,6 +486,9 @@ export class Game {
     if (phase === "Empty" || (phase === "Clear" && !this.moreCourses(t)))
       t.dish = undefined;
     if (phase === "Empty") t.course = undefined;
+    if (phase !== "Cooking" && phase !== "Ready") delete t.oven;
+    if (phase !== "Ready") delete t.burnRemaining;
+    if (phase !== "Queued") delete t.burnt;
     t.phase = phase;
     t.time = t.duration = time;
   }
@@ -470,7 +532,10 @@ export class Game {
   get fullHint() {
     const meal = this.hands.find((h) => h.type === "Meal");
     if (meal) return "Hands full • Match the highlighted meal first";
-    if (this.has("Ticket")) return "Hands full • Send tickets at Kitchen";
+    if (this.has("Ticket"))
+      return this.pizzeria
+        ? "Hands full • Send tickets at an oven"
+        : "Hands full • Send tickets at Kitchen";
     return "Hands full • Take dishes to Sink";
   }
   needsSpace(i: number) {
@@ -495,7 +560,7 @@ export class Game {
   }
   action(i: number, servingMeal = !!this.activeMeal) {
     const t = this.tables[i];
-    if (this.takeaway && servingMeal)
+    if ((this.takeaway || this.pizzeria) && servingMeal)
       return t.phase === "Serve" || this.pendingPrep(t)
         ? "Serve"
         : (tasks.find((task) => task === t.phase) ?? "");
@@ -516,6 +581,12 @@ export class Game {
     return tasks.find((task) => task === t.phase) ?? "";
   }
   private waitHint(t: Table) {
+    if (this.pizzeria) {
+      if (t.phase === "Ticket" || t.phase === "Queued")
+        return "Tap a free oven to start the next ticket";
+      if (t.phase === "Ready") return "Collect at the lit oven";
+      if (t.phase === "Cooking") return "Wait for the oven bell";
+    }
     if (this.takeaway && t.dish) {
       if (t.phase === "Ticket") return "Tap the " + t.dish + " station";
       if (t.phase === "Cooking") return t.dish + " is still preparing";
@@ -552,7 +623,7 @@ export class Game {
       const action = this.action(dest);
       if (!action || !t.party) return this.waitHint(t);
       if (
-        this.takeaway &&
+        (this.takeaway || this.pizzeria) &&
         action === "Serve" &&
         this.activeMeal?.dish !== t.dish
       )
@@ -563,6 +634,19 @@ export class Game {
         party: t.party.id,
         action,
         dish: action === "Serve" ? this.activeMeal?.dish : undefined,
+      };
+    }
+    if (isOven(dest)) {
+      if (!this.ovens.includes(dest)) return "Oven unavailable";
+      const t = this.ovenOrder(dest);
+      if (!t) return "Take an order first";
+      if (t.phase === "Cooking") return "Wait for the oven bell";
+      if (t.phase === "Ready" && !this.free && !this.has("Ticket"))
+        return this.fullHint;
+      return {
+        dest,
+        orderId: t.party!.id,
+        action: t.phase === "Ready" ? "Pickup" : "Send",
       };
     }
     if (isPrep(dest)) {
@@ -579,6 +663,7 @@ export class Game {
     }
     if (this.takeaway) return "Tap the matching prep station";
     if (dest === "Kitchen") {
+      if (this.pizzeria) return "Tap an oven to load or collect";
       if (this.has("Ticket")) return { dest, action: "Send" };
       if (this.canCollect) return { dest, action: "Pickup" };
       return this.ready.length
@@ -610,7 +695,8 @@ export class Game {
     if ("party" in stop && stop.action === "Serve")
       return (
         this.action(stop.dest, true) === "Serve" &&
-        (!this.takeaway || this.tables[stop.dest].dish === stop.dish) &&
+        (!(this.takeaway || this.pizzeria) ||
+          this.tables[stop.dest].dish === stop.dish) &&
         this.hands.some((h) => h.type === "Meal" && h.dish === stop.dish)
       );
     const current = this.plan(stop.dest);
@@ -689,7 +775,7 @@ export class Game {
     const stop = this.forecast().plan(dest);
     if (typeof stop === "string") return this.message(stop);
     this.stops.push(stop);
-    if (this.counter) this.started = true;
+    if (this.counter || this.pizzeria) this.started = true;
     this.startNext();
   }
   undo() {
@@ -736,7 +822,40 @@ export class Game {
     if (this.selectedMeal && !this.hands.includes(this.selectedMeal))
       this.selectedMeal = undefined;
   }
+  private submitTickets() {
+    for (const h of this.hands) {
+      if (h.type !== "Ticket") continue;
+      this.set(this.tables[h.table], "Queued");
+      this.kitchen.push(h.table);
+    }
+    this.drop("Ticket");
+  }
   interact(dest: Target) {
+    if (isOven(dest)) {
+      const plan = this.plan(dest);
+      if (typeof plan === "string") return this.message(plan);
+      // Any visit can leave paper tickets at the shared pass, even with a
+      // full tray. Only the chosen oven loads or releases a dish.
+      this.submitTickets();
+      const t = this.ovenOrder(dest)!;
+      if (plan.action === "Send") {
+        this.kitchen.shift();
+        const seconds =
+          t.dish === "Mushroom" ? 4 : t.dish === "Margherita" ? 3.5 : 1.5;
+        this.set(
+          t,
+          "Cooking",
+          this.pace * seconds * (1 - 0.15 * this.equipment.stove),
+        );
+        t.oven = dest;
+      } else {
+        const table = this.tables.indexOf(t);
+        this.ready = this.ready.filter((i) => i !== table);
+        this.set(t, "Serve");
+        this.hands.push({ type: "Meal", dish: t.dish!, table });
+      }
+      return;
+    }
     if (isPrep(dest)) {
       const plan = this.plan(dest);
       if (typeof plan === "string") return this.message(plan);
@@ -770,13 +889,9 @@ export class Game {
       return;
     }
     if (dest === "Kitchen") {
-      for (const h of this.hands) {
-        if (h.type !== "Ticket") continue;
-        this.set(this.tables[h.table], "Queued");
-        this.kitchen.push(h.table);
-        this.startCooking();
-      }
-      this.drop("Ticket");
+      if (this.pizzeria) return;
+      this.submitTickets();
+      this.startCooking();
       while (this.free && this.ready.length) {
         const table = this.ready.shift()!;
         const t = this.tables[table];
@@ -791,7 +906,7 @@ export class Game {
     if (!p || !a) return;
     if (
       a === "Serve" &&
-      ((!this.takeaway && t.phase !== "Serve") ||
+      ((!(this.takeaway || this.pizzeria) && t.phase !== "Serve") ||
         t.dish !== this.activeMeal?.dish)
     ) {
       this.message("Wrong dish • They ordered " + t.dish + ". Try again!");
@@ -865,12 +980,23 @@ export class Game {
     if (a === "Serve") {
       // Each carried portion still accounts for one open ticket. If we serve
       // another guest first, move their remaining work, never their patience.
-      if (this.takeaway && t.phase !== "Serve") {
+      if ((this.takeaway || this.pizzeria) && t.phase !== "Serve") {
         const source = this.activeMeal!.table;
         const other = this.tables[source];
         this.set(other, t.phase, t.time);
         other.duration = t.duration;
         this.ready = this.ready.map((i) => (i === dest ? source : i));
+        if (this.pizzeria) {
+          other.oven = t.oven;
+          other.burnRemaining = t.burnRemaining;
+          other.burnt = t.burnt;
+          this.kitchen = this.kitchen.map((i) => (i === dest ? source : i));
+          this.hands = this.hands.map((h) =>
+            h.type === "Ticket" && h.table === dest
+              ? { ...h, table: source }
+              : h,
+          );
+        }
         this.drop("Meal", source);
       } else this.drop("Meal", dest);
       this.ttl = 0;
@@ -1060,6 +1186,16 @@ export class Game {
         (t.phase !== "Clear" || this.moreCourses(t))
       )
         t.party.wait = (t.party.wait ?? 0) + dt;
+      if (t.burnRemaining !== undefined) {
+        t.burnRemaining -= dt / this.pace;
+        if (t.burnRemaining <= 1e-8) {
+          this.ready = this.ready.filter((index) => index !== i);
+          this.kitchen.push(i);
+          this.set(t, "Queued");
+          t.burnt = true;
+          this.message("Pizza burnt • Remake table " + (i + 1) + " for free");
+        }
+      }
       if (t.time > 0) {
         t.time -= dt;
         if (t.time <= 1e-8) {
@@ -1076,6 +1212,11 @@ export class Game {
             this.set(t, "Ready");
             this.kitchen = this.kitchen.filter((index) => index !== i);
             this.ready.push(i);
+            if (t.oven) {
+              if (this.level > 0 && isPizza(t.dish))
+                t.burnRemaining = burnSeconds;
+              this.onOvenReady(t.oven);
+            }
           }
         }
       } else if (
@@ -1094,7 +1235,7 @@ export class Game {
       }
     });
     if (this.counter) this.fillCounter();
-    if (this.kitchen.length) this.startCooking();
+    if (!this.pizzeria && this.kitchen.length) this.startCooking();
     this.startNext();
     const next = this.route[0];
     if (next) {

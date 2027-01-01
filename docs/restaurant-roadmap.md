@@ -1,6 +1,6 @@
 # Maple & Mug roadmap
 
-[The current game](../README.md) has six restaurants, 60 shifts and a four-stop Grand Tour. The six remaining additions would bring the total to **12 restaurants and up to 120 shifts** if each earns a full ten-shift chapter.
+[The current game](../README.md) has seven restaurants, 70 shifts and a four-stop Grand Tour. The five remaining additions would bring the total to **12 restaurants and up to 120 shifts** if each earns a full ten-shift chapter.
 
 ## Feature status
 
@@ -15,7 +15,7 @@
 | 5 | Interior customization | Partial | Projects, furnishings and room comparisons are live. [Style choices, naming and a photo album](#making-a-room-your-own) remain. | High | High |
 | 6 | Endless mode | Planned | Add [escalating waves and temporary perks](#endgame). | Very high | Medium |
 | 7 | Staff | Planned | Let players [hire and assign helpers](#staff-and-ownership). | Very high | High |
-| 8 | More restaurants | Partial | [Sunny Side](../README.md#sunny-side) and [Taco Truck](../README.md#taco-truck) are playable. Little Italy is next in the [release order](#eight-releases-one-at-a-time). | Very high | High |
+| 8 | More restaurants | Partial | [Sunny Side](../README.md#sunny-side), [Taco Truck](../README.md#taco-truck) and [Little Italy](../README.md#little-italy) are playable. Sakura Sushi is next in the [release order](#eight-releases-one-at-a-time). | Very high | High |
 | 9 | Daily challenges | Planned | Give everyone [the same daily setup and target](#endgame). | High | Medium |
 | 10 | Restaurant empire | Planned | Add [managers, passive income and reinvestment](#staff-and-ownership). | High | High |
 
@@ -62,11 +62,11 @@ The pickup line advances to one window. Drag solo diners onto two to five stools
 
 ### 3. [Little Italy #20](https://github.com/Plsr/maple-mug/issues/20)
 
-**Medium · After Maple & Mug**
+**Playable · Medium · After Maple & Mug · 160 coins**
 
 A narrow brick storefront opens onto red gingham tables and a tiled oven. Patch the cracked mosaic, replace soot-darkened lamps and uncover a second glowing oven mouth.
 
-Grow from two family tables to four. Serve salads, margheritas and mushroom pizzas. Families expect hot pies together. Keep the shared ticket queue and add a second timed oven slot with an audible and visible ready cue.
+Grow from two family tables to four. Serve salads, margheritas and mushroom pizzas. The second oven opens on shift two. Both draw from one ticket queue. The bell starts an eight-second pickup countdown for pizzas. Miss it and the same order returns for a free remake.
 
 *Do you load both ovens now or stagger them so you can also take payment?*
 
@@ -124,7 +124,7 @@ Grow from two dining tables to four, including one reservable booth. Serve seafo
 
 1. **Prototype one shift.** Use the shared kitchen, tray, patience, payment and cleanup rules. Add the venue’s special behavior only where needed. Compare it with the original restaurant in [issue #8](https://github.com/Plsr/maple-mug/issues/8). Ask players which decision they changed during a rush.
 2. **Prove the economics.** Teach the mechanic in a quiet opening, introduce a complication midway and test a busy finale with basic and upgraded equipment. Start with the existing repair milestones and six-coin bonus per repair. Check that improvements feel worthwhile before the next purchase.
-3. **Protect existing progress.** Today, `src/career.ts` checks the previous venue by array position, `src/tour.ts` visits every venue and saves store progress by index. Before adding a branch, give venues stable IDs, explicit prerequisites and a separate list of tour stops. Migrate old saves without moving purchases or scores. Test active shifts, shop receipts and tours.
+3. **Protect existing progress.** Saves store progress by index. Append new venues without reordering earlier ones, set the branch prerequisite in `src/career.ts` and keep the original Grand Tour on `mainRoute`. Migrate old saves without moving purchases or scores. Test active shifts, shop receipts and tours.
 4. **Review the experience.** Check touch and mouse input, small-screen labels, walkouts, saved timers and duplicate payments. Share a preview and screenshots of the starting and restored rooms. Decide whether to expand the prototype to ten shifts after the playtest.
 
 ## Feature details

@@ -13,6 +13,7 @@ import {
   text,
   type ServiceIcon,
 } from "./art.ts";
+import { burnSeconds } from "./game.ts";
 import { steps, type Section } from "./lessons.ts";
 import { star } from "./district.ts";
 import type { Career } from "./career.ts";
@@ -369,11 +370,48 @@ export function handbook(
   button: Button,
   breakfast: boolean,
   takeaway: boolean,
+  pizzeria: boolean,
 ) {
-  const pages: [string, Row[]][] = takeaway
+  const pages: [string, Row[]][] = pizzeria
     ? [
-        truckTopic,
-        truckTray,
+        [
+          "Little Italy",
+          [
+            [
+              "Margherita",
+              "Load a free oven",
+              "Seat a party and take their order. Tap either oven",
+              "to start the oldest ticket. Shift 1 has one oven.",
+            ],
+            [
+              "Clock",
+              "Listen for the bell",
+              "Tap again to collect, then serve a matching table.",
+              "From shift 2, collect pizzas within " +
+                burnSeconds +
+                " seconds.",
+            ],
+            [
+              "Mushroom",
+              "Save a burnt order",
+              "Tap Remake to bake it again for free. Salads",
+              "and birthday cakes use the pass and never burn.",
+            ],
+          ],
+        ],
+        [
+          "Tray & route",
+          [
+            [
+              "Ticket",
+              "Send tickets together",
+              "One oven visit drops off every ticket. Tap the",
+              "other oven to start the next dish when you like.",
+            ],
+            topics[1][1][1],
+            topics[1][1][2],
+          ],
+        ],
         topics[2],
         [
           "Upgrades",
@@ -381,20 +419,39 @@ export function handbook(
             ...topics[3][1].slice(0, 2),
             [
               "Clock",
-              "Faster service",
-              "Upgrade prep stations for shorter timers.",
+              "Faster bakes",
+              "Each oven upgrade shortens prep by 15%.",
               "The card reader speeds up payments.",
             ],
           ],
         ],
-        topics[4],
-        ...topics.slice(6),
+        ...topics.slice(4),
       ]
-    : breakfast
-      ? topics.map((topic) =>
-          topic[0] === "Table service" ? breakfastTopic : topic,
-        )
-      : topics;
+    : takeaway
+      ? [
+          truckTopic,
+          truckTray,
+          topics[2],
+          [
+            "Upgrades",
+            [
+              ...topics[3][1].slice(0, 2),
+              [
+                "Clock",
+                "Faster service",
+                "Upgrade prep stations for shorter timers.",
+                "The card reader speeds up payments.",
+              ],
+            ],
+          ],
+          topics[4],
+          ...topics.slice(6),
+        ]
+      : breakfast
+        ? topics.map((topic) =>
+            topic[0] === "Table service" ? breakfastTopic : topic,
+          )
+        : topics;
   r(0, 0, 480, 270, "#241727c9");
   panel(15, 7, 450, 256, cream, "#c98e62");
   panel(21, 13, 438, 34, pine, "#14383a");

@@ -25,6 +25,7 @@ import {
   mainRoute,
   sunnySide,
   tacoTruck,
+  littleItaly,
   truckDishes,
   visitVenue,
   buyVenue,
@@ -51,7 +52,15 @@ import {
 import { Departures, seatPosition } from "./departures.ts";
 import Phaser from "phaser";
 import "@fontsource/jersey-10/latin-400.css";
-import { Game, stations, type Table, type Item, type Stop } from "./game.ts";
+import {
+  Game,
+  burnSeconds,
+  isPizza,
+  stations,
+  type Table,
+  type Item,
+  type Stop,
+} from "./game.ts";
 import {
   c,
   use,
@@ -170,7 +179,7 @@ function settleShift() {
     served: g.served,
   };
   if (firstClear && career.completed === current().shifts.length) {
-    if (current().branchOf === 0) showcase = true;
+    if (current().branchOf !== undefined) showcase = true;
     else if (tourUnlocked(career) || career.venue === mainRoute.length - 1)
       view = { page: "celebrate" };
     else showcase = true;
@@ -393,6 +402,7 @@ function connectGame() {
   g.selected = undefined;
   drag = undefined;
   bonuses = [];
+  g.onOvenReady = (dest) => beep(dest === "Oven1" ? 880 : 1040);
   g.onPayment = (t, bonus) => {
     departures.leave(t);
     if (bonus !== undefined) showBonus(t, bonus);
@@ -603,8 +613,10 @@ function arrow(x: number, y: number) {
 function itemHint(item: Item) {
   switch (item.type) {
     case "Ticket":
+      if (g.pizzeria) return "Tap a free oven to start the next ticket";
       return "Tap Kitchen to send the " + item.dish + " ticket";
     case "Meal":
+      if (g.pizzeria) return "Serve " + item.dish + " at a matching table";
       if (g.takeaway) return "Serve any highlighted " + item.dish + " order";
       return "Match " + item.dish + " to its picture at a table";
     case "Dishes":
@@ -713,7 +725,7 @@ function hud() {
           10,
           selected ? cream : ink,
         );
-        text(dish, x + 41, 19, 13);
+        text(dish, x + 41, 19, dish.length > 8 ? 11 : 13);
       } else text(h.type, x + 40, 14, 13);
     } else {
       // empty carrying slot
@@ -776,6 +788,18 @@ function hint() {
       "…"
     );
   }
+  const oven = g.pizzeria ? g.nextOven : undefined;
+  if (oven) {
+    const order = g.ovenOrder(oven);
+    if (order?.phase === "Ready")
+      return (
+        "Tap the " +
+        (oven === "Oven1" ? "left" : "right") +
+        " oven to collect " +
+        order.dish
+      );
+    if (order?.burnt) return "Tap Remake to bake another pizza for free";
+  }
   if (g.activeMeal)
     return (
       itemHint(g.activeMeal) +
@@ -801,7 +825,8 @@ function hint() {
       (g.tables.indexOf(t) + 1)
     );
   }
-  if (g.canCollect)
+  if (oven) return "Tap a free oven to start the next order";
+  if (!g.pizzeria && g.canCollect)
     return (
       "Tap Kitchen to pick up " + g.readyMeals.slice(0, g.free).join(" and ")
     );
@@ -849,9 +874,11 @@ function hint() {
   )
     return "Tap Coffee, then the stool with a cup for +12 bonus tips";
   if (g.tables.some((t) => t.phase === "Cooking"))
-    return g.takeaway
-      ? "Preparing • Tap the station again when ready"
-      : "Chef is cooking • Pick up at Kitchen when ready";
+    return g.pizzeria
+      ? "Tap the oven when the dish is ready"
+      : g.takeaway
+        ? "Preparing • Tap the station again when ready"
+        : "Chef is cooking • Pick up at Kitchen when ready";
   if (
     career.coffee &&
     g.readyCups &&
@@ -1093,9 +1120,23 @@ function dining(t: Table, i: number, time: number, planned: Game) {
     // what can be queued next, which can be several steps ahead of it.
     const queued = g.stops.some((stop) => stop.dest === i);
     const offeringCoffee = action === "Coffee" && !queued;
-    const [icon, label] = offeringCoffee ? requests.Coffee : requests[phase];
+    const [icon, request] = offeringCoffee ? requests.Coffee : requests[phase];
+    const label =
+      !g.pizzeria || offeringCoffee
+        ? request
+        : phase === "Ticket"
+          ? "To oven"
+          : phase === "Ready"
+            ? "Pick up"
+            : t.burnt
+              ? "Remake"
+              : request;
     const dish = t.dish;
-    const serving = phase === "Serve" && dish;
+    const serving =
+      dish &&
+      (g.pizzeria
+        ? action === "Serve" && planned.activeMeal?.dish === dish
+        : phase === "Serve");
     const blocked = planned.needsSpace(i);
     const actionable =
       !!action &&
@@ -1103,7 +1144,7 @@ function dining(t: Table, i: number, time: number, planned: Game) {
       !drag &&
       !queued &&
       phase !== "Paying" &&
-      (action !== "Serve" || phase === "Serve");
+      (action !== "Serve" || !!serving);
     const foodPhase =
       phase === "Order" ||
       phase === "Ticket" ||
@@ -1119,9 +1160,11 @@ function dining(t: Table, i: number, time: number, planned: Game) {
       offeringCoffee
         ? label
         : serving
-          ? dish === "Party cake"
-            ? "Serve cake"
-            : "Serve " + dish
+          ? g.pizzeria
+            ? "Serve"
+            : dish === "Party cake"
+              ? "Serve cake"
+              : "Serve " + dish
           : phase === "Clear" && !paid
             ? p.personality === "birthday" && (t.course ?? 1) === g.courses
               ? "Cake next"
@@ -1206,9 +1249,90 @@ function prepStations(planned?: Game, snapshot = career) {
     hit(x - 46, 36, 92, 60, () => g.send(dish));
   }
 }
-function counters(planned: Game) {
+// Both oven mouths keep their live timers while the route previews the next ticket.
+function ovens(planned?: Game, snapshot = career, time = 0) {
+  for (const dest of ["Oven1", "Oven2"] as const) {
+    const x = stations[dest];
+    const open =
+      dest === "Oven1" || (planned ? g.level > 0 : snapshot.completed > 0);
+    const live = planned && g.ovenOrder(dest);
+    const t =
+      live && (live.phase === "Cooking" || live.phase === "Ready")
+        ? live
+        : planned?.ovenOrder(dest);
+    // When both ovens are free, show the next ticket just once.
+    const alternate =
+      dest === "Oven2" && t && t === planned?.ovenOrder("Oven1");
+    const ready = t?.phase === "Ready";
+    const cooking = t?.phase === "Cooking";
+    const remaining = t?.burnRemaining;
+    const urgent = remaining !== undefined && remaining <= 3;
+    const active = open && planned && typeof planned.plan(dest) !== "string";
+    const pie = isPizza(t?.dish);
+    const n = dest === "Oven1" ? 1 : 2;
+    const title = !alternate && t?.dish ? t.dish : "Oven " + n;
+    const onRoute = planned && g.stops.some((s) => s.dest === dest);
+    const action = !open
+      ? "Shift 2"
+      : onRoute && !ready
+        ? "On route"
+        : alternate
+          ? "Use here"
+          : ready
+            ? remaining === undefined
+              ? "Pick up"
+              : "Pick up " + Math.ceil(remaining) + "s"
+            : cooking
+              ? (pie ? "Bake " : "Prep ") + Math.ceil(t.time / g.pace) + "s"
+              : t?.burnt
+                ? "Remake"
+                : t
+                  ? "Start"
+                  : "Idle";
+    const stone = snapshot.roof ? "#f5b269" : "#a86951";
+    box(x - 43, 34, 86, 47, stone);
+    for (let i = 0; i < 7; i++) r(x - 40 + i * 12, 35, 2, 45, "#62313a55");
+    box(x - 40, 37, 80, 40, "#623139");
+    // Tiled arch around a dark hearth, with embers below the plate.
+    box(x - 38, 44, 29, 30, "#341f32");
+    box(x - 34, 40, 21, 34, "#341f32");
+    r(x - 37, 46, 26, 26, "#341f32");
+    if (open) {
+      for (let i = 0; i < 6; i++) {
+        const h = cooking ? 4 + Math.round(3 * Math.sin(time * 9 + i * 2)) : 2;
+        r(x - 35 + i * 4, 71 - h, 3, h, "#eb5d32");
+        r(x - 35 + i * 4, 70, 3, 1, gold);
+      }
+      if (!alternate && t?.dish) serviceIcon(x - 24, 57, t.dish);
+      else r(x - 35, 65, 23, 2, "#ac6347");
+    } else {
+      for (let y = 46; y < 70; y += 5) box(x - 36, y, 25, 6, "#825249");
+    }
+    text(title, x + 15, 46, title.length > 8 ? 11 : 13, cream);
+    box(
+      x - 8,
+      54,
+      46,
+      17,
+      urgent ? "#cc3529" : ready ? "#a4e57c" : active ? gold : "#392331",
+    );
+    text(action, x + 15, 62, 12, urgent || (!ready && !active) ? cream : ink);
+    if (t && !alternate) {
+      const index = (t === live ? g : planned!).tables.indexOf(t);
+      box(x - 40, 36, 11, 11, cream);
+      text(String(index + 1), x - 35, 41, 11, ink);
+    }
+    if (cooking) bar(x - 37, 73, 74, 1 - t.time / t.duration, gold);
+    if (remaining !== undefined)
+      bar(x - 37, 73, 74, remaining / burnSeconds, urgent ? "#ff6339" : gold);
+    if (ready || onRoute) highlight(x - 43, 34, 86, 47);
+    if (planned && open) hit(x - 45, 32, 90, 58, () => g.send(dest));
+  }
+}
+function counters(planned: Game, time: number) {
   if (g.takeaway) return prepStations(planned);
   for (const station of ["Coffee", "Kitchen", "Sink"] as const) {
+    if (station === "Kitchen" && g.pizzeria) continue;
     if (station === "Coffee" && !career.coffee) continue;
     const x = stations[station];
     const cooking = station === "Kitchen" && !!g.cookingDish;
@@ -1274,6 +1398,7 @@ function counters(planned: Game) {
     }
     if (g.target === station) highlight(x - 31, 60, 62, 33);
   }
+  if (g.pizzeria) ovens(planned, career, time);
 }
 function stopLabel(stop: Stop) {
   if (typeof stop.dest === "number") return stop.action + " " + (stop.dest + 1);
@@ -1372,6 +1497,7 @@ function draw(time: number) {
       button,
       g.breakfast,
       g.takeaway,
+      g.pizzeria,
     );
     return;
   }
@@ -1536,7 +1662,7 @@ function draw(time: number) {
   }
   if (shopping && showcase) {
     emptyRoom();
-    if (!g.takeaway) chef(time / g.pace);
+    if (!g.takeaway && !g.pizzeria) chef(time / g.pace);
     server(264, g.counter ? 120 : 177, 0, time / g.pace);
     panel(0, 0, 480, 34, pine, "#133535");
     text(current().name + " • Fully restored!", 14, 16, 19, gold, "left");
@@ -1572,13 +1698,19 @@ function draw(time: number) {
             "   •   Maple & Mug " +
             venues[1].price +
             " coins"
-        : !next
-          ? current().name + " restored • Back to town"
-          : next.name +
-            "   •   " +
-            next.price +
-            " coins   /   You have " +
-            career.coins,
+        : career.venue === 1
+          ? "Little Italy " +
+            venues[littleItaly].price +
+            " • Harbor Grill " +
+            venues[2].price +
+            " coins"
+          : !next
+            ? current().name + " restored • Back to town"
+            : next.name +
+              "   •   " +
+              next.price +
+              " coins   /   You have " +
+              career.coins,
       14,
       252,
       13,
@@ -1593,7 +1725,7 @@ function draw(time: number) {
       "Town map",
       () => {
         showcase = false;
-        showMap(career.venue === 0 || !next ? career.venue : career.venue + 1);
+        showMap(career.venue <= 1 || !next ? career.venue : career.venue + 1);
       },
       true,
     );
@@ -1605,7 +1737,7 @@ function draw(time: number) {
     return;
   }
   const seconds = time / g.pace;
-  if (!g.takeaway)
+  if (!g.takeaway && !g.pizzeria)
     chef(
       seconds,
       g.tables.find((t) => t.phase === "Cooking"),
@@ -1652,7 +1784,7 @@ function draw(time: number) {
   });
   if (!g.started && !drag && !g.counter) arrow(36, 77 + Math.sin(time * 4) * 2);
   const planned = g.forecast();
-  counters(planned);
+  counters(planned, seconds);
   if (g.counter) counterSurface(career.tables, career);
   else g.tables.forEach((t, i) => dining(t, i, time, planned));
   for (const guest of departures.walkers) {
@@ -1773,6 +1905,28 @@ function draw(time: number) {
           cream,
         );
       }
+    } else if (g.pizzeria && career.tables === 2) {
+      panel(103, 186, 321, 39, pine, "#133535");
+      text(
+        g.level
+          ? "Two ovens • Watch the countdown"
+          : "First bake • No burn risk",
+        263,
+        197,
+        15,
+        gold,
+      );
+      text(
+        g.level
+          ? "Collect pizzas within " +
+              burnSeconds +
+              "s or tap Remake to bake again."
+          : "Take an order, tap Oven 1, then tap it again to collect.",
+        263,
+        213,
+        13,
+        cream,
+      );
     } else if (g.courses > 1) {
       panel(117, 40, 246, 27, pine);
       text(
@@ -1982,6 +2136,7 @@ function compareRoom(snapshot?: Career) {
 }
 function emptyRoom(snapshot = career) {
   if (g.takeaway) prepStations(undefined, snapshot);
+  if (g.pizzeria) ovens(undefined, snapshot);
   if (g.counter) counterSurface(snapshot.tables, snapshot);
   for (let i = 0; i < snapshot.tables + Number(g.takeaway); i++)
     table(
@@ -2393,20 +2548,30 @@ function shop() {
           " • Each adds " +
           repairBonus +
           " coins per win"
-        : nextVenue && !venueProgress(career, career.venue + 1)
-          ? "Next • " +
-            nextVenue.name +
-            " / " +
-            nextVenue.price +
-            " coins • " +
-            (career.completed === shifts.length
-              ? "Open Town map"
-              : "Win shift " + shifts.length)
-          : tourUnlocked(career)
-            ? "Grand Tour unlocked • Town map > Awards"
-            : current().branchOf === 0
-              ? "Visit Penny’s on the map to continue the main route"
-              : "Finish the four main restaurants for the Grand Tour";
+        : career.venue === 1 &&
+            career.completed === shifts.length &&
+            !venueProgress(career, littleItaly)
+          ? "Town map • Little Italy " +
+            venues[littleItaly].price +
+            " coins • Harbor Grill " +
+            venues[2].price +
+            " coins"
+          : nextVenue && !venueProgress(career, career.venue + 1)
+            ? "Next • " +
+              nextVenue.name +
+              " / " +
+              nextVenue.price +
+              " coins • " +
+              (career.completed === shifts.length
+                ? "Open Town map"
+                : "Win shift " + shifts.length)
+            : tourUnlocked(career)
+              ? "Grand Tour unlocked • Town map > Awards"
+              : current().branchOf !== undefined
+                ? "Visit " +
+                  venues[current().branchOf!].name +
+                  " on the map to continue the main route"
+                : "Finish the four main restaurants for the Grand Tour";
     if (!storage.problem) text(goal, 240, footer + 29, 11, pine);
     button(234, footer, 84, "Shifts", () => (choosingShift = true));
     button(

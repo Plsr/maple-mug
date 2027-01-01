@@ -27,12 +27,14 @@ function play(venue, level, gear, seconds, seed) {
     if (!g.stops.length && g.busyTable === -1) {
       const find = (phase) => g.tables.findIndex((t) => t.phase === phase);
       if (g.activeMeal) g.send(g.activeMeal.table);
+      else if (g.nextOven) g.send(g.nextOven);
       else if (g.nextPrep) g.send(g.nextPrep);
       else if (find("Pay") >= 0) g.send(find("Pay"));
       else if ((g.free || c.washer >= 2) && find("Clear") >= 0)
         g.send(find("Clear"));
       else if (g.free && find("Order") >= 0) g.send(find("Order"));
-      else if (g.has("Ticket") || g.canCollect) g.send("Kitchen");
+      else if (!g.pizzeria && (g.has("Ticket") || g.canCollect))
+        g.send("Kitchen");
       else if (g.has("Dishes")) g.send("Sink");
     }
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;

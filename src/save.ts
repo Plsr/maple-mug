@@ -14,12 +14,20 @@ import {
   venueProgress,
   type Career,
 } from "./career.ts";
-import { Game, isPrep, menu, maxStops } from "./game.ts";
+import {
+  Game,
+  isPrep,
+  isOven,
+  isPizza,
+  burnSeconds,
+  menu,
+  maxStops,
+} from "./game.ts";
 import { Departures } from "./departures.ts";
 import { personalities } from "./guests.ts";
 
 export const saveKey = "maple-mug.save";
-const version = 16;
+const version = 17;
 // The diner can grow to six stools. Validate the specific room after parsing.
 const maxPlaces = 6;
 const maxShifts = Math.max(...venues.map((v) => v.shifts.length));
@@ -52,7 +60,11 @@ const party = z.object({
   comboCoffee: z.boolean().optional(),
   tipCap: z.number().min(0).max(100).optional(),
 });
+const oven = z.enum(["Oven1", "Oven2"]);
 const table = point.extend({
+  oven: oven.optional(),
+  burnRemaining: z.number().positive().max(burnSeconds).optional(),
+  burnt: z.boolean().optional(),
   capacity: z.union([z.literal(1), z.literal(2), z.literal(4)]),
   course: z.int().min(1).max(4).optional(),
   phase: z.enum([
@@ -86,6 +98,7 @@ const item = z.union([
 ]);
 const station = z.enum([
   "Kitchen",
+  ...oven.options,
   "Coffee",
   "Sink",
   "Taco",
@@ -423,13 +436,14 @@ function migrate(raw: unknown) {
   if (
     typeof data.version === "number" &&
     data.version >= 8 &&
-    data.version <= 15 &&
+    data.version < version &&
     "career" in data
   ) {
     const old = data.career as { others?: unknown[] };
-    if (Array.isArray(old?.others) && [4, 5].includes(old.others.length))
+    if (Array.isArray(old?.others) && [4, 5, 6].includes(old.others.length))
       while (old.others.length < venues.length) old.others.push(null);
   }
+  if (data.version === 16) return { ...data, version };
   if (data.version === 15) return { ...data, version };
   if (data.version === 14) return { ...data, version };
   if (data.version === 13) return { ...data, version };
@@ -487,6 +501,39 @@ function migrate(raw: unknown) {
   return { ...legacy, version, career, shopping: !!legacy.receipt, tour: null };
 }
 
+// Every active oven owns exactly one live ticket. Burnt pies rejoin the
+// shared queue without a timer or an oven until the player starts a remake.
+function validOvens(game: Game, saved: z.infer<typeof run>) {
+  if (
+    saved.stops.some(({ dest }) =>
+      isOven(dest)
+        ? !game.ovens.includes(dest)
+        : game.pizzeria && dest === "Kitchen",
+    )
+  )
+    return false;
+  const occupied = new Set<string>();
+  for (const [i, t] of saved.tables.entries()) {
+    if (!game.pizzeria) {
+      if (t.oven || t.burnt || t.burnRemaining !== undefined) return false;
+      continue;
+    }
+    const hot = game.level > 0 && isPizza(t.dish);
+    if (
+      (t.phase === "Cooking" || t.phase === "Ready") !== !!t.oven ||
+      (t.phase === "Queued") !== saved.kitchen.includes(i) ||
+      (t.phase === "Ready") !== saved.ready.includes(i) ||
+      (hot && t.phase === "Ready") !== (t.burnRemaining !== undefined) ||
+      (t.burnt && (!hot || t.phase !== "Queued"))
+    )
+      return false;
+    if (t.oven) {
+      if (!game.ovens.includes(t.oven) || occupied.has(t.oven)) return false;
+      occupied.add(t.oven);
+    }
+  }
+  return !game.pizzeria || new Set(saved.kitchen).size === saved.kitchen.length;
+}
 export function decode(raw: string): Session {
   const {
     career,
@@ -573,6 +620,7 @@ export function decode(raw: string): Session {
       }
     }
     if (
+      !validOvens(game, saved) ||
       (saved.pickupLine.length > 0 && !game.takeaway) ||
       (game.takeaway &&
         [...saved.line, ...saved.pickupLine].some((p) => p.size !== 1)) ||

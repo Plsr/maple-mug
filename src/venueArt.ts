@@ -1,4 +1,10 @@
-import { sunnySide, tacoTruck, type Career, type Equipment } from "./career.ts";
+import {
+  littleItaly,
+  sunnySide,
+  tacoTruck,
+  type Career,
+  type Equipment,
+} from "./career.ts";
 // Artwork uses a 480 × 270 grid. Text gets two physical pixels per grid unit.
 export let c: CanvasRenderingContext2D;
 export function use(ctx: CanvasRenderingContext2D) {
@@ -109,6 +115,22 @@ export const finishes = [
     rug: "#c35133",
     queue: "#246866",
   },
+  {
+    wood: "#623338",
+    trim: "#ffc062",
+    cloth: "#cf4737",
+    shine: "#f78d53",
+    rug: "#aa6336",
+    queue: pine,
+  },
+  {
+    wood: "#71362f",
+    trim: "#ffcb79",
+    cloth: "#bb3933",
+    shine: "#ff9866",
+    rug: "#497754",
+    queue: "#275948",
+  },
 ];
 
 function diamond(x: number, y: number, size: number, color: string) {
@@ -137,6 +159,47 @@ export function storefront(venue: number, x: number, y: number) {
   c.save();
   c.translate(Math.round(x), Math.round(y));
   const { wood, trim, cloth, shine } = finishes[venue];
+  if (venue === littleItaly) {
+    // Tall chimney, a pizza medallion and a tricolore canopy.
+    box(-28, -43, 56, 41, wood);
+    for (let i = 0; i < 8; i++)
+      for (let j = 0; j < 5; j++)
+        r(
+          -27 + j * 10 + (i % 2) * 4,
+          -42 + i * 5,
+          9,
+          4,
+          i % 2 ? "#b7503a" : "#d06845",
+        );
+    box(16, -51, 8, 11, wood);
+    box(15, -52, 10, 4, cloth);
+    box(-30, -44, 60, 5, trim);
+    for (const dx of [-17, 17]) {
+      box(dx - 7, -23, 14, 17, pine);
+      r(dx - 4, -20, 8, 11, trim);
+      r(dx - 1, -20, 2, 11, wood);
+      r(dx - 4, -16, 8, 2, wood);
+      box(dx - 8, -10, 16, 5, cloth);
+      for (const d of [-4, 0, 4]) diamond(dx + d, -10, 3, "#84ac3c");
+    }
+    box(-7, -22, 14, 22, pine);
+    r(-4, -19, 8, 9, "#8ac3b4");
+    r(3, -9, 2, 2, gold);
+    for (let i = 0; i < 9; i++)
+      box(-31 + 7 * i, -30, 8, 10, ["#3b9154", cream, cloth][i % 3]);
+    oval(0, -53, 25, 24, ink);
+    oval(0, -51, 21, 20, trim);
+    oval(0, -49, 17, 16, cloth);
+    for (const [a, b] of [
+      [-4, -44],
+      [3, -45],
+      [2, -38],
+    ])
+      diamond(a, b, 3, cream);
+    r(-2, -42, 5, 2, "#449540");
+    c.restore();
+    return;
+  }
   const diner = venue === 0;
   const harbor = venue === 2;
   const night = venue === 3;
@@ -905,7 +968,8 @@ export function ceilingFinish(v: number) {
 
 export function finishedRug(v: number, x: number, y: number, width: number) {
   const half = width / 2 + 6;
-  const color = ["", "#326051", "#205276", "#682959"][v];
+  const color =
+    v === littleItaly ? "#234c41" : ["", "#326051", "#205276", "#682959"][v];
   box(x - half, y - 21, half * 2, 49, color, ink);
   box(
     x - half + 2,
@@ -917,7 +981,7 @@ export function finishedRug(v: number, x: number, y: number, width: number) {
   );
   for (const b of [y - 15, y + 21]) {
     for (let a = x - half + 8; a < x + half - 4; a += 12) {
-      if (v === 1) {
+      if (v === 1 || v === littleItaly) {
         diamond(a - 2, b + 1, 3, "#91c465");
         diamond(a + 2, b - 1, 3, "#d5e897");
         r(a, b, 1, 3, gold);
@@ -1197,4 +1261,173 @@ export function truckRoom(shop: Equipment) {
   box(6, 66, 72, 180, "#475363");
   for (let y = 81; y < 245; y += 42)
     for (let x = 10; x < 73; x += 10) r(x, y, 6, 2, gold);
+}
+// Terracotta tiles with green corner tesserae and a central terrazzo rosette.
+export function trattoriaFloor(shop: Equipment) {
+  const marble = shop.finishes.includes("floor");
+  r(0, 0, 480, 270, shop.floor ? "#ad6c52" : "#75534d");
+  for (let y = 84; y < 256; y += 16) {
+    for (let x = 0; x < 480; x += 16) {
+      const odd = (x + y) % 32 === 4;
+      r(
+        x,
+        y,
+        15,
+        15,
+        shop.floor
+          ? odd
+            ? "#f5c485"
+            : "#f0ac70"
+          : odd
+            ? "#ad8871"
+            : "#aa7b63",
+      );
+      r(x + 1, y, 13, 1, "#fff8c755");
+      r(x + 1, y + 14, 13, 1, "#802f392b");
+      diamond(x - 1, y - 1, 3, shop.floor ? "#5d7551" : "#725953");
+      if (marble) {
+        diamond(x - 1, y - 1, 2, "#fbd699");
+        r(x + 4, y + 3, 2, 1, "#bd684f77");
+        r(x + 9, y + 10, 1, 2, "#fff6bb");
+      }
+    }
+  }
+  if (!shop.floor) {
+    for (const [x, y] of [
+      [96, 100],
+      [224, 116],
+      [400, 100],
+      [128, 164],
+      [288, 164],
+      [432, 180],
+      [192, 228],
+      [368, 228],
+    ]) {
+      c.save();
+      c.translate(x + 7.5, y + 7.5);
+      c.rotate(((((x + y) % 48) - 4) * Math.PI) / 32);
+      c.translate(-x - 7.5, -y - 7.5);
+      r(x, y, 15, 15, "#5a3f40");
+      r(x + 2, y, 13, 3, "#40333d");
+      for (let i = 0; i < 8; i++) {
+        r(x, y + i + 7, i + 2, 1, "#976954");
+        r(x + 14 + i * 2, y + 5 - i, 3, 2, "#523a3f");
+        r(x + 18 + i, y + 4 + i, 2, 2, "#634342");
+      }
+      r(x + 4, y + 11, 7, 3, "#c18665");
+      r(x + 11, y + 17, 4, 3, "#74514a");
+      c.restore();
+    }
+  }
+  if (marble) {
+    for (const [size, color] of [
+      [72, "#a35635"],
+      [68, cream],
+      [64, pine],
+      [54, "#45916e"],
+    ] as const)
+      oval(264, 168 - size / 2, size, size, color);
+    for (let i = 0; i < 8; i++) {
+      const angle = (Math.PI * i) / 4;
+      for (let j = 5; j < 25; j++) {
+        const half = Math.floor((25 - j) / 4);
+        for (let d = -half; d <= half; d++)
+          r(
+            264 + j * Math.cos(angle) - d * Math.sin(angle),
+            168 + j * Math.sin(angle) + d * Math.cos(angle),
+            2,
+            2,
+            d < 0 ? "#f59750" : cream,
+          );
+      }
+      diamond(
+        264 + Math.round(30 * Math.cos(angle)),
+        168 + Math.round(30 * Math.sin(angle)),
+        2,
+        gold,
+      );
+    }
+    diamond(264, 168, 8, "#a63732");
+    diamond(264, 168, 5, gold);
+  }
+}
+
+// A strip of old brick with shuttered windows looking out over the town.
+export function trattoriaWall(shop: Equipment) {
+  r(0, 28, 480, 56, "#734138");
+  for (let y = 28; y < 82; y += 6)
+    for (let x = y % 12 === 4 ? -8 : 0; x < 480; x += 16) {
+      r(
+        x,
+        y,
+        15,
+        5,
+        ["#bd5840", "#d26d4a", "#ab4739"][Math.abs((x + y * 5) % 3)],
+      );
+      r(x + 1, y, 13, 1, "#ffe67f40");
+    }
+  box(0, 76, 480, 9, "#693635");
+  r(1, 77, 478, 2, "#e39755");
+  for (const x of [16, 340, 434]) {
+    const open = shop.windows;
+    box(x, 36, 39, 39, open ? "#ffbd73" : "#4e3940");
+    if (open) {
+      r(x + 2, 38, 35, 34, "#92d7d0");
+      for (let j = 0; j < 4; j++) {
+        const a = x + 2 + j * 9,
+          b = 58 - (j % 3) * 5;
+        r(a, b, 8, 72 - b, j % 2 ? "#ffe09c" : "#f1985a");
+        r(a, b - 2, 8, 3, "#b94435");
+        r(a + 3, b + 3, 2, 5, pine);
+      }
+      r(x + 18, 36, 3, 37, "#88483b");
+      r(x + 2, 53, 35, 2, "#88483b");
+    } else {
+      for (let i = 0; i < 5; i++) r(x + 2 + i * 7, 38, 6, 34, "#73534a");
+      for (let j = 0; j < 35; j++) {
+        r(x + 2 + j, 40 + Math.floor(j / 2), 1, 7, "#b37a52");
+        r(x + 2 + j, 63 - Math.floor(j / 3), 1, 7, "#946744");
+      }
+      for (const dx of [5, 32]) r(x + dx, 65 - Math.floor(dx / 3), 2, 2, ink);
+    }
+    box(x - 2, 72, 43, 5, open ? cream : "#a07761");
+    if (shop.finishes.includes("windows")) {
+      for (let j = 0; j < 7; j++) {
+        const a = x - 2 + 6 * j;
+        box(a, 32, 7, 12, j % 2 ? cream : "#df3a31");
+        r(a + 1, 34, 5, 2, j % 2 ? "#fff" : "#ff8b57");
+      }
+    }
+  }
+  for (const x of [76, 150, 370, 428]) {
+    const brass = shop.finishes.includes("roof");
+    r(x - 1, 28, 2, 16, ink);
+    if (shop.roof) {
+      oval(x, 34, 36, 43, "#fff59730");
+      oval(x, 42, 23, 22, "#fff59755");
+      oval(x, 47, 10, 9, "#fffbd9");
+    } else {
+      oval(x, 31, 23, 30, "#412d3755");
+      r(x + 3, 42, 3, 17, "#38293391");
+      r(x - 6, 43, 2, 12, "#38293391");
+    }
+    box(x - 4, 38, 8, 7, shop.roof ? gold : "#594446");
+    box(x - 8, 43, 16, 6, shop.roof ? (brass ? "#f19a36" : pine) : "#584845");
+    box(x - 10, 47, 20, 4, shop.roof ? (brass ? gold : "#92be59") : "#6c534a");
+    if (brass) {
+      r(x - 5, 44, 3, 4, cream);
+      for (const dx of [-8, 8]) r(x + dx, 50, 1, 5, gold);
+    }
+  }
+  if (!shop.roof) r(0, 28, 480, 56, "#281f373b");
+  if (shop.decor) {
+    for (const x of [58, 345, 358, 442, 460]) {
+      box(x - 5, 68, 11, 8, "#e45a38");
+      box(x - 6, 66, 13, 4, "#f39343");
+      for (const dx of [-4, 0, 4]) {
+        diamond(x + dx, 59 + Math.abs(dx), 5, pine);
+        diamond(x + dx - 1, 58 + Math.abs(dx), 3, "#9fcb48");
+      }
+    }
+  }
 }

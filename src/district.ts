@@ -7,8 +7,6 @@ import {
   venues,
   mainRoute,
   prerequisite,
-  sunnySide,
-  tacoTruck,
 } from "./career.ts";
 import { standing, tourUnlocked } from "./tour.ts";
 import {
@@ -60,6 +58,7 @@ const descriptions = [
   ],
   ["Breakfast counter", "Two to six stools. Pair coffee with breakfast."],
   ["Street food", "One pickup window and two to five dine-in seats."],
+  ["Pizzeria", "Time two ovens. Serve hot pizzas before they burn."],
 ];
 const starPixels = [
   "....1....",
@@ -288,8 +287,9 @@ export function district(
   }
   button(393, 4, 80, "Awards", () => go({ page: "awards" }));
   const { index } = view;
+  const block = venues[index].branchOf ?? index;
   mainRoute.forEach((original, slot) => {
-    const i = slot === 0 && venues[index].branchOf === 0 ? index : slot;
+    const i = slot === block ? index : slot;
     const v = i === slot ? original : venues[i];
     const x = 60 + slot * 120;
     const owned = !!venueProgress(career, i);
@@ -343,19 +343,20 @@ export function district(
   if (average)
     text("Reputation " + average + "/5", 461, 194, 12, pine, "right");
   const ready = index === 0 || all[prerequisite(index)].finished;
-  if (index === 0 || venues[index].branchOf === 0) {
-    const neighbor = index === 0 ? sunnySide : 0;
-    const second = index === tacoTruck ? sunnySide : tacoTruck;
-    button(171, 239, 105, venues[second].name + "  >", () => map(second), true);
+  // The selected storefront shares its map slot with the other shops on the block.
+  const neighbors = venues.flatMap((venue, i) =>
+    i !== index && (venue.branchOf ?? i) === block ? [i] : [],
+  );
+  neighbors.forEach((neighbor, row) =>
     button(
       171,
-      215,
+      215 + 24 * row,
       105,
       venues[neighbor].name + "  >",
       () => map(neighbor),
       true,
-    );
-  }
+    ),
+  );
   const detail = owned
     ? stats.stars +
       " / " +
@@ -372,14 +373,7 @@ export function district(
           (v.price - career.coins === 1 ? "" : "s") +
           " on replays"
         : "Ready to buy for " + v.price + " coins";
-  text(
-    detail,
-    18,
-    219,
-    index === 0 || venues[index].branchOf === 0 ? 12 : 14,
-    pine,
-    "left",
-  );
+  text(detail, 18, 219, neighbors.length ? 12 : 14, pine, "left");
   text(
     owned
       ? stats.finished

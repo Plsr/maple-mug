@@ -1,6 +1,7 @@
 import type { Personality } from "./guests.ts";
 import {
   sunnySide,
+  littleItaly,
   tacoTruck,
   spots,
   type Accent,
@@ -22,6 +23,8 @@ import {
   pine,
   finishes,
   breakfastWall,
+  trattoriaFloor,
+  trattoriaWall,
   truckRoom,
   breakfastFloor,
   griddleHood,
@@ -203,7 +206,9 @@ export function room(shop: Equipment) {
   const boarded = !shop.windows;
 
   const sunny = venue === sunnySide;
-  if (sunny) breakfastFloor(shop);
+  const italy = venue === littleItaly;
+  if (italy) trattoriaFloor(shop);
+  else if (sunny) breakfastFloor(shop);
   else if (venue === 0 || venue === 3) {
     r(0, 0, 480, 270, wood);
     venueFloor(shop);
@@ -261,7 +266,7 @@ export function room(shop: Equipment) {
         brokenBoard(x, y);
     }
   }
-  if (!sunny && venue !== 0 && shop.finishes.includes("floor"))
+  if (!italy && !sunny && venue !== 0 && shop.finishes.includes("floor"))
     finishedFloor(venue);
   r(
     0,
@@ -270,7 +275,7 @@ export function room(shop: Equipment) {
     166,
     opening ? "#3b344a66" : boarded ? "#50293635" : "#50293610",
   );
-  if (!sunny && !shop.roof) {
+  if (!italy && !sunny && !shop.roof) {
     // Leave the full counter and its guest aisle unobstructed.
     c.save();
     if (venue === 0) c.translate(-95, 34);
@@ -288,7 +293,8 @@ export function room(shop: Equipment) {
   for (const x of opening ? [] : boarded ? [49, 459] : [49, 176, 348, 459])
     for (let i = 0; i < 87; i++)
       r(x - i * 0.58, 84 + i, 46, 1, venue === 3 ? "#a7bcff16" : "#fff28d26");
-  if (sunny) breakfastWall(shop);
+  if (italy) trattoriaWall(shop);
+  else if (sunny) breakfastWall(shop);
   else if (venue !== 1) venueWall(shop);
   else {
     // Back wall, windows and kitchen pass
@@ -313,9 +319,9 @@ export function room(shop: Equipment) {
       r(x + 1, 30, 2, 51, "#aa5c39");
     }
   }
-  if (!sunny && venue !== 0 && shop.finishes.includes("windows"))
+  if (!italy && !sunny && venue !== 0 && shop.finishes.includes("windows"))
     windowFinish(venue);
-  if (!sunny && venue !== 0 && shop.finishes.includes("roof"))
+  if (!italy && !sunny && venue !== 0 && shop.finishes.includes("roof"))
     ceilingFinish(venue);
   for (const x of opening ? [] : shop.coffee ? [90, 376] : [376]) {
     for (let j = 0; j < 2; j++) {
@@ -345,61 +351,7 @@ export function room(shop: Equipment) {
   r(403, 58, 10, 9, "#bb6943");
   r(409, 58, 3, 4, "#fff1c7");
   for (let j = 0; j < 3; j++) box(415, 62 + j * 3, 11, 4, cream);
-  box(217, 32, 99, 49, "#542c31");
-  for (let j = 0; j < 4; j++)
-    for (let i = 0; i < 10; i++)
-      r(
-        218 + i * 9,
-        34 + j * 9,
-        8,
-        8,
-        j % 2 === i % 2
-          ? ["#55a29e", "#719887", "#407480", "#483646", "#e89d45"][venue]
-          : ["#75beb4", "#90b49a", "#609399", "#6d4855", "#ffda86"][venue],
-      );
-  for (let i = 0; i < 5; i++) jar(220 + 8 * i, 41, i);
-  box(218, 50, 45, 4, "#d07a42");
-  for (const x of [285, 300]) {
-    r(x, 33, 2, 13, ink);
-    box(x - 5, 42, 12, 11, "#8e4a32");
-    box(x - 4, 43, 9, 8, "#d88348");
-    r(x - 2, 44, 4, 1, cream);
-  }
-
-  for (const x of [229, 244, 293]) {
-    box(x - 6, 63, 12, 6, "#70858d");
-    box(x - 7, 61, 14, 4, "#ccd5b9");
-    r(x - 1, 59, 3, 2, ink);
-  }
-  cabinet(211, 68, 107, venue);
-  for (let x = 212; x < 317; x += 15) {
-    box(x, 29, 16, 10, x % 2 ? (venue === 3 ? trim : cream) : cloth);
-    r(x + 1, 32, 14, 2, x % 2 ? cream : shine);
-  }
-  if (sunny) griddleHood(shop);
-  if (shop.stove) {
-    for (const x of [227, 241, 291, 305]) {
-      box(x - 6, 70, 12, 8, ink);
-      r(x - 4, 73, 8, 3, "#f76022");
-      r(x - 2, 72, 4, 4, gold);
-    }
-  }
-  if (venue !== 1) {
-    const lights = venue === 2 ? [89, 181, 334, 451] : [78, 199, 331, 453];
-    for (const x of shop.decor ? lights : [venue === 2 ? 183 : 199])
-      pendant(venue, x);
-    if (shop.decor) for (const x of [153, 192, 365, 442]) plant(x, 84, 2);
-  } else if (shop.decor) {
-    for (const x of [78, 199, 331, 453]) lamp(x);
-    for (const x of [153, 192, 365, 442]) plant(x, 84, 2);
-  } else {
-    lamp(199);
-    if (!boarded) {
-      lamp(331);
-      plant(153, 84, 1);
-      plant(365, 84, 1);
-    }
-  }
+  if (!italy) kitchenBackdrop(shop);
   if (venue === 0) dinerFloor(shop.decor);
   if (venue === 2) compass(shop.floor);
   // Exit mat at the foot of the central aisle
@@ -493,6 +445,66 @@ export function room(shop: Equipment) {
   for (const x of [1, 474]) {
     r(x, 83, 5, 167, venue === 1 ? "#663037" : wood);
     r(x + 1, 84, 2, 165, venue === 1 ? "#bc6740" : trim);
+  }
+}
+function kitchenBackdrop(shop: Equipment) {
+  const venue = shop.venue;
+  const sunny = venue === sunnySide;
+  const { trim, cloth, shine } = finishes[venue];
+  box(217, 32, 99, 49, "#542c31");
+  for (let j = 0; j < 4; j++)
+    for (let i = 0; i < 10; i++)
+      r(
+        218 + i * 9,
+        34 + j * 9,
+        8,
+        8,
+        j % 2 === i % 2
+          ? ["#55a29e", "#719887", "#407480", "#483646", "#e89d45"][venue]
+          : ["#75beb4", "#90b49a", "#609399", "#6d4855", "#ffda86"][venue],
+      );
+  for (let i = 0; i < 5; i++) jar(220 + 8 * i, 41, i);
+  box(218, 50, 45, 4, "#d07a42");
+  for (const x of [285, 300]) {
+    r(x, 33, 2, 13, ink);
+    box(x - 5, 42, 12, 11, "#8e4a32");
+    box(x - 4, 43, 9, 8, "#d88348");
+    r(x - 2, 44, 4, 1, cream);
+  }
+
+  for (const x of [229, 244, 293]) {
+    box(x - 6, 63, 12, 6, "#70858d");
+    box(x - 7, 61, 14, 4, "#ccd5b9");
+    r(x - 1, 59, 3, 2, ink);
+  }
+  cabinet(211, 68, 107, venue);
+  for (let x = 212; x < 317; x += 15) {
+    box(x, 29, 16, 10, x % 2 ? (venue === 3 ? trim : cream) : cloth);
+    r(x + 1, 32, 14, 2, x % 2 ? cream : shine);
+  }
+  if (sunny) griddleHood(shop);
+  if (shop.stove) {
+    for (const x of [227, 241, 291, 305]) {
+      box(x - 6, 70, 12, 8, ink);
+      r(x - 4, 73, 8, 3, "#f76022");
+      r(x - 2, 72, 4, 4, gold);
+    }
+  }
+  if (venue !== 1) {
+    const lights = venue === 2 ? [89, 181, 334, 451] : [78, 199, 331, 453];
+    for (const x of shop.decor ? lights : [venue === 2 ? 183 : 199])
+      pendant(venue, x);
+    if (shop.decor) for (const x of [153, 192, 365, 442]) plant(x, 84, 2);
+  } else if (shop.decor) {
+    for (const x of [78, 199, 331, 453]) lamp(x);
+    for (const x of [153, 192, 365, 442]) plant(x, 84, 2);
+  } else {
+    lamp(199);
+    if (shop.windows) {
+      lamp(331);
+      plant(153, 84, 1);
+      plant(365, 84, 1);
+    }
   }
 }
 const palettes = [
@@ -1320,23 +1332,41 @@ export function table(t: Table, time: number, venue = 1, standing = false) {
         12,
         venue === 1 ? "#9b4e33" : wood,
       );
-    if (venue === 3) {
-      panel(x - w / 2, y - 13, w, 29, "#fff1d2", "#cf9294");
-      for (let i = 0; i < w - 3; i += 5)
-        r(x - w / 2 + 2 + i, y + 9, 2, 6, "#dca494");
-      r(x - 11, y - 12, 22, 27, trim);
+    if (venue === littleItaly) {
+      // The overlapping warp and weft make the dark checks in a gingham cloth.
+      box(x - w / 2, y - 13, w, 31, "#ae3837");
+      r(x - w / 2 + 1, y - 12, w - 2, 24, "#fff4d5");
+      for (let i = 0; i < w - 2; i += 10)
+        r(x - w / 2 + 1 + i, y - 12, 5, 28, "#ee9281");
+      for (let j = 0; j < 24; j += 10)
+        r(x - w / 2 + 1, y - 12 + j, w - 2, 5, "#db30288a");
+      r(x - w / 2 + 1, y + 12, w - 2, 1, "#7f352e");
+      if (phase === "Empty") {
+        oval(x, y + 3, 13, 4, "#9f332b88");
+        box(x - 3, y - 5, 7, 10, pine);
+        r(x - 1, y - 9, 3, 6, pine);
+        r(x - 1, y - 2, 3, 4, cream);
+      }
     } else {
-      panel(x - w / 2, y - 12, w, 28, "#dc7946", "#8d4030");
-      box(x - w / 2 + 1, y - 13, w - 2, 24, "#ffe09c", "#8b4937");
-      for (let i = 0; i < w - 4; i += 5)
-        r(x - w / 2 + 2 + i, y - 12, 2, 21, "#f7b76c");
+      if (venue === 3) {
+        panel(x - w / 2, y - 13, w, 29, "#fff1d2", "#cf9294");
+        for (let i = 0; i < w - 3; i += 5)
+          r(x - w / 2 + 2 + i, y + 9, 2, 6, "#dca494");
+        r(x - 11, y - 12, 22, 27, trim);
+      } else {
+        panel(x - w / 2, y - 12, w, 28, "#dc7946", "#8d4030");
+        box(x - w / 2 + 1, y - 13, w - 2, 24, "#ffe09c", "#8b4937");
+        for (let i = 0; i < w - 4; i += 5)
+          r(x - w / 2 + 2 + i, y - 12, 2, 21, "#f7b76c");
+      }
+      r(x - 10, y - 12, 20, 27, cloth);
+      for (let i = 0; i < 5; i++) r(x - 10 + i * 4, y - 12, 2, 27, shine);
+      if (venue === 1)
+        for (let i = 0; i < 7; i++)
+          r(x - 10, y - 12 + i * 4, 20, 2, "#ffdf9a65");
+      if (venue === 2)
+        for (const side of [-1, 1]) r(x + side * 7 - 1, y - 12, 2, 27, cream);
     }
-    r(x - 10, y - 12, 20, 27, cloth);
-    for (let i = 0; i < 5; i++) r(x - 10 + i * 4, y - 12, 2, 27, shine);
-    if (venue === 1)
-      for (let i = 0; i < 7; i++) r(x - 10, y - 12 + i * 4, 20, 2, "#ffdf9a65");
-    if (venue === 2)
-      for (const side of [-1, 1]) r(x + side * 7 - 1, y - 12, 2, 27, cream);
     if (venue === 3 && phase === "Empty") {
       oval(x, y + 2, 11, 4, wood);
       box(x - 3, y - 7, 6, 11, cream);
@@ -1465,6 +1495,31 @@ export function serviceIcon(x: number, y: number, kind: ServiceIcon) {
       r(x - 4, y + 1, 8, 1, "#88bb46");
       r(x - 1, y - 6, 3, 3, "#398550");
       r(x + 2, y - 5, 2, 2, "#398550");
+      break;
+    case "Margherita":
+    case "Mushroom":
+      oval(x, y - 7, 18, 15, ink);
+      oval(x, y - 6, 16, 12, gold);
+      oval(x, y - 5, 14, 10, kind === "Mushroom" ? "#ffe298" : "#e53321");
+      if (kind === "Margherita") {
+        for (const [a, b] of [
+          [-4, -3],
+          [2, -4],
+          [0, 1],
+        ])
+          oval(x + a, y + b, 4, 3, white);
+        r(x - 2, y - 5, 2, 3, "#368040");
+        r(x + 3, y, 3, 2, pine);
+      } else {
+        for (const [a, b] of [
+          [-4, -4],
+          [3, -4],
+          [0, 0],
+        ]) {
+          oval(x + a, y + b, 5, 3, "#834137");
+          r(x + a - 1, y + b + 2, 2, 2, ink);
+        }
+      }
       break;
     case "Pizza":
       sprite(
