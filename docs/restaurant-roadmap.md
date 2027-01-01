@@ -25,7 +25,7 @@
 
 Keep the existing route from Penny’s through Maple & Mug and Harbor Grill to Moonrise. Give each location two nearby businesses that players can buy after winning its finale. For example, a player who finishes Penny’s can save for Maple & Mug, open Sunny Side or try takeaway at Taco Truck. Buying one keeps the other choices open.
 
-Show the four original storefronts on the town map. Selecting one reveals its two neighbors with their service style, price and unlock condition. This keeps the map readable on a landscape phone. Reveal new businesses as they ship.
+Give every restaurant a permanent storefront on the same town map. Tap any location directly to see its service style, price and unlock condition. Keep display order separate from save slots.
 
 | Finish | Original route | Additional purchase options |
 | --- | --- | --- |

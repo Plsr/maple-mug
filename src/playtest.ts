@@ -16,6 +16,27 @@ import { beginTour } from "./tour.ts";
 
 // Optional shortcuts for preview builds. Play entirely in memory, even on pagehide.
 export function playtest(name: string | null, query = new URLSearchParams()) {
+  if (name === "town") {
+    const s = fresh(1);
+    for (const i of [0, 1]) {
+      visitVenue(s.career, i);
+      const shifts = venues[i].shifts;
+      Object.assign(s.career, {
+        tables: shifts.at(-1)!.tables,
+        roof: true,
+        rugs: true,
+        floor: true,
+        windows: true,
+      });
+      shifts.forEach((shift, level) =>
+        completeShift(s.career, level, 0, shift.goal),
+      );
+    }
+    s.career.coins = 600;
+    s.shopping = true;
+    s.game = new Game(9, s.career);
+    return s;
+  }
   if (name === "italy") {
     const s = fresh(littleItaly);
     const c = s.career;

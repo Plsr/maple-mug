@@ -70,7 +70,20 @@ try {
   await shot("counter");
   await tap(400, 184);
   await see("Restaurant row");
+  for (const venue of venues) await see(venue.name);
   await shot("town");
+  for (const [x, description] of [
+    [103, "Two to six stools. Pair coffee with breakfast."],
+    [171, "One pickup window and two to five dine-in seats."],
+    [240, "Drag groups to tables. Unlock coffee and the juice bar."],
+    [309, "Bake pizzas and send other orders to the kitchen."],
+    [377, "Serve bigger groups, then clear between two courses."],
+    [446, "Time up to three courses. Collect one payment per party."],
+    [34, "Grow from one stool to six. Serve solo diners."],
+  ]) {
+    await tap(x, 140);
+    await see(description);
+  }
   await tap(304, 85);
   await see("Finish Maple & Mug to unlock");
   await shot("locked");
@@ -106,7 +119,7 @@ try {
   s.shopping = true;
   await load(s, "Replay final");
   await tap(107, 217);
-  await tap(180, 126);
+  await tap(240, 126);
   await see("Earn 1 more coin on replays");
   await tap(380, 225);
   await see("Replay final");
@@ -118,7 +131,7 @@ try {
   s.career.coins = 120;
   await load(s, "Replay final");
   await tap(107, 217);
-  await tap(180, 126);
+  await tap(240, 126);
   await tap(380, 225);
   await see("Buy & move in");
   await shot("buy");
@@ -142,9 +155,9 @@ try {
   cafe.career.coins = venues[littleItaly].price;
   await load(cafe, "Café upgrades");
   await tap(107, 237);
-  await see("Little Italy  >");
-  await tap(220, 225);
-  await see("Maple & Mug  >");
+  await see("Little Italy");
+  await tap(309, 90);
+  await see("Buy for 160 coins");
   await shot("little-italy-map");
   await tap(380, 225);
   await see("Buy Little Italy?");
@@ -158,13 +171,13 @@ try {
   assert.equal(pizzeria.coins, 0);
   assert.equal(pizzeria.tables, 2);
   await tap(107, 237);
-  await tap(220, 225);
+  await tap(240, 90);
   await see("Visit Maple & Mug");
   await tap(380, 225);
   await see("Café upgrades");
   const end = portfolio();
   await load(end, "Replay final");
-  await tap(107, 217);
+  await tap(107, 238);
   await see("Restaurant row");
   await shot("full-town");
   await tap(431, 14);

@@ -5,7 +5,7 @@ import {
   repairs,
   venueProgress,
   venues,
-  mainRoute,
+  townOrder,
   prerequisite,
 } from "./career.ts";
 import { standing, tourUnlocked } from "./tour.ts";
@@ -58,7 +58,7 @@ const descriptions = [
   ],
   ["Breakfast counter", "Two to six stools. Pair coffee with breakfast."],
   ["Street food", "One pickup window and two to five dine-in seats."],
-  ["Pizzeria", "Time two ovens. Serve hot pizzas before they burn."],
+  ["Pizzeria", "Bake pizzas and send other orders to the kitchen."],
 ];
 const starPixels = [
   "....1....",
@@ -287,17 +287,20 @@ export function district(
   }
   button(393, 4, 80, "Awards", () => go({ page: "awards" }));
   const { index } = view;
-  const block = venues[index].branchOf ?? index;
-  mainRoute.forEach((original, slot) => {
-    const i = slot === block ? index : slot;
-    const v = i === slot ? original : venues[i];
-    const x = 60 + slot * 120;
+  const width = 480 / townOrder.length;
+  townOrder.forEach((i, slot) => {
+    const v = venues[i];
+    const left = Math.round(slot * width);
+    const right = Math.round((slot + 1) * width);
+    const x = Math.round((left + right) / 2);
+    const selected = i === index;
     const owned = !!venueProgress(career, i);
-    if (i === index) {
-      r(x - 50, 36, 100, 89, "#fff8bc55");
+    const unlocked = owned || all[prerequisite(i)].finished;
+    if (selected) {
+      r(left + 1, 34, right - left - 2, 92, "#fff8bc55");
       for (const sign of [-1, 1]) {
-        r(x + sign * 50, 36, 2, 88, cream);
-        r(x + sign * 50 - (sign === 1 ? 10 : 0), 36, 12, 2, cream);
+        r(x + sign * 32 - 1, 34, 2, 92, cream);
+        r(x + sign * 27 - 6, 34, 12, 2, cream);
       }
     }
     const label = all[i].finished
@@ -305,19 +308,29 @@ export function district(
       : owned
         ? all[i].completed + " / " + v.shifts.length + " shifts"
         : v.price + " coins";
-    box(x - 34, 42, 68, 15, owned ? pine : ink);
-    text(label, x, 49, 12, owned ? cream : gold);
-    storefront(i, x, 123);
+    box(x - 30, 40, 60, 16, unlocked ? pine : ink);
+    if (!unlocked) {
+      box(x - 26, 42, 7, 8, cream);
+      r(x - 24, 44, 3, 5, ink);
+      r(x - 27, 47, 9, 6, gold);
+      r(x - 23, 49, 1, 3, ink);
+    }
+    text(label, unlocked ? x : x + 5, 48, 12, owned ? cream : gold);
+    c.save();
+    c.translate(x, 123);
+    c.scale(0.8, 0.8);
+    storefront(i, 0, 0);
+    c.restore();
     panel(
-      x - 54,
+      x - 33,
       130,
-      108,
+      66,
       21,
-      i === index ? gold : cream,
-      i === index ? "#d4863f" : "#cc966d",
+      selected ? gold : cream,
+      selected ? "#d4863f" : "#cc966d",
     );
-    text(v.name, x, 140, 14);
-    if (view.page === "map") hit(x - 58, 33, 116, 123, () => map(i));
+    text(v.name, x, 140, 13);
+    if (view.page === "map") hit(left, 31, right - left, 126, () => map(i));
   });
   const v = venues[index],
     owned = venueProgress(career, index),
@@ -343,20 +356,6 @@ export function district(
   if (average)
     text("Reputation " + average + "/5", 461, 194, 12, pine, "right");
   const ready = index === 0 || all[prerequisite(index)].finished;
-  // The selected storefront shares its map slot with the other shops on the block.
-  const neighbors = venues.flatMap((venue, i) =>
-    i !== index && (venue.branchOf ?? i) === block ? [i] : [],
-  );
-  neighbors.forEach((neighbor, row) =>
-    button(
-      171,
-      215 + 24 * row,
-      105,
-      venues[neighbor].name + "  >",
-      () => map(neighbor),
-      true,
-    ),
-  );
   const detail = owned
     ? stats.stars +
       " / " +
@@ -373,7 +372,7 @@ export function district(
           (v.price - career.coins === 1 ? "" : "s") +
           " on replays"
         : "Ready to buy for " + v.price + " coins";
-  text(detail, 18, 219, neighbors.length ? 12 : 14, pine, "left");
+  text(detail, 18, 219, 14, pine, "left");
   text(
     owned
       ? stats.finished
