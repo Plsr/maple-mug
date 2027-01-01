@@ -38,14 +38,14 @@ async function tap(x, y) {
   else await page.touchscreen.tap(...point);
   await page.waitForTimeout(140);
 }
-async function seatDiner() {
+async function seatDiner(x, y) {
   const b = await page.locator("canvas").boundingBox();
   const point = (x, y) => ({
     x: b.x + (b.width * x) / 480,
     y: b.y + (b.height * y) / 270,
   });
   const from = point(32, 101),
-    to = point(174, 137);
+    to = point(x, y);
   if (mouse) {
     await page.mouse.move(from.x, from.y);
     await page.mouse.down();
@@ -71,11 +71,12 @@ try {
   await page.reload();
   await see("First bake • No burn risk");
   await shot("opening");
-  await seatDiner();
+  // The lifted party overlaps table 1 even when the finger is below it.
+  await seatDiner(174, 175);
   await see("Take order");
   await tap(174, 132);
   await see("Start");
-  await tap(205, 59);
+  await tap(185, 59);
   await see("Bake 3s");
   await tap(460, 15);
   await see("Shift paused");
@@ -83,7 +84,7 @@ try {
   await see("Resume");
   await tap(290, 200);
   await see("Pick up");
-  await tap(205, 59);
+  await tap(185, 59);
   await see("Serve");
   await tap(174, 132);
   await see("Eating");
@@ -91,6 +92,37 @@ try {
   await tap(174, 132);
   await see("Clear table");
 
+  await page.goto(url + "?demo=italy&shop");
+  await see("Second oven");
+  await shot("shop");
+  await tap(361, 111);
+  await see("1100 coins");
+  await tap(359, 243);
+  await see("Oven 2");
+  mouse = true;
+  await seatDiner(112, 140);
+  await see("Take order");
+
+  await page.goto(url + "?demo=italy&mixed");
+  await see("Send tickets");
+  await see("Start");
+  await tap(185, 59);
+  await see("Bake 3s");
+  await see("Send tickets");
+  await tap(320, 59);
+  await see("Prep 3s");
+  await shot("mixed");
+  await see("Pick up");
+  await tap(185, 59);
+  await see("Serve");
+  await see("At kitchen");
+  await tap(320, 59);
+  await see("TAP");
+  await tap(174, 137);
+  await see("Eating");
+  await see("Serve");
+  await tap(354, 137);
+  await see("Take payment");
   // Both inputs can recover from a burn during a birthday order.
   for (const useMouse of [true, false]) {
     mouse = useMouse;
@@ -98,16 +130,16 @@ try {
     await see("Pick up 3s");
     await see("Pick up 8s");
     await shot("rush");
-    await tap(295, 59);
+    await tap(252, 59);
     await see("Serve");
     await tap(354, 137);
     await see("Eating");
     await see("Remake");
     await shot("remake");
-    await tap(205, 59);
+    await tap(185, 59);
     await see("Bake 2s");
     await see("Pick up 8s");
-    await tap(205, 59);
+    await tap(185, 59);
     await see("Serve");
     await tap(174, 137);
     await see("Eating");

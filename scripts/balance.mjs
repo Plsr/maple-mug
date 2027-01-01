@@ -6,7 +6,7 @@ function play(venue, level, gear, seconds, seed) {
   const c = newCareer(venue);
   const shift = venues[venue].shifts[level];
   Object.assign(c, { tables: shift.tables, completed: level, ...gear });
-  if (level === 9)
+  if (level === venues[venue].shifts.length - 1)
     Object.assign(c, { roof: true, rugs: true, windows: true, floor: true });
   const g = new Game(level, c);
   for (let turn = 0; !g.done && turn < 1600; turn++) {
@@ -33,8 +33,7 @@ function play(venue, level, gear, seconds, seed) {
       else if ((g.free || c.washer >= 2) && find("Clear") >= 0)
         g.send(find("Clear"));
       else if (g.free && find("Order") >= 0) g.send(find("Order"));
-      else if (!g.pizzeria && (g.has("Ticket") || g.canCollect))
-        g.send("Kitchen");
+      else if (g.nextKitchen) g.send("Kitchen");
       else if (g.has("Dishes")) g.send("Sink");
     }
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
@@ -61,11 +60,20 @@ console.log(
   "venue | shift | seconds | profile | wins | three stars | mean score | lost | seconds played",
 );
 for (const [v, venue] of venues.entries()) {
-  for (const level of [0, 9]) {
-    for (const delay of level ? [0.25, 0.5, 0.75, 1.25] : [0.5]) {
-      for (const [name, gear] of Object.entries(
-        level ? profiles : { basic: {}, portable: { shoes: 3, tray: 3 } },
-      )) {
+  const finale = venue.shifts.length - 1;
+  for (const level of venue.pizzeria ? venue.shifts.keys() : [0, finale]) {
+    // Compare the second oven alone with an unupgraded room on every shift.
+    const setups = { basic: {} };
+    if (level === 0) setups.portable = { shoes: 3, tray: 3 };
+    if (level === finale) Object.assign(setups, profiles);
+    if (venue.pizzeria) {
+      setups.twoOvens = { secondOven: true };
+      if (setups.full) setups.full = { ...setups.full, secondOven: true };
+    }
+    const delays =
+      level === finale ? [0.25, 0.5, 0.75, 1.25] : [level === 0 ? 0.5 : 0.75];
+    for (const delay of delays) {
+      for (const [name, gear] of Object.entries(setups)) {
         const runs = Array.from({ length: n }, (_, i) =>
           play(v, level, gear, delay, i + 1),
         );

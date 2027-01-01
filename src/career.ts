@@ -435,7 +435,7 @@ export const venues: {
     wage: 50,
     branchOf: 1,
     pizzeria: true,
-    menus: [[["Margherita", "Mushroom", "Salad"]]],
+    menus: [[["Margherita", "Mushroom", "Salad", "Pasta"]]],
     shifts: [
       {
         name: "First Slice",
@@ -447,7 +447,7 @@ export const venues: {
         patience: 2.2,
       },
       {
-        name: "Twin Flames",
+        name: "Pasta Night",
         tables: 2,
         goal: 580,
         interval: 8,
@@ -561,6 +561,7 @@ function newVenue(venue: number) {
     coffee: venues[venue].breakfast ? 1 : 0,
     decor: false,
     stove: 0,
+    secondOven: false,
     bar: false,
     finishes: [] as RepairId[],
     floor: false,
@@ -1027,6 +1028,18 @@ export function offers(c: Career) {
             : 70,
       owned: expanded,
     },
+    ...(c.venue === littleItaly
+      ? [
+          {
+            id: "secondOven" as const,
+            name: "Second oven",
+            description: "Bake two pizzas at once",
+            cost: 100,
+            after: 0,
+            owned: c.secondOven,
+          },
+        ]
+      : []),
     ...projects[c.venue].map((item) => ({
       ...item,
       owned: c[item.id],

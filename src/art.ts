@@ -941,6 +941,90 @@ function steam(x: number, y: number, phase: number) {
   }
 }
 
+// A curled tongue of flame. Flicker by skipping tip rows and mirroring the curl.
+const flame = [
+  ".....0...",
+  "....00...",
+  "...000...",
+  "..0010...",
+  "..01100..",
+  "..01110..",
+  "...01110.",
+  "..001110.",
+  "0.011210.",
+  "000112110",
+  "001122210",
+  "011222210",
+  "012232211",
+  "112333221",
+  ".1223321.",
+  "..12221..",
+];
+const fireColors = ["#fc3924", "#ff7820", "#ffcf31", "#fff4a8"];
+
+export function ovenFire(x: number, y: number, time: number, active: boolean) {
+  const tick = Math.floor(time * (active ? 9 : 4));
+  oval(x, y - (active ? 16 : 7), 24, active ? 16 : 7, "#ff51223d");
+  for (const offset of [-8, 0, 8]) {
+    const phase = tick + (offset + 8) / 4;
+    const height = active
+      ? [16, 15, 13, 14, 16, 14, 12][phase % 7]
+      : [3, 5, 4, 3, 2][phase % 5];
+    for (let i = 0; i < height; i++) {
+      const row = flame[Math.floor((i * flame.length) / height)];
+      const direction = phase % 6 < 3 ? 1 : -1;
+      for (let j = 0; j < row.length; j++)
+        if (row[j] !== ".")
+          r(
+            x + offset + direction * (j - 4),
+            y - 3 - height + i,
+            1,
+            1,
+            fireColors[+row[j]],
+          );
+    }
+    const rise = phase % 10;
+    if (rise < 6)
+      r(
+        x + offset + 2 - (rise % 3),
+        y - (active ? 14 : 7) - rise,
+        1,
+        1,
+        rise > 3 ? "#ff632d" : gold,
+      );
+  }
+  for (const dx of [-11, 0]) {
+    box(x + dx, y - 4, 12, 4, "#97382b");
+    r(x + dx + 2, y - 3, 8, 1, "#e65a22");
+    r(x + dx + 3 + ((tick + dx + 11) % 5), y - 3, 2, 1, gold);
+    r(x + dx + 1, y - 3, 2, 2, "#f79338");
+  }
+}
+
+export function kitchenCook(
+  x: number,
+  y: number,
+  time: number,
+  cooking: boolean,
+) {
+  // Keep the familiar chef's face and toque above a miniature prep bench.
+  c.save();
+  c.beginPath();
+  c.rect(x - 15, y - 26, 30, 26);
+  c.clip();
+  person(x, y + 6, 2, 0, time, true);
+  c.restore();
+  box(x - 15, y - 4, 30, 4, "#b66441");
+  r(x - 13, y - 3, 26, 1, "#ffd586");
+  if (!cooking) return;
+  const lift = Math.round(1.5 + 1.5 * Math.sin(time * 13));
+  box(x - 3, y - 5, 16, 4, cream);
+  r(x, y - 6, 5, 3, "#76af43");
+  r(x + 6, y - 5, 3, 2, "#df4732");
+  box(x + 5, y - 7 - lift, 7, 4, "#c7e9ed");
+  box(x + 10, y - 7 - lift, 5, 5, "#ffbf90");
+}
+
 export function chef(time: number, prep?: Table) {
   // Start and finish every recipe at the counter, even on a faster stove.
   const progress = prep?.duration ? 1 - prep.time / prep.duration : 0;

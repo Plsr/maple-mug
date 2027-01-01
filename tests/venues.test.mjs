@@ -402,3 +402,32 @@ test("v16 leaves Little Italy unowned and keeps Maple & Mug progress", () => {
   assert.equal(career.stove, 2);
   assert.equal(career.others[littleItaly], null);
 });
+
+test("A second oven is a one-time Little Italy purchase, independent of stove speed", () => {
+  const s = fresh(littleItaly);
+  s.shopping = true;
+  const c = s.career;
+  const oven = () => offers(c).find((o) => o.id === "secondOven");
+  assert.equal(oven().owned, false);
+  assert.equal(oven().cost, 100);
+  c.coins = 99;
+  assert.equal(purchase(c, "secondOven"), false);
+  c.coins++;
+  assert.equal(c.completed, 0);
+  assert.ok(purchase(c, "secondOven"));
+  assert.equal(c.coins, 0);
+  assert.equal(c.stove, 0);
+  assert.equal(oven().owned, true);
+  c.coins = 100;
+  assert.equal(purchase(c, "secondOven"), false);
+  assert.equal(c.coins, 100);
+  assert.ok(visitVenue(c, 1));
+  assert.equal(c.secondOven, false);
+  assert.equal(oven(), undefined);
+  assert.equal(purchase(c, "secondOven"), false);
+  const loaded = decode(encode(s)).career;
+  assert.ok(visitVenue(loaded, littleItaly));
+  assert.equal(loaded.secondOven, true);
+  assert.equal(new Game(0, loaded).ovens.length, 2);
+  assert.equal(new Game(9, newCareer(littleItaly)).ovens.length, 1);
+});

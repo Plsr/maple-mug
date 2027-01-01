@@ -78,6 +78,8 @@ import {
   guestIcon,
   server,
   chef,
+  ovenFire,
+  kitchenCook,
   accent,
   juiceCounter,
   serviceIcon,
@@ -441,10 +443,33 @@ function at(x: number, y: number) {
     (b) => x >= b.x && x < b.x + b.w && y >= b.y && y < b.y + b.h,
   );
 }
+const dragLift = 25;
 function dropTarget(x: number, y: number, party: Party) {
   const seat = at(x, y)?.seat;
   if (seat === "bar") return career.bar && !g.atBar ? seat : undefined;
-  return seat !== undefined && g.fits(seat, party) ? seat : undefined;
+  if (seat !== undefined && g.fits(seat, party)) return seat;
+  // Guests float above the finger. Accept either end of that span near a
+  // dining table, keeping the central aisle and other controls clear.
+  if (g.counter || y < 90 || y >= 247 || (seat === undefined && at(x, y)))
+    return;
+  if (seat !== undefined && Math.abs(y - g.tables[seat].y) < 30) return;
+  let closest: number | undefined;
+  let distance = Infinity;
+  for (const [i, t] of g.tables.entries()) {
+    if (
+      !g.fits(i, party) ||
+      Math.abs(x - t.x) > 67 ||
+      y < t.y - 44 ||
+      y > t.y + dragLift + 28
+    )
+      continue;
+    const d = Math.abs(y - dragLift / 2 - t.y);
+    if (d < distance) {
+      closest = i;
+      distance = d;
+    }
+  }
+  return closest;
 }
 
 function bindInput(canvas: HTMLCanvasElement) {
@@ -527,10 +552,14 @@ function drawDrag(time: number) {
     Math.max(
       32,
       typeof target === "number"
-        ? Math.min(y - 25, g.tables[target].y - 54)
-        : y - 25,
+        ? Math.min(y - dragLift, g.tables[target].y - 54)
+        : y - dragLift,
     ),
   );
+  if (typeof target === "number" && !g.counter) {
+    const t = g.tables[target];
+    highlight(t.x - 51, t.y - 31, 102, 61, "#a4ff88");
+  }
   const w = party.size * 12 + 25;
   panel(
     cx - w / 2,
@@ -588,11 +617,17 @@ function patience(x: number, y: number, value: number) {
     value > 50 ? "#8ccc50" : value > 25 ? gold : "#f35e42",
   );
 }
-function highlight(x: number, y: number, w: number, h: number) {
+function highlight(
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  color = "#fff37c",
+) {
   for (const a of [0, 1])
     for (const b of [0, 1]) {
-      r(x + a * (w - 10), y + b * (h - 3), 10, 3, "#fff37c");
-      r(x + a * (w - 3), y + b * (h - 10), 3, 10, "#fff37c");
+      r(x + a * (w - 10), y + b * (h - 3), 10, 3, color);
+      r(x + a * (w - 3), y + b * (h - 10), 3, 10, color);
     }
 }
 function badge(x: number, y: number, label: string, active = false, w = 44) {
@@ -613,7 +648,10 @@ function arrow(x: number, y: number) {
 function itemHint(item: Item) {
   switch (item.type) {
     case "Ticket":
-      if (g.pizzeria) return "Tap a free oven to start the next ticket";
+      if (g.pizzeria && isPizza(item.dish))
+        return g.nextOven
+          ? "Tap a free oven to start the next pizza"
+          : "Collect the pizza at the bell to free the oven";
       return "Tap Kitchen to send the " + item.dish + " ticket";
     case "Meal":
       if (g.pizzeria) return "Serve " + item.dish + " at a matching table";
@@ -800,6 +838,10 @@ function hint() {
       );
     if (order?.burnt) return "Tap Remake to bake another pizza for free";
   }
+  if (g.pizzeria && g.nextKitchen)
+    return g.kitchenTickets.length
+      ? "Tap Kitchen to send non-pizza orders"
+      : "Tap Kitchen to collect " + g.readyMeals[0];
   if (g.activeMeal)
     return (
       itemHint(g.activeMeal) +
@@ -826,7 +868,7 @@ function hint() {
     );
   }
   if (oven) return "Tap a free oven to start the next order";
-  if (!g.pizzeria && g.canCollect)
+  if (g.canCollect)
     return (
       "Tap Kitchen to pick up " + g.readyMeals.slice(0, g.free).join(" and ")
     );
@@ -874,8 +916,8 @@ function hint() {
   )
     return "Tap Coffee, then the stool with a cup for +12 bonus tips";
   if (g.tables.some((t) => t.phase === "Cooking"))
-    return g.pizzeria
-      ? "Tap the oven when the dish is ready"
+    return g.pizzeria && !g.cookingDish
+      ? "Tap the oven when the pizza is ready"
       : g.takeaway
         ? "Preparing • Tap the station again when ready"
         : "Chef is cooking • Pick up at Kitchen when ready";
@@ -1122,7 +1164,7 @@ function dining(t: Table, i: number, time: number, planned: Game) {
     const offeringCoffee = action === "Coffee" && !queued;
     const [icon, request] = offeringCoffee ? requests.Coffee : requests[phase];
     const label =
-      !g.pizzeria || offeringCoffee
+      !g.pizzeria || !isPizza(t.dish) || offeringCoffee
         ? request
         : phase === "Ticket"
           ? "To oven"
@@ -1249,84 +1291,107 @@ function prepStations(planned?: Game, snapshot = career) {
     hit(x - 46, 36, 92, 60, () => g.send(dish));
   }
 }
-// Both oven mouths keep their live timers while the route previews the next ticket.
-function ovens(planned?: Game, snapshot = career, time = 0) {
-  for (const dest of ["Oven1", "Oven2"] as const) {
-    const x = stations[dest];
-    const open =
-      dest === "Oven1" || (planned ? g.level > 0 : snapshot.completed > 0);
-    const live = planned && g.ovenOrder(dest);
-    const t =
-      live && (live.phase === "Cooking" || live.phase === "Ready")
+// Keep the action above the server's head, even at the pickup point.
+function pizzaStations(planned?: Game, snapshot = career, time = 0) {
+  for (const dest of ["Oven1", "Oven2", "Kitchen"] as const) {
+    const x = g.stationX(dest);
+    const kitchen = dest === "Kitchen";
+    const title = kitchen ? "Kitchen" : dest === "Oven1" ? "Oven 1" : "Oven 2";
+    if (dest === "Oven2" && !snapshot.secondOven) {
+      box(x - 32, 34, 64, 48, "#704436");
+      for (let y = 36; y < 80; y += 9) box(x - 30, y, 60, 10, "#986146");
+      panel(x - 26, 43, 52, 27, cream, "#cf9361");
+      text(title, x, 51, 13);
+      text("Upgrades", x, 62, 11, pine);
+      if (planned)
+        hit(x - 33, 32, 66, 58, () =>
+          g.message("Buy a second oven in Upgrades between shifts"),
+        );
+      continue;
+    }
+    const onRoute = planned && g.stops.some((s) => s.dest === dest);
+    const active = planned && typeof planned.plan(dest) !== "string";
+    const live = planned && !kitchen ? g.ovenOrder(dest) : undefined;
+    const occupied = live?.oven === dest;
+    const order = kitchen
+      ? undefined
+      : occupied
         ? live
         : planned?.ovenOrder(dest);
-    // When both ovens are free, show the next ticket just once.
     const alternate =
-      dest === "Oven2" && t && t === planned?.ovenOrder("Oven1");
-    const ready = t?.phase === "Ready";
-    const cooking = t?.phase === "Cooking";
-    const remaining = t?.burnRemaining;
+      dest === "Oven2" && order && order === planned?.ovenOrder("Oven1");
+    const baking = order?.phase === "Cooking";
+    const remaining = order?.burnRemaining;
     const urgent = remaining !== undefined && remaining <= 3;
-    const active = open && planned && typeof planned.plan(dest) !== "string";
-    const pie = isPizza(t?.dish);
-    const n = dest === "Oven1" ? 1 : 2;
-    const title = !alternate && t?.dish ? t.dish : "Oven " + n;
-    const onRoute = planned && g.stops.some((s) => s.dest === dest);
-    const action = !open
-      ? "Shift 2"
-      : onRoute && !ready
-        ? "On route"
-        : alternate
-          ? "Use here"
-          : ready
-            ? remaining === undefined
-              ? "Pick up"
-              : "Pick up " + Math.ceil(remaining) + "s"
-            : cooking
-              ? (pie ? "Bake " : "Prep ") + Math.ceil(t.time / g.pace) + "s"
-              : t?.burnt
-                ? "Remake"
-                : t
-                  ? "Start"
-                  : "Idle";
+    const ready = kitchen
+      ? planned && g.readyMeals.length > 0
+      : order?.phase === "Ready";
+    const cooking =
+      kitchen && planned
+        ? g.tables.find((t) => t.phase === "Cooking" && !t.oven)
+        : undefined;
+    const dish = kitchen
+      ? planned &&
+        (g.readyMeals[0] ?? cooking?.dish ?? planned.kitchenTickets[0]?.dish)
+      : !alternate
+        ? order?.dish
+        : undefined;
+    let label = title;
+    if (ready)
+      label =
+        remaining === undefined
+          ? "Pick up"
+          : "Pick up " + Math.ceil(remaining) + "s";
+    else if (onRoute) label = "On route";
+    else if (kitchen && planned?.kitchenTickets.length) label = "Send tickets";
+    else if (cooking) label = "Prep " + Math.ceil(cooking.time / g.pace) + "s";
+    else if (baking) label = "Bake " + Math.ceil(order.time / g.pace) + "s";
+    else if (alternate) label = "Use here";
+    else if (order) label = order.burnt ? "Remake" : "Start";
     const stone = snapshot.roof ? "#f5b269" : "#a86951";
-    box(x - 43, 34, 86, 47, stone);
-    for (let i = 0; i < 7; i++) r(x - 40 + i * 12, 35, 2, 45, "#62313a55");
-    box(x - 40, 37, 80, 40, "#623139");
-    // Tiled arch around a dark hearth, with embers below the plate.
-    box(x - 38, 44, 29, 30, "#341f32");
-    box(x - 34, 40, 21, 34, "#341f32");
-    r(x - 37, 46, 26, 26, "#341f32");
-    if (open) {
-      for (let i = 0; i < 6; i++) {
-        const h = cooking ? 4 + Math.round(3 * Math.sin(time * 9 + i * 2)) : 2;
-        r(x - 35 + i * 4, 71 - h, 3, h, "#eb5d32");
-        r(x - 35 + i * 4, 70, 3, 1, gold);
-      }
-      if (!alternate && t?.dish) serviceIcon(x - 24, 57, t.dish);
-      else r(x - 35, 65, 23, 2, "#ac6347");
-    } else {
-      for (let y = 46; y < 70; y += 5) box(x - 36, y, 25, 6, "#825249");
-    }
-    text(title, x + 15, 46, title.length > 8 ? 11 : 13, cream);
+    box(x - 32, 34, 64, 48, kitchen ? pine : stone);
     box(
-      x - 8,
-      54,
-      46,
-      17,
-      urgent ? "#cc3529" : ready ? "#a4e57c" : active ? gold : "#392331",
+      x - 30,
+      36,
+      60,
+      16,
+      urgent
+        ? "#bb3025"
+        : ready
+          ? "#a4e57c"
+          : active
+            ? gold
+            : kitchen
+              ? "#31675b"
+              : "#61323b",
     );
-    text(action, x + 15, 62, 12, urgent || (!ready && !active) ? cream : ink);
-    if (t && !alternate) {
-      const index = (t === live ? g : planned!).tables.indexOf(t);
-      box(x - 40, 36, 11, 11, cream);
-      text(String(index + 1), x - 35, 41, 11, ink);
+    text(label, x, 44, 13, urgent || (!ready && !active) ? cream : ink);
+    if (!kitchen && !dish) {
+      box(x - 28, 58, 56, 22, "#341f32");
+      box(x - 21, 53, 42, 26, "#341f32");
+      r(x - 26, 59, 52, 19, "#341f32");
+      ovenFire(x, 78, time, false);
+    } else if (kitchen) {
+      kitchenCook(x - 14, 79, time, !!cooking);
+    } else {
+      box(x - 30, 56, 30, 24, "#341f32");
+      box(x - 26, 52, 22, 27, "#341f32");
+      r(x - 28, 57, 26, 19, "#341f32");
+      ovenFire(x - 15, 78, time, baking);
     }
-    if (cooking) bar(x - 37, 73, 74, 1 - t.time / t.duration, gold);
+    if (kitchen || dish)
+      box(x + 1, 53, 29, 27, kitchen ? "#16453f" : "#623139");
+    if (dish) serviceIcon(x + 15, kitchen ? 65 : 63, dish);
+    if (order && !alternate) {
+      const index = (occupied ? g : planned!).tables.indexOf(order);
+      text("Table " + (index + 1), x + 15, 74, 10, cream);
+    } else if (kitchen && !dish) serviceIcon(x + 15, 65, "Pot");
+    const timed = baking ? order : cooking;
+    if (timed) bar(x - 28, 50, 56, 1 - timed.time / timed.duration, gold);
     if (remaining !== undefined)
-      bar(x - 37, 73, 74, remaining / burnSeconds, urgent ? "#ff6339" : gold);
-    if (ready || onRoute) highlight(x - 43, 34, 86, 47);
-    if (planned && open) hit(x - 45, 32, 90, 58, () => g.send(dest));
+      bar(x - 28, 50, 56, remaining / burnSeconds, urgent ? "#ff6339" : gold);
+    if (ready || onRoute) highlight(x - 32, 34, 64, 48);
+    if (planned) hit(x - 33, 32, 66, 58, () => g.send(dest));
   }
 }
 function counters(planned: Game, time: number) {
@@ -1398,7 +1463,7 @@ function counters(planned: Game, time: number) {
     }
     if (g.target === station) highlight(x - 31, 60, 62, 33);
   }
-  if (g.pizzeria) ovens(planned, career, time);
+  if (g.pizzeria) pizzaStations(planned, career, time);
 }
 function stopLabel(stop: Stop) {
   if (typeof stop.dest === "number") return stop.action + " " + (stop.dest + 1);
@@ -1908,9 +1973,7 @@ function draw(time: number) {
     } else if (g.pizzeria && career.tables === 2) {
       panel(103, 186, 321, 39, pine, "#133535");
       text(
-        g.level
-          ? "Two ovens • Watch the countdown"
-          : "First bake • No burn risk",
+        g.level ? "Watch the pizza countdown" : "First bake • No burn risk",
         263,
         197,
         15,
@@ -1921,7 +1984,7 @@ function draw(time: number) {
           ? "Collect pizzas within " +
               burnSeconds +
               "s or tap Remake to bake again."
-          : "Take an order, tap Oven 1, then tap it again to collect.",
+          : "Send pizzas to the oven and all other tickets to Kitchen.",
         263,
         213,
         13,
@@ -2136,7 +2199,7 @@ function compareRoom(snapshot?: Career) {
 }
 function emptyRoom(snapshot = career) {
   if (g.takeaway) prepStations(undefined, snapshot);
-  if (g.pizzeria) ovens(undefined, snapshot);
+  if (g.pizzeria) pizzaStations(undefined, snapshot);
   if (g.counter) counterSurface(snapshot.tables, snapshot);
   for (let i = 0; i < snapshot.tables + Number(g.takeaway); i++)
     table(
@@ -2323,9 +2386,12 @@ function shop() {
     : gearOffers(career).filter(
         (item) => item.portable === (shopTab === "Equipment"),
       );
-  const rowHeight = renovating ? 30 : shopRowHeight;
+  const compact = items.length + gear.length > 6;
+  const rowHeight = renovating ? 30 : compact ? 22 : shopRowHeight;
   const gearTop = 80 + items.length * rowHeight;
-  const footer = renovating ? 222 : gearTop + gear.length * shopRowHeight + 4;
+  const footer = renovating
+    ? 222
+    : gearTop + gear.length * rowHeight + (compact ? 0 : 4);
   const { shifts } = current();
   panel(49, 10, 382, footer + 26);
   panel(55, 16, 370, 38, pine, "#14383a");
@@ -2409,6 +2475,7 @@ function shop() {
       career,
       gear,
       gearTop,
+      rowHeight,
       button,
       () => (backgroundDirty = true),
     );
@@ -2445,7 +2512,11 @@ function shop() {
       pine,
       "left",
     );
-    if (!item.owned && !item.available && (renovating || item.id === "decor")) {
+    if (
+      !item.owned &&
+      !item.available &&
+      (renovating || item.id === "decor" || item.id === "secondOven")
+    ) {
       text(item.cost + " coins", 363, y + (renovating ? 9 : 7), 12, ink);
       text(
         "Need " + (item.cost - career.coins) + " more",
@@ -2457,7 +2528,7 @@ function shop() {
     } else if (item.available)
       button(
         314,
-        y + 1,
+        y + (compact ? 0 : 1),
         98,
         ("finish" in item ? (item.finish ? "Finish  " : "Repair  ") : "Buy  ") +
           item.cost,

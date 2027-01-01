@@ -380,8 +380,8 @@ export function handbook(
             [
               "Margherita",
               "Load a free oven",
-              "Seat a party and take their order. Tap either oven",
-              "to start the oldest ticket. Shift 1 has one oven.",
+              "Take an order, then tap a free oven to start",
+              "the next pizza. Tap Remake after a burn.",
             ],
             [
               "Clock",
@@ -392,10 +392,10 @@ export function handbook(
                 " seconds.",
             ],
             [
-              "Mushroom",
-              "Save a burnt order",
-              "Tap Remake to bake it again for free. Salads",
-              "and birthday cakes use the pass and never burn.",
+              "Pasta",
+              "Use the kitchen",
+              "Take pasta, salad and cake tickets to Kitchen.",
+              "Tap again to pick up. These dishes never burn.",
             ],
           ],
         ],
@@ -404,9 +404,9 @@ export function handbook(
           [
             [
               "Ticket",
-              "Send tickets together",
-              "One oven visit drops off every ticket. Tap the",
-              "other oven to start the next dish when you like.",
+              "Split your tickets",
+              "Each stop takes only its own tickets. Queue",
+              "both stops to cook pizza and pasta together.",
             ],
             topics[1][1][1],
             topics[1][1][2],
@@ -419,9 +419,9 @@ export function handbook(
             ...topics[3][1].slice(0, 2),
             [
               "Clock",
-              "Faster bakes",
-              "Each oven upgrade shortens prep by 15%.",
-              "The card reader speeds up payments.",
+              "Two pizzas at once",
+              "Buy a second oven to bake in parallel.",
+              "Oven speed tiers cut baking time by 15% each.",
             ],
           ],
         ],

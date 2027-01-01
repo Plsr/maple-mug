@@ -34,6 +34,7 @@ export function playtest(name: string | null, query = new URLSearchParams()) {
     const rush = query.has("rush");
     if (rush || query.has("finale")) {
       Object.assign(c, {
+        secondOven: true,
         completed: 9,
         tables: 4,
         roof: true,
@@ -51,7 +52,16 @@ export function playtest(name: string | null, query = new URLSearchParams()) {
       });
     }
     const g = (s.game = new Game(c.completed, c));
-    if (rush) {
+    if (query.has("mixed")) {
+      g.arrive();
+      for (const i of [0, 1]) {
+        const t = g.tables[i];
+        t.party = g.line.shift()!;
+        g.set(t, "Order");
+        t.dish = i === 0 ? "Margherita" : "Pasta";
+        g.interact(i);
+      }
+    } else if (rush) {
       // Hold two real oven orders at different stages until the first tap.
       g.arrive();
       for (const i of [0, 1]) {

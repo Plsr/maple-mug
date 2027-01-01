@@ -66,7 +66,7 @@ The pickup line advances to one window. Drag solo diners onto two to five stools
 
 A narrow brick storefront opens onto red gingham tables and a tiled oven. Patch the cracked mosaic, replace soot-darkened lamps and uncover a second glowing oven mouth.
 
-Grow from two family tables to four. Serve salads, margheritas and mushroom pizzas. The second oven opens on shift two. Both draw from one ticket queue. The bell starts an eight-second pickup countdown for pizzas. Miss it and the same order returns for a free remake.
+Grow from two family tables to four. The kitchen prepares salads, pasta and birthday cakes. Bake margheritas and mushroom pizzas in the oven. Buy a second oven for 100 coins to bake in parallel. From shift two, the bell starts an eight-second pickup countdown for pizzas. Miss it and the same order returns for a free remake.
 
 *Do you load both ovens now or stagger them so you can also take payment?*
 

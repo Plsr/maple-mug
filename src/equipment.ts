@@ -12,12 +12,19 @@ export const shopLabelX = 94;
 export const shopIconX = 78;
 
 export function shopIcon(
-  id: GearId | RepairId | "tables" | "decor",
+  id: GearId | RepairId | "tables" | "decor" | "secondOven",
   x: number,
   y: number,
 ) {
   box(x - 11, y - 9, 22, 19, pine);
   switch (id) {
+    case "secondOven":
+      box(x - 9, y - 5, 18, 12, "#e68449");
+      box(x - 6, y - 7, 12, 5, "#eea35d");
+      box(x - 6, y - 3, 12, 9, "#462432");
+      r(x - 3, y, 7, 4, "#ee5426");
+      r(x - 1, y - 2, 2, 6, gold);
+      break;
     case "tables":
       r(x - 4, y - 6, 8, 4, cream);
       for (const dx of [-7, 4]) r(x + dx, y + 2, 3, 5, "#eeae68");
@@ -87,6 +94,7 @@ export function equipmentShop(
   c: Career,
   rows: ReturnType<typeof gearOffers>,
   top: number,
+  rowHeight: number,
   button: (
     x: number,
     y: number,
@@ -98,13 +106,13 @@ export function equipmentShop(
   changed: () => void,
 ) {
   rows.forEach(({ id, name, portable, level, effects, cost, available }, i) => {
-    const y = top + i * shopRowHeight;
+    const y = top + i * rowHeight;
     const max = level === 3;
     box(
       62,
       y,
       356,
-      shopRowHeight - 1,
+      rowHeight - 1,
       max ? "#dce8b3" : portable ? "#c5e3dd" : "#ffdc9b",
       "#bc8052",
     );
@@ -134,7 +142,7 @@ export function equipmentShop(
     if (available)
       button(
         335,
-        y + 1,
+        y + (rowHeight === 22 ? 0 : 1),
         80,
         "Buy  " + cost,
         () => {
