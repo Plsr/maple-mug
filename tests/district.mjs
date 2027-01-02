@@ -77,7 +77,7 @@ try {
     [150, "One pickup window and two to five dine-in seats."],
     [210, "Drag groups to tables. Unlock coffee and the juice bar."],
     [270, "Bake pizzas and send other orders to the kitchen."],
-    [330, "Send sushi by belt. Carry hot soup and booth orders."],
+    [330, "Keep the belt stocked. Serve booths by tray."],
     [390, "Serve bigger groups, then clear between two courses."],
     [446, "Time up to three courses. Collect one payment per party."],
     [34, "Grow from one stool to six. Serve solo diners."],

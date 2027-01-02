@@ -28,7 +28,7 @@ import { Departures } from "./departures.ts";
 import { personalities } from "./guests.ts";
 
 export const saveKey = "maple-mug.save";
-const version = 19;
+const version = 20;
 // The diner can grow to six stools. Validate the specific room after parsing.
 const maxPlaces = 6;
 const maxShifts = Math.max(...venues.map((v) => v.shifts.length));
@@ -67,11 +67,13 @@ const table = point.extend({
   burnRemaining: z.number().positive().max(burnSeconds).optional(),
   burnt: z.boolean().optional(),
   capacity: z.union([z.literal(1), z.literal(2), z.literal(4)]),
+  plates: count.max(3).optional(),
   course: z.int().min(1).max(4).optional(),
   phase: z.enum([
     "Empty",
     "Walking",
     "Reading",
+    "Hungry",
     "Order",
     "Ticket",
     "Queued",
@@ -99,6 +101,8 @@ const item = z.union([
 ]);
 const station = z.enum([
   "Kitchen",
+  "PrepSushi",
+  "Belt",
   ...oven.options,
   "Coffee",
   "Sink",
@@ -136,16 +140,11 @@ const run = z.object({
   selectedMeal: meal.optional(),
   kitchen: z.array(index).max(maxPlaces),
   pizzaQueue: z.array(index).max(maxPlaces).default([]),
+  stock: count.max(1).default(0),
+  loaded: count.default(0),
   belt: z
-    .array(
-      z.object({
-        table: count.max(3),
-        party: count,
-        dish,
-        elapsed: z.number().nonnegative(),
-      }),
-    )
-    .max(4)
+    .array(z.object({ dish, elapsed: z.number().nonnegative() }))
+    .max(5)
     .default([]),
   ready: z.array(index).max(maxPlaces),
   choices: z.array(dish).max(maxPlaces),
@@ -457,6 +456,15 @@ function migrate(raw: unknown) {
     if (Array.isArray(old?.others) && old.others.length >= 4)
       while (old.others.length < venues.length) old.others.push(null);
   }
+  if (data.version === 19) {
+    // The preview reserved plates for individual stools. Keep the circulating
+    // dishes but drop the old reservation IDs when parsing them.
+    const previous = schema.extend({ version: z.literal(19) }).parse(data);
+    const { career, run: saved } = previous;
+    if (saved && venues[career.venue].sushi)
+      shareBelt(new Game(saved.level, career), saved);
+    return { ...previous, version };
+  }
   if (data.version === 18) return { ...data, version };
   if (data.version === 17) {
     const legacy = schema.extend({ version: z.literal(17) }).parse(data);
@@ -598,38 +606,105 @@ function validOvens(game: Game, saved: z.infer<typeof run>) {
   return true;
 }
 
-// A finished sushi ticket has exactly one location, either the pickup queue
-// or the belt. Retain the guest identity so a replacement can't claim it.
+function shareBelt(game: Game, saved: z.infer<typeof run>) {
+  // Preserve booth service, payments and clearing. Only pending counter
+  // orders move to the new self-service flow.
+  saved.kitchen = saved.kitchen.filter((i) => i >= 4);
+  saved.ready = saved.ready.filter((i) => i >= 4);
+  saved.hands = saved.hands.filter((h) => h.table >= 4 || h.type === "Dishes");
+  if (saved.selectedMeal && saved.selectedMeal.table < 4)
+    delete saved.selectedMeal;
+  saved.stops = saved.stops.filter(
+    (s) =>
+      typeof s.dest !== "number" ||
+      s.dest >= 4 ||
+      s.action === "Pay" ||
+      s.action === "Clear",
+  );
+  if (saved.stops[0]?.dest !== saved.target) {
+    delete saved.target;
+    saved.route = [];
+  }
+  for (const t of saved.tables.slice(0, 4)) {
+    if (!t.party || t.phase === "Walking") continue;
+    if (["Eating", "Pay", "Paying", "Clear", "Clearing"].includes(t.phase)) {
+      t.plates = game.appetite(t);
+      continue;
+    }
+    t.phase = "Hungry";
+    t.plates = t.time = t.duration = 0;
+    delete t.dish;
+  }
+  for (const plate of saved.belt) plate.elapsed %= game.beltSeconds;
+  saved.loaded = saved.belt.length;
+}
+
 function validBelt(game: Game, saved: z.infer<typeof run>) {
-  if (!game.sushi) return saved.belt.length === 0;
+  const stockStation = (dest: unknown) =>
+    dest === "PrepSushi" || dest === "Belt";
+  if (!game.sushi)
+    return (
+      !saved.stock &&
+      !saved.loaded &&
+      !saved.belt.length &&
+      !stockStation(saved.target) &&
+      !saved.stops.some((s) => stockStation(s.dest)) &&
+      saved.tables.every((t) => t.phase !== "Hungry" && t.plates === undefined)
+    );
   const dishes = venues[game.equipment.venue].menus[0][0];
   const ready = new Set(saved.ready);
-  if (ready.size !== saved.ready.length || saved.line.some((p) => p.size > 2))
+  if (
+    ready.size !== saved.ready.length ||
+    saved.line.some((p) => p.size > 2) ||
+    saved.belt.length > game.beltCapacity ||
+    saved.belt.some(
+      (p) =>
+        p.dish === "Miso" ||
+        !dishes.includes(p.dish) ||
+        p.elapsed >= game.beltSeconds,
+    ) ||
+    saved.hands.some((h) => h.table < 4 && h.type !== "Dishes") ||
+    (saved.selectedMeal && saved.selectedMeal.table < 4) ||
+    saved.kitchen.some((i) => i < 4) ||
+    saved.ready.some((i) => i < 4) ||
+    saved.stops.some(
+      (s) =>
+        (s.dest === "Belt" && s.action !== "Send") ||
+        (s.dest === "PrepSushi" && s.action !== "Pickup") ||
+        (typeof s.dest === "number" &&
+          s.dest < 4 &&
+          s.action !== "Pay" &&
+          s.action !== "Clear"),
+    )
+  )
     return false;
-  for (const plate of saved.belt) {
-    const t = saved.tables[plate.table];
+  return saved.tables.every((t, i) => {
     if (
-      !t?.party ||
-      t.party.id !== plate.party ||
-      t.dish !== plate.dish ||
-      plate.dish === "Miso" ||
-      plate.elapsed >= game.beltSeconds ||
-      ready.has(plate.table)
+      (t.dish && !dishes.includes(t.dish)) ||
+      (t.party && t.party.size !== t.capacity)
     )
       return false;
-    ready.add(plate.table);
-  }
-  return saved.tables.every(
-    (t, i) =>
-      (!t.dish || dishes.includes(t.dish)) &&
-      (!t.party || t.party.size === t.capacity) &&
-      (t.phase === "Ready") === ready.has(i) &&
-      (!ready.has(i) ||
-        (!saved.kitchen.includes(i) &&
-          !saved.hands.some(
-            (h) => h.table === i && (h.type === "Meal" || h.type === "Ticket"),
-          ))),
-  );
+    if (i >= 4)
+      return (
+        t.phase !== "Hungry" &&
+        t.plates === undefined &&
+        (t.phase === "Ready") === ready.has(i) &&
+        (!ready.has(i) ||
+          (!saved.kitchen.includes(i) &&
+            !saved.hands.some(
+              (h) =>
+                h.table === i && (h.type === "Meal" || h.type === "Ticket"),
+            )))
+      );
+    const taken = t.plates ?? 0;
+    if (!t.party || t.phase === "Walking") return !taken && !t.dish;
+    const goal = game.appetite(t);
+    if (t.phase === "Hungry") return !t.dish && taken < goal;
+    if (t.phase === "Eating") return !!t.dish && taken > 0 && taken <= goal;
+    return (
+      ["Pay", "Paying", "Clear", "Clearing"].includes(t.phase) && taken === goal
+    );
+  });
 }
 
 export function decode(raw: string): Session {

@@ -19,7 +19,6 @@ function play(venue, level, gear, seconds, seed) {
           g.send(seat);
         }
       }
-      if (!gear.direct && g.nextBelt !== undefined) g.sendBelt();
     }
     if (g.takeaway && g.line.length) {
       const seat = g.tables.findIndex((_, i) => g.fits(i, g.line[0]));
@@ -45,7 +44,22 @@ function play(venue, level, gear, seconds, seed) {
         g.send(find("Clear"));
       else if (g.free && find("Order") >= 0) g.send(find("Order"));
       else if (g.nextKitchen) g.send("Kitchen");
-      else if (g.has("Dishes")) g.send("Sink");
+      else if (g.has("Dishes") && !g.free) g.send("Sink");
+      else if (
+        g.sushi &&
+        g.belt.length < g.beltCapacity &&
+        (g.tables.some((t) => t.phase === "Hungry") ||
+          g.arrivals < g.shift.sizes.length ||
+          g.line.length ||
+          g.tables.some(
+            (t) =>
+              t.phase === "Walking" ||
+              (t.phase === "Eating" && t.plates < g.appetite(t)),
+          ))
+      ) {
+        g.send("PrepSushi");
+        g.send("Belt");
+      } else if (g.has("Dishes")) g.send("Sink");
     }
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     const frames = Math.round(40 * seconds * (0.65 + (0.7 * seed) / 2 ** 32));
@@ -79,7 +93,6 @@ for (const [v, venue] of venues.entries()) {
     const setups = { basic: {} };
     if (level === 0) setups.portable = { shoes: 3, tray: 3 };
     if (level === finale) Object.assign(setups, profiles);
-    if (venue.sushi) setups.direct = { direct: true };
     if (venue.pizzeria) {
       setups.twoOvens = { secondOven: true };
       if (setups.full) setups.full = { ...setups.full, secondOven: true };

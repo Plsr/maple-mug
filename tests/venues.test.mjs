@@ -242,7 +242,7 @@ test("every course uses its menu for a full room and survives a reload", () => {
       const game = (s.game = new Game(level, s.career));
       for (let course = 1; course <= game.courses; course++) {
         const allowed = v.menus[game.courses - 1][course - 1];
-        const tables = game.tables.slice(0, s.career.tables);
+        const tables = game.tables.slice(v.sushi ? 4 : 0, s.career.tables);
         for (const table of tables) {
           table.party = {
             id: game.tables.indexOf(table),

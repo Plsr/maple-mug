@@ -14,7 +14,11 @@ function fromV18(session) {
   const old = JSON.parse(encode(session));
   old.version = 18;
   old.career.others.length = 7;
-  if (old.run) delete old.run.belt;
+  if (old.run) {
+    delete old.run.belt;
+    delete old.run.stock;
+    delete old.run.loaded;
+  }
   const migrated = decode(JSON.stringify(old));
   assert.equal(venueProgress(migrated.career, sakuraSushi), undefined);
   assert.deepEqual(JSON.parse(encode(migrated)), JSON.parse(encode(session)));
@@ -50,55 +54,105 @@ test("v18 adds an unowned sushi shop without disturbing service, receipts or a G
   fromV18(tour);
 });
 
+function advanceUntil(g, condition) {
+  for (let i = 0; i < 500 && !condition(); i++) g.update(0.025 * g.pace);
+  assert.ok(condition());
+}
+
 function onBelt() {
   const s = fresh(sakuraSushi);
   const g = s.game;
-  g.update(5);
-  g.started = true;
-  g.interact(0);
-  g.interact("Kitchen");
-  g.update(g.tables[0].time);
-  g.sendBelt();
-  g.update(0.1 * g.pace);
-  assert.equal(g.belt.length, 1);
+  g.send("PrepSushi");
+  g.send("Belt");
+  advanceUntil(g, () => g.belt.length === 1);
   return s;
 }
 
-test("a plate in transit resumes at the same position and serves its guest exactly once", () => {
-  const s = onBelt();
-  const g = decode(encode(s)).game;
-  assert.deepEqual(g.belt, s.game.belt);
-  assert.deepEqual(g.readyMeals, []);
-  for (let i = 0; i < 200 && g.onBelt(0); i++) {
-    g.update(0.05);
-    s.game.update(0.05);
-  }
-  assert.equal(g.tables[0].phase, "Eating");
-  assert.deepEqual(g.tables, s.game.tables);
-  assert.equal(g.score, s.game.score);
-  assert.deepEqual(g.belt, []);
-  assert.deepEqual(g.readyMeals, []);
+test("a kitchen trip, a circulating plate and a partly finished meal resume in place", () => {
+  const s = fresh(sakuraSushi);
+  const g = s.game;
+  g.send("PrepSushi");
+  g.send("Belt");
+  const queued = decode(encode(s));
+  assert.deepEqual(queued.game.stops, g.stops);
+  advanceUntil(queued.game, () => queued.game.stock === 1);
+  const carrying = decode(encode(queued));
+  assert.equal(carrying.game.stock, 1);
+  advanceUntil(carrying.game, () => carrying.game.belt.length === 1);
+  const circulating = decode(encode(carrying));
+  assert.deepEqual(circulating.game.belt, carrying.game.belt);
+  assert.equal(circulating.game.nextSushi, carrying.game.nextSushi);
+  advanceUntil(
+    circulating.game,
+    () => circulating.game.tables[0].phase === "Eating",
+  );
+  const eating = decode(encode(circulating));
+  assert.equal(eating.game.tables[0].plates, 1);
+  assert.deepEqual(eating.game.belt, []);
+  advanceUntil(eating.game, () => eating.game.tables[0].phase === "Hungry");
+  const hungry = decode(encode(eating));
+  assert.equal(hungry.game.tables[0].plates, 1);
+  assert.equal(hungry.game.tables[0].phase, "Hungry");
 });
 
-test("incompatible belt reservations never load as deliverable plates", () => {
+test("stock and hunger data must match the venue and meal", () => {
   const s = onBelt();
   for (const corrupt of [
-    (r) => r.belt.push(r.belt[0]),
-    (r) => r.ready.push(0),
-    (r) => r.hands.push({ type: "Meal", dish: r.belt[0].dish, table: 0 }),
-    (r) => r.belt[0].party++,
+    (r) => (r.stock = 2),
+    (r) => (r.belt[0].dish = "Miso"),
+    (r) => (r.belt[0].dish = "Nachos"),
     (r) => (r.belt[0].elapsed = s.game.beltSeconds),
-    (r) => (r.belt[0].dish = r.tables[0].dish = "Miso"),
-    (r) => (r.belt[0].table = 4),
-    (r) => (r.belt = []),
+    (r) => (r.belt = Array(s.game.beltCapacity + 1).fill(r.belt[0])),
+    (r) => r.hands.push({ type: "Meal", dish: "Maki", table: 0 }),
+    (r) => (r.tables[0].phase = "Order"),
+    (r) => Object.assign(r.tables[0], { phase: "Hungry", plates: 3 }),
+    (r) => r.stops.push({ dest: "PrepSushi", action: "Send" }),
   ]) {
     const data = JSON.parse(encode(s));
     corrupt(data.run);
     assert.throws(() => decode(JSON.stringify(data)));
   }
-  const diner = JSON.parse(encode(fresh()));
-  diner.run.belt = s.game.belt;
-  assert.throws(() => decode(JSON.stringify(diner)), /Incompatible shift/);
+  for (const corrupt of [
+    (r) => (r.stock = 1),
+    (r) => (r.belt = s.game.belt),
+    (r) => (r.tables[0].phase = "Hungry"),
+    (r) => r.stops.push({ dest: "Belt", action: "Send" }),
+  ]) {
+    const diner = JSON.parse(encode(fresh()));
+    corrupt(diner.run);
+    assert.throws(() => decode(JSON.stringify(diner)), /Incompatible shift/);
+  }
+});
+
+test("v19 counter tickets become hungry guests while unassigned plates keep circulating", () => {
+  const s = fresh(sakuraSushi);
+  const old = JSON.parse(encode(s));
+  old.version = 19;
+  delete old.run.stock;
+  delete old.run.loaded;
+  const r = old.run;
+  const t = r.tables[0];
+  Object.assign(t, { phase: "Ready", time: 0, duration: 0, dish: "Maki" });
+  r.belt = [{ table: 0, party: t.party.id, dish: "Maki", elapsed: 0.2 }];
+  r.tables[1] = {
+    ...r.tables[1],
+    phase: "Ticket",
+    party: { ...t.party, id: 1 },
+    dish: "Nigiri",
+  };
+  r.hands = [{ type: "Ticket", table: 1, dish: "Nigiri" }];
+  r.arrivals = 2;
+  r.started = true;
+  r.score = 40;
+  const migrated = decode(JSON.stringify(old));
+  const g = migrated.game;
+  assert.equal(g.score, 40);
+  assert.deepEqual(g.belt, [{ dish: "Maki", elapsed: 0.2 }]);
+  assert.deepEqual(g.hands, []);
+  for (const t of g.tables.slice(0, 2)) assert.equal(t.phase, "Hungry");
+  advanceUntil(g, () => g.tables[0].phase === "Eating");
+  assert.deepEqual(g.belt, []);
+  assert.equal(decode(encode(migrated)).game.tables[0].plates, 1);
 });
 
 test("the selected pair and a queued booth stop survive reloading a busy room", () => {

@@ -21,84 +21,153 @@ function tick(g, seconds) {
     g.update(0.025 * g.pace);
 }
 
-function firstPlate() {
-  const g = sushi();
-  tick(g, 3);
-  assert.equal(g.tables[0].dish, "Maki");
-  g.send(0);
-  g.send("Kitchen");
-  tick(g, 5);
-  assert.equal(g.nextBelt, 0);
-  return g;
+function restock(g) {
+  g.send("PrepSushi");
+  g.send("Belt");
 }
 
-test("belt delivery frees the server, reserves one ticket and leaves payment and cleaning to the player", () => {
-  const g = firstPlate();
-  g.sendBelt();
-  g.sendBelt();
-  g.send("Kitchen");
-  assert.equal(g.nextBelt, undefined);
-  assert.equal(g.belt.length, 1);
-  assert.deepEqual(g.beltPosition(g.belt[0]), { x: 226, y: 133 });
-  assert.equal(g.stops.length, 0);
-  assert.deepEqual(g.readyMeals, []);
-  assert.match(g.plan(0), /belt/);
+test("stock runs can start before seating, need two physical stops and support undo", () => {
+  const g = sushi();
+  assert.equal(g.tables[0].phase, "Walking");
+  assert.match(g.plan("Belt"), /Kitchen/);
+  restock(g);
+  assert.equal(g.stock, 0);
+  assert.equal(g.belt.length, 0);
+  assert.equal(g.forecast().belt.length, 1);
+  assert.equal(g.forecast().stock, 0);
+  g.undo();
+  tick(g, 0.3);
+  assert.equal(g.server.x, 242);
+  assert.equal(g.stock, 1);
+  assert.match(g.plan("PrepSushi"), /Belt/);
+  assert.equal(g.belt.length, 0);
+  g.send("Belt");
   tick(g, 1);
-  assert.equal(g.beltPosition(g.belt[0]).y, 133);
-  assert.equal(g.tables[0].phase, "Ready");
-  tick(g, 1.2);
-  assert.equal(g.tables[0].phase, "Eating");
-  assert.equal(g.belt.length, 0);
+  assert.equal(g.server.x, 130);
+  assert.equal(g.stock, 0);
+  assert.equal(g.loaded, 1);
+  assert.equal(g.belt[0].dish, "Maki");
   assert.deepEqual(g.hands, []);
-  assert.equal(g.score, 20);
+  assert.equal(g.nextSushi, "Nigiri");
+});
+
+test("stock circulates while no guest is hungry and cannot exceed capacity", () => {
+  const g = sushi();
+  g.set(g.tables[0], "Walking", 50);
+  for (let i = 0; i < g.beltCapacity; i++) {
+    restock(g);
+    tick(g, 2);
+  }
+  assert.equal(g.belt.length, 3);
+  assert.match(g.plan("PrepSushi"), /full/);
+  const x = g.beltPosition(g.belt[0]).x;
+  tick(g, g.beltSeconds);
+  assert.equal(g.belt.length, 3);
+  assert.ok(Math.abs(g.beltPosition(g.belt[0]).x - x) < 1);
+  assert.equal(g.score, 0);
+  g.set(g.tables[0], "Hungry");
+  tick(g, 1.3);
+  assert.equal(g.tables[0].plates, 1);
+  assert.equal(g.belt.length, 2);
+});
+
+test("stools never take orders, eat multiple small plates and pay exactly once", () => {
+  const g = sushi();
+  const t = g.tables[0];
   tick(g, 3);
-  assert.equal(g.tables[0].phase, "Pay");
+  assert.equal(t.phase, "Hungry");
+  assert.equal(t.plates, 0);
+  assert.equal(t.dish, undefined);
+  assert.equal(g.action(0), "");
   g.send(0);
-  g.send(0);
-  g.send("Sink");
-  tick(g, 7);
-  assert.equal(g.served, 1);
-  assert.equal(g.tables[0].party.id, 1);
-  assert.deepEqual(g.hands, []);
-});
-
-test("hand delivery can beat the belt for a guest about to leave", () => {
-  const direct = firstPlate();
-  const belt = firstPlate();
-  for (const g of [direct, belt]) g.tables[0].party.patience = 1.5;
-  direct.send("Kitchen");
-  direct.send(0);
-  belt.sendBelt();
-  tick(direct, 2.3);
-  tick(belt, 2.3);
-  assert.equal(direct.tables[0].phase, "Eating");
-  assert.equal(belt.lost, 1);
-  assert.equal(belt.returningPlates.length, 1);
-  belt.arrive();
-  tick(belt, 2.3);
-  assert.equal(belt.tables[0].party.id, 1);
-  assert.equal(belt.tables[0].phase, "Order");
-  assert.deepEqual(belt.readyMeals, []);
-  assert.equal(belt.returningPlates.length, 0);
-});
-
-test("unclaimed plates go back to pickup once after a full lap", () => {
-  const g = firstPlate();
-  g.sendBelt();
-  // Simulate an unavailable destination while the original guest still waits.
-  g.belt[0].dish = "Nigiri";
-  tick(g, g.beltSeconds - 0.1);
-  assert.equal(g.readyMeals.length, 0);
-  tick(g, 0.2);
-  assert.deepEqual(g.readyMeals, ["Maki"]);
+  assert.deepEqual(g.stops, []);
+  g.arrivals = g.shift.sizes.length;
+  restock(g);
+  tick(g, 1.75);
+  assert.equal(t.phase, "Eating");
+  assert.equal(t.plates, 1);
+  assert.equal(t.dish, "Maki");
   assert.equal(g.belt.length, 0);
+  tick(g, 2);
+  assert.equal(t.phase, "Hungry");
+  assert.equal(t.dish, undefined);
+  assert.equal(g.served, 0);
+  assert.equal(g.tips, 0);
+  restock(g);
+  tick(g, 4);
+  assert.equal(t.phase, "Pay");
+  assert.equal(t.plates, 2);
+  assert.equal(g.score, 20);
+  assert.equal(g.done, false);
+  g.send(0);
+  g.send(0);
+  tick(g, 3);
+  assert.equal(g.served, 1);
+  assert.equal(g.reviews.length, 1);
+  assert.equal(g.done, false);
+  assert.equal(t.plates, undefined);
+  assert.equal(g.has("Dishes"), true);
+  g.send("Sink");
+  tick(g, 3);
+  assert.equal(g.done, true);
 });
 
-test("a waiting pair never blocks a solo walk-in, and booths and miso need the tray", () => {
+test("a three-plate guest waits for the last small dish before paying", () => {
+  const g = sushi(3);
+  tick(g, 3);
+  const t = g.tables[0];
+  t.party.id = 2;
+  g.arrivals = g.shift.sizes.length;
+  for (let n = 1; n <= 3; n++) {
+    restock(g);
+    tick(g, 4);
+    assert.equal(t.plates, n);
+    assert.equal(t.phase, n < 3 ? "Hungry" : "Pay");
+  }
+  assert.equal(g.score, 30);
+});
+
+test("a plate passes a diner still eating and feeds the next hungry guest", () => {
+  const g = sushi(3);
+  g.arrive();
+  g.arrive();
+  tick(g, 4);
+  assert.equal(g.appetite(g.tables[2]), 3);
+  g.started = true;
+  const t = g.tables[0];
+  t.plates = 1;
+  g.set(t, "Eating", 1.4 * g.pace);
+  g.interact("PrepSushi");
+  g.interact("Belt");
+  tick(g, 1.3);
+  assert.equal(t.plates, 1);
+  assert.equal(g.tables[1].plates, 1);
+  assert.equal(g.tables[2].plates, 0);
+  assert.equal(g.belt.length, 0);
+  assert.equal(g.score, 10);
+});
+
+test("a partial meal resets on walkout and leaves other plates for the next guest", () => {
+  const g = sushi();
+  tick(g, 3);
+  const t = g.tables[0];
+  t.plates = 1;
+  t.party.patience = 0.01;
+  restock(g);
+  tick(g, 0.1);
+  assert.equal(g.lost, 1);
+  assert.equal(t.plates, undefined);
+  g.arrive();
+  tick(g, 5.2);
+  assert.equal(t.party.id, 1);
+  assert.equal(t.plates, 1);
+  assert.equal(g.served, 0);
+});
+
+test("pairs never block solo arrivals and their meals stay on the tray", () => {
   const g = sushi(9);
   g.arrive();
   g.arrive();
-  assert.equal(g.line.length, 1);
   const pair = g.line[0];
   assert.equal(pair.size, 2);
   assert.equal(g.tables[1].party.id, 2);
@@ -107,21 +176,26 @@ test("a waiting pair never blocks a solo walk-in, and booths and miso need the t
   assert.equal(g.fits(5, g.tables[1].party), false);
   g.select(0);
   g.send(4);
-  tick(g, 2);
+  tick(g, 2.5);
   assert.equal(g.tables[4].party, pair);
-  assert.equal(g.tables[1].dish, "Miso");
-  g.interact(1);
+  assert.equal(g.tables[4].dish, "Nigiri");
   g.interact(4);
   g.interact("Kitchen");
-  tick(g, 4);
-  assert.deepEqual(g.readyMeals, ["Miso", "Nigiri"]);
-  assert.equal(g.nextBelt, undefined);
+  tick(g, 2);
   g.interact("Kitchen");
-  g.send(1);
+  assert.equal(g.activeMeal.table, 4);
+  assert.equal(g.stock, 0);
+  assert.equal(g.action(0), "");
+  g.interact(0);
+  assert.equal(g.activeMeal.table, 4);
+  assert.equal(g.tables[0].phase, "Hungry");
+  restock(g);
+  tick(g, 1.5);
+  assert.equal(g.activeMeal.table, 4);
+  assert.equal(g.tables[0].phase, "Eating");
   g.send(4);
-  tick(g, 4.3);
+  tick(g, 3.5);
   assert.equal(g.tables[4].phase, "Eating");
-  assert.equal(g.tables[1].phase, "Pay");
   assert.deepEqual(g.hands, []);
 });
 
@@ -145,7 +219,6 @@ test("Sakura can fund all ten shifts with only required seating and repairs", ()
           g.send(seat);
         }
       }
-      if (g.nextBelt !== undefined) g.sendBelt();
       if (!g.stops.length && g.busyTable === -1) {
         const find = (phase) => g.tables.findIndex((t) => t.phase === phase);
         if (g.activeMeal) g.send(g.activeMeal.table);
@@ -153,6 +226,16 @@ test("Sakura can fund all ten shifts with only required seating and repairs", ()
         else if (g.free && find("Clear") >= 0) g.send(find("Clear"));
         else if (g.free && find("Order") >= 0) g.send(find("Order"));
         else if (g.nextKitchen) g.send("Kitchen");
+        else if (g.has("Dishes") && !g.free) g.send("Sink");
+        else if (
+          g.belt.length < g.beltCapacity &&
+          (g.arrivals < shift.sizes.length ||
+            g.tables.some(
+              (t) =>
+                t.party && t.capacity === 1 && (t.plates ?? 0) < g.appetite(t),
+            ))
+        )
+          restock(g);
         else if (g.has("Dishes")) g.send("Sink");
       }
       tick(g, 0.25);
@@ -163,43 +246,4 @@ test("Sakura can fund all ten shifts with only required seating and repairs", ()
   }
   assert.equal(c.completed, 10);
   assert.equal(c.tables, 6);
-});
-
-test("the last belt order leaves the shift open through payment, clearing and the sink", () => {
-  const g = firstPlate();
-  g.arrivals = g.shift.sizes.length;
-  const paid = [];
-  g.onPayment = (t) => paid.push(t.party.id);
-  g.sendBelt();
-  tick(g, 6);
-  assert.equal(g.tables[0].phase, "Pay");
-  g.send(0);
-  tick(g, 1.25);
-  assert.equal(g.tables[0].phase, "Paying");
-  assert.equal(g.done, false);
-  tick(g, 1);
-  assert.equal(g.tables[0].phase, "Clear");
-  assert.deepEqual(paid, [0]);
-  assert.equal(g.done, false);
-  g.send(0);
-  tick(g, 1.25);
-  assert.equal(g.has("Dishes"), true);
-  assert.equal(g.done, false);
-  g.send("Sink");
-  tick(g, 3);
-  assert.equal(g.done, true);
-  assert.equal(g.reviews.length, 1);
-  assert.deepEqual(paid, [0]);
-});
-
-test("dispatching during a queued pickup cannot put the same plate on the tray", () => {
-  const g = firstPlate();
-  g.send("Kitchen");
-  g.send(0);
-  g.sendBelt();
-  tick(g, 2.4);
-  assert.equal(g.tables[0].phase, "Eating");
-  assert.equal(g.stops.length, 0);
-  assert.equal(g.hands.length, 0);
-  assert.equal(g.score, 20);
 });

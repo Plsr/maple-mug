@@ -76,9 +76,9 @@ Grow from two family tables to four. The kitchen prepares salads, pasta and birt
 
 A pale cedar counter wraps around a loop of small ceramic plates. Paper lanterns reflect in a rain-streaked shopfront. Restore the lacquer, replace chipped plates and bring the belt back to life section by section.
 
-Begin with two belt seats and grow to four plus two small booths. Serve rolls, nigiri and miso soup. Solo diners take matching plates as they pass. Booth guests and special requests use familiar tray delivery.
+Begin with two belt seats and grow to four plus two small booths. Serve rolls, nigiri and miso soup. Solo diners take two or three small plates from a shared conveyor. Stock the belt between booth orders, then collect one payment per diner. Booth guests use familiar tray delivery.
 
-*Should a plate travel around the belt or go directly to a guest whose patience is low?*
+*Do you stock the loop before the next rush or serve a booth first?*
 
 ### 5. [The Old Oak #22](https://github.com/Plsr/maple-mug/issues/22)
 

@@ -656,6 +656,7 @@ function arrow(x: number, y: number) {
 function itemHint(item: Item) {
   switch (item.type) {
     case "Ticket":
+      if (g.sushi) return "Tap Booths to send the " + item.dish + " ticket";
       if (g.pizzeria && isPizza(item.dish))
         return g.nextOven
           ? "Tap a free oven to start the next pizza"
@@ -663,13 +664,7 @@ function itemHint(item: Item) {
       return "Tap Kitchen to send the " + item.dish + " ticket";
     case "Meal":
       if (g.sushi)
-        return (
-          "Serve " +
-          item.dish +
-          " at " +
-          (item.table < 4 ? "stool " : "booth ") +
-          (item.table + 1)
-        );
+        return "Serve " + item.dish + " at booth " + (item.table + 1);
       if (g.pizzeria) return "Serve " + item.dish + " at a matching table";
       if (g.takeaway) return "Serve any highlighted " + item.dish + " order";
       return "Match " + item.dish + " to its picture at a table";
@@ -823,18 +818,27 @@ function hint() {
   }
   if (g.ttl > 0) return g.notice;
   if (g.sushi) {
-    if (g.nextBelt !== undefined)
-      return (
-        "Tap Belt for stool " +
-        (g.nextBelt + 1) +
-        " or Kitchen to carry it yourself"
-      );
+    if (g.stock) return "Tap Belt to put your plate into circulation";
+    if (g.activeMeal) return itemHint(g.activeMeal);
+    if (g.has("Ticket")) return "Tap Booths to send the kitchen your tickets";
+    if (g.canCollect) return "Tap Booths to collect the meal for your table";
     if (g.line.some((p) => g.tables.some((_, i) => g.fits(i, p))))
       return "Drag the pair to an open booth";
-    if (g.belt.length && !g.hands.length)
-      return (
-        "On the belt • Stool " + (g.belt[0].table + 1) + " takes its own plate"
-      );
+    const waiting = g.tables.filter((t) => t.phase === "Hungry").length;
+    const stillEating = g.tables.some(
+      (t) =>
+        t.capacity === 1 &&
+        t.phase === "Eating" &&
+        (t.plates ?? 0) < g.appetite(t),
+    );
+    if (!g.started || waiting + Number(stillEating) > g.belt.length)
+      return "Tap Kitchen for a plate, then tap Belt to load it";
+    if (
+      g.belt.length &&
+      !g.hands.length &&
+      !g.tables.some((_, i) => g.action(i))
+    )
+      return "Diners help themselves • Keep the belt stocked";
   }
   if (
     g.takeaway &&
@@ -978,6 +982,7 @@ const requests: Record<
   [ServiceIcon, string]
 > = {
   Walking: ["Clock", "Seating"],
+  Hungry: ["Maki", "Hungry"],
   Reading: ["Menu", "Reading"],
   Order: ["Ticket", "Take order"],
   Ticket: ["Ticket", "To kitchen"],
@@ -1068,17 +1073,14 @@ function counterSpot(t: Table, i: number, time: number, planned: Game) {
     if (!p || phase === "Empty") badge(x, 108, "Seat " + (i + 1), false, 44);
     else {
       const [icon, request] = requests[phase];
-      const label = g.onBelt(i)
-        ? "On belt"
-        : queued
-          ? "On route"
-          : planned.needsSpace(i)
-            ? "Tray full"
-            : phase === "Serve"
-              ? "Serve"
-              : phase === "Clear"
-                ? "Clear"
-                : request;
+      const eating = phase === "Hungry" || phase === "Eating";
+      const label = queued
+        ? "On route"
+        : planned.needsSpace(i)
+          ? "Tray full"
+          : phase === "Clear"
+            ? "Clear"
+            : request;
       panel(
         x - 28,
         96,
@@ -1087,15 +1089,25 @@ function counterSpot(t: Table, i: number, time: number, planned: Game) {
         live ? gold : pine,
         live ? "#df792e" : "#14353b",
       );
-      box(x - 25, 99, 11, 11, ink);
-      text(String(i + 1), x - 20, 104, 11, cream);
-      serviceIcon(
-        x,
-        104,
-        t.dish && !["Clear", "Clearing", "Pay", "Paying"].includes(phase)
-          ? t.dish
-          : icon,
-      );
+      if (eating) {
+        const consumed = t.plates ?? 0;
+        text(
+          consumed + " / " + g.appetite(t),
+          x,
+          104,
+          14,
+          phase === "Hungry" ? gold : cream,
+        );
+        if (phase === "Eating" && t.dish) serviceIcon(x - 20, 104, t.dish);
+        else {
+          oval(x - 20, 102, 12, 6, cream);
+          oval(x - 20, 103, 8, 3, "#76918c");
+        }
+      } else {
+        box(x - 25, 99, 11, 11, ink);
+        text(String(i + 1), x - 20, 104, 11, cream);
+        serviceIcon(x, 104, icon);
+      }
       if (p.personality) guestIcon(x + 18, 104, p.personality);
       else if (p.fast) text("!", x + 18, 104, 14, live ? ink : gold);
       text(label, x, 115, label.length > 10 ? 10 : 11, live ? ink : cream);
@@ -1248,15 +1260,19 @@ function dining(t: Table, i: number, time: number, planned: Game) {
     const offeringCoffee = action === "Coffee" && !queued;
     const [icon, request] = offeringCoffee ? requests.Coffee : requests[phase];
     const label =
-      !g.pizzeria || !isPizza(t.dish) || offeringCoffee
-        ? request
-        : phase === "Ticket"
-          ? "To oven"
-          : phase === "Ready"
-            ? "Pick up"
-            : t.burnt
-              ? "Remake"
-              : request;
+      g.sushi && phase === "Ticket"
+        ? "To booths"
+        : g.sushi && phase === "Ready"
+          ? "Pick up"
+          : !g.pizzeria || !isPizza(t.dish) || offeringCoffee
+            ? request
+            : phase === "Ticket"
+              ? "To oven"
+              : phase === "Ready"
+                ? "Pick up"
+                : t.burnt
+                  ? "Remake"
+                  : request;
     const dish = t.dish;
     const serving =
       dish &&
@@ -1481,7 +1497,7 @@ function pizzaStations(planned?: Game, snapshot = career, time = 0) {
 function counters(planned: Game, time: number) {
   if (g.takeaway) return prepStations(planned);
   for (const station of ["Coffee", "Kitchen", "Sink"] as const) {
-    if (station === "Kitchen" && g.pizzeria) continue;
+    if (station === "Kitchen" && (g.pizzeria || g.sushi)) continue;
     if (station === "Coffee" && !career.coffee) continue;
     const x = stations[station];
     const cooking = station === "Kitchen" && !!g.cookingDish;
@@ -1549,42 +1565,76 @@ function counters(planned: Game, time: number) {
     if (g.target === station) highlight(x - 31, 60, 62, 33);
   }
   if (g.pizzeria) pizzaStations(planned, career, time);
-  if (g.sushi) {
-    const seat = g.nextBelt;
-    const active = seat !== undefined;
+  if (g.sushi) sushiStations(planned);
+}
+
+// Use the queued state for the next tap and the live count for food on the loop.
+function sushiStations(planned: Game) {
+  function control(
+    dest: "PrepSushi" | "Belt" | "Kitchen",
+    x: number,
+    w: number,
+    title: string,
+    detail: string,
+    icon: ServiceIcon,
+    active: boolean,
+  ) {
+    const fill = active ? ink : cream;
     panel(
-      100,
+      x - w / 2,
       34,
-      94,
+      w,
       26,
       active ? gold : pine,
       active ? "#df792e" : "#14353b",
     );
-    if (active) serviceIcon(115, 47, g.tables[seat].dish!);
-    text(
-      active ? "Belt > " + (seat + 1) : "Sushi belt",
-      active ? 156 : 147,
-      41,
-      14,
-      active ? ink : cream,
+    serviceIcon(x - w / 2 + 12, 47, icon);
+    text(title, x + 9, 41, 14, fill);
+    text(detail, x + 9, 53, 11, fill);
+    if (g.target === dest) highlight(x - w / 2, 34, w, 26);
+    hit(x - w / 2 - 2, 32, w + 4, 63, () => g.send(dest));
+  }
+  const full = planned.belt.length >= planned.beltCapacity;
+  control(
+    "Belt",
+    134,
+    88,
+    planned.stock ? "Load belt" : "Belt",
+    g.belt.length + " / " + g.beltCapacity + " plates",
+    planned.stock ? planned.nextSushi : "Dishes",
+    !!planned.stock && !full,
+  );
+  control(
+    "PrepSushi",
+    236,
+    106,
+    "Kitchen",
+    planned.stock ? "To belt" : full ? "Belt full" : "Get sushi",
+    planned.nextSushi,
+    !planned.stock && !full,
+  );
+  if (career.tables >= 5) {
+    const tickets = planned.kitchenTickets.length > 0;
+    control(
+      "Kitchen",
+      332,
+      76,
+      "Booths",
+      tickets
+        ? "Send ticket"
+        : planned.canCollect
+          ? "Pick up"
+          : g.cookingDish
+            ? "Cooking"
+            : "Orders",
+      planned.readyMeals[0] ?? g.cookingDish ?? "Ticket",
+      tickets || planned.canCollect,
     );
-    text(
-      active
-        ? "Tap to send"
-        : g.readyMeals.length
-          ? "Carry by tray"
-          : g.belt.length
-            ? "In transit"
-            : "Awaiting sushi",
-      active ? 156 : 147,
-      53,
-      11,
-      active ? ink : cream,
-    );
-    hit(96, 36, 103, 54, () => g.sendBelt());
   }
 }
 function stopLabel(stop: Stop) {
+  if (stop.dest === "PrepSushi") return "Get sushi";
+  if (g.sushi && stop.dest === "Kitchen") return "Booths";
   if (typeof stop.dest === "number") return stop.action + " " + (stop.dest + 1);
   if (stop.action === "Pickup" && stop.dest === "Kitchen") return "Pick up";
   return stop.dest;
@@ -1992,21 +2042,18 @@ function draw(time: number) {
       ),
     );
   }
+  if (g.sushi && g.stock) {
+    oval(x - 15, y - 11, 19, 7, cream);
+    serviceIcon(x - 15, y - 14, g.nextSushi);
+  }
   if (g.sushi) sushiCounter(career, seconds);
   if (g.counter) g.tables.forEach((t, i) => dining(t, i, time, planned));
   if (g.sushi) {
-    for (const plate of [...g.belt, ...g.returningPlates]) {
+    for (const plate of g.belt) {
       const { x, y } = g.beltPosition(plate);
       oval(x, y - 4, 21, 10, ink);
       oval(x, y - 4, 19, 8, cream);
       serviceIcon(x, y - 4, plate.dish);
-      if (
-        g.onBelt(plate.table) &&
-        g.tables[plate.table].party?.id === plate.party
-      ) {
-        box(x + 6, y - 11, 10, 11, gold);
-        text(String(plate.table + 1), x + 11, y - 6, 11);
-      }
     }
   }
   for (const f of floats) {
@@ -2070,15 +2117,9 @@ function draw(time: number) {
     if (g.sushi) {
       if (career.tables < 5) {
         panel(108, 202, 251, 39, pine, "#133535");
+        text("Tap Kitchen, then Belt to stock the loop", 233, 213, 13, gold);
         text(
-          "Sushi belt • Take an order, then tap Kitchen",
-          233,
-          213,
-          13,
-          gold,
-        );
-        text(
-          "Send sushi by belt or carry it. Always carry miso.",
+          "Diners take several plates. Collect payment once.",
           233,
           229,
           12,

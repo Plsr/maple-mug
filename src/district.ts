@@ -59,7 +59,7 @@ const descriptions = [
   ["Breakfast counter", "Two to six stools. Pair coffee with breakfast."],
   ["Street food", "One pickup window and two to five dine-in seats."],
   ["Pizzeria", "Bake pizzas and send other orders to the kitchen."],
-  ["Conveyor sushi", "Send sushi by belt. Carry hot soup and booth orders."],
+  ["Conveyor sushi", "Keep the belt stocked. Serve booths by tray."],
 ];
 const starPixels = [
   "....1....",

@@ -54,7 +54,7 @@ export function playtest(name: string | null, query = new URLSearchParams()) {
       });
     }
     c.coins = 1200;
-    const rush = query.has("rush");
+    const rush = query.has("rush") || (sushi && query.has("stocked"));
     if (rush || query.has("finale")) {
       Object.assign(c, {
         secondOven: !sushi,
@@ -79,6 +79,13 @@ export function playtest(name: string | null, query = new URLSearchParams()) {
       if (rush) {
         while (g.arrivals < 5) g.arrive();
         g.elapsed = g.arrivalTime(4);
+        if (query.has("stocked")) {
+          // Start with a mix of communal plates spread along both lanes.
+          for (const elapsed of [0.2, 1.9, 3.8, 5.6]) {
+            g.belt.push({ dish: g.nextSushi, elapsed });
+            g.loaded++;
+          }
+        }
       }
       s.shopping = query.has("shop");
       return s;
