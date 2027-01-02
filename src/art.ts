@@ -358,7 +358,18 @@ export function room(shop: Equipment) {
     }
   }
 
-  cabinet(377, 72, 59, venue);
+  if (sushi) {
+    // Separate tea counter and sink, aligned to the service aisle.
+    cabinet(341, 72, 49, venue);
+    box(345, 66, 42, 7, "#76aa87");
+    oval(359, 58, 18, 14, ink);
+    oval(359, 59, 16, 12, "#43897d");
+    box(352, 57, 14, 4, "#9ec78b");
+    r(357, 55, 4, 3, gold);
+    for (let j = 0; j < 6; j++) r(348 + j, 59 + j, 3, 4, "#4a937e");
+    serviceIcon(377, 65, "Tea");
+    cabinet(410, 72, 58, venue);
+  } else cabinet(377, 72, 59, venue);
   if (shop.coffee) {
     cabinet(88, 72, 61, venue);
     box(93, 56, 24, 17, "#ad3335");
@@ -374,11 +385,16 @@ export function room(shop: Equipment) {
     r(105, 62, 18, 1, cream);
     r(108, 64, 11, 1, cream);
   }
+  if (sushi) {
+    c.save();
+    c.translate(32, 0);
+  }
   box(384, 65, 45, 8, "#65999b");
   box(400, 55, 12, 13, "#cfe6d9");
   r(403, 58, 10, 9, "#bb6943");
   r(409, 58, 3, 4, "#fff1c7");
   for (let j = 0; j < 3; j++) box(415, 62 + j * 3, 11, 4, cream);
+  if (sushi) c.restore();
   if (!italy && !sushi) kitchenBackdrop(shop);
   if (venue === 0) dinerFloor(shop.decor);
   if (venue === 2) compass(shop.floor);
@@ -1528,7 +1544,15 @@ export function table(t: Table, time: number, venue = 1, standing = false) {
 
 // Shared silhouettes for table requests, the tray and the service counters.
 export type ServiceIcon =
-  "Ticket" | Dish | "Dishes" | "Coffee" | "Menu" | "Coins" | "Clock" | "Pot";
+  | "Tea"
+  | "Ticket"
+  | Dish
+  | "Dishes"
+  | "Coffee"
+  | "Menu"
+  | "Coins"
+  | "Clock"
+  | "Pot";
 export function serviceIcon(x: number, y: number, kind: ServiceIcon) {
   const white = "#fffbea",
     blue = "#86bdc3";
@@ -1959,6 +1983,17 @@ export function serviceIcon(x: number, y: number, kind: ServiceIcon) {
       }
       r(x - 4, y - 4, 4, 2, "#9f4b29");
       r(x + 2, y - 4, 2, 1, "#9f4b29");
+      break;
+    case "Tea":
+      oval(x, y + 3, 16, 5, ink);
+      oval(x, y + 3, 14, 3, white);
+      box(x - 6, y - 4, 12, 10, "#86cfad");
+      r(x - 5, y - 3, 10, 3, "#355c3e");
+      r(x - 4, y - 3, 8, 2, "#b6d84b");
+      r(x - 4, y, 2, 4, white);
+      r(x + 2, y, 3, 3, "#367967");
+      r(x - 2, y - 8, 2, 3, white);
+      r(x + 2, y - 7, 1, 2, white);
       break;
     case "Coffee":
       cup(x - 1, y + 4);

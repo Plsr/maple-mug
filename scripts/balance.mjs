@@ -58,6 +58,7 @@ function play(venue, level, gear, seconds, seed) {
           ))
       ) {
         g.send("PrepSushi");
+        g.send("PrepSushi");
         g.send("Belt");
       } else if (g.has("Dishes")) g.send("Sink");
     }

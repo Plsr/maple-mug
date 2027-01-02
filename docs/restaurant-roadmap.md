@@ -76,7 +76,7 @@ Grow from two family tables to four. The kitchen prepares salads, pasta and birt
 
 A pale cedar counter wraps around a loop of small ceramic plates. Paper lanterns reflect in a rain-streaked shopfront. Restore the lacquer, replace chipped plates and bring the belt back to life section by section.
 
-Begin with two belt seats and grow to four plus two small booths. Serve rolls, nigiri and miso soup. Solo diners take two or three small plates from a shared conveyor. Stock the belt between booth orders, then collect one payment per diner. Booth guests use familiar tray delivery.
+Begin with two belt seats and grow to four plus two small booths. Serve rolls, nigiri and miso soup. Solo diners take two or three small plates from a shared conveyor. Start plates in the kitchen and serve optional green tea while the chef rolls sushi. Each plate ties up 2 of the 10 shift coins until a diner takes it. Win to keep the balance. Collect one payment per diner. Booth guests use familiar tray delivery.
 
 *Do you stock the loop before the next rush or serve a booth first?*
 

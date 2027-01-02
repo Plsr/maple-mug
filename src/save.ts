@@ -23,12 +23,15 @@ import {
   burnSeconds,
   menu,
   maxStops,
+  sushiBudget,
+  plateCost,
+  teaGuest,
 } from "./game.ts";
 import { Departures } from "./departures.ts";
 import { personalities } from "./guests.ts";
 
 export const saveKey = "maple-mug.save";
-const version = 20;
+const version = 21;
 // The diner can grow to six stools. Validate the specific room after parsing.
 const maxPlaces = 6;
 const maxShifts = Math.max(...venues.map((v) => v.shifts.length));
@@ -59,6 +62,7 @@ const party = z.object({
   lowest: z.number().min(0).max(100).optional(),
   patience: z.number(),
   comboCoffee: z.boolean().optional(),
+  teaServed: z.boolean().optional(),
   tipCap: z.number().min(0).max(100).optional(),
 });
 const oven = z.enum(["Oven1", "Oven2"]);
@@ -102,6 +106,7 @@ const item = z.union([
 const station = z.enum([
   "Kitchen",
   "PrepSushi",
+  "Tea",
   "Belt",
   ...oven.options,
   "Coffee",
@@ -119,7 +124,7 @@ const stop = z.union([
   z.object({
     dest: index,
     party: count,
-    action: z.enum(["Order", "Pay", "Clear", "Serve", "Coffee"]),
+    action: z.enum(["Order", "Pay", "Clear", "Serve", "Coffee", "Tea"]),
     dish: dish.optional(),
   }),
 ]);
@@ -140,6 +145,8 @@ const run = z.object({
   selectedMeal: meal.optional(),
   kitchen: z.array(index).max(maxPlaces),
   pizzaQueue: z.array(index).max(maxPlaces).default([]),
+  sushiPrep: z.union([z.literal(-1), z.number().nonnegative()]).default(-1),
+  tea: z.boolean().default(false),
   stock: count.max(1).default(0),
   loaded: count.default(0),
   belt: z
@@ -236,6 +243,7 @@ const schema = z.object({
       tips: count,
       bonusTotal: count.optional(),
       earned: count,
+      ingredients: count.max(sushiBudget).optional(),
       served: count,
       cups: count,
     })
@@ -456,13 +464,30 @@ function migrate(raw: unknown) {
     if (Array.isArray(old?.others) && old.others.length >= 4)
       while (old.others.length < venues.length) old.others.push(null);
   }
-  if (data.version === 19) {
-    // The preview reserved plates for individual stools. Keep the circulating
-    // dishes but drop the old reservation IDs when parsing them.
-    const previous = schema.extend({ version: z.literal(19) }).parse(data);
+  if (data.version === 19 || data.version === 20) {
+    const previous = schema
+      .extend({ version: z.literal(data.version) })
+      .parse(data);
     const { career, run: saved } = previous;
-    if (saved && venues[career.venue].sushi)
-      shareBelt(new Game(saved.level, career), saved);
+    if (saved && venues[career.venue].sushi) {
+      // The first preview reserved plates for individual stools.
+      if (data.version === 19) shareBelt(new Game(saved.level, career), saved);
+      // The ingredient balance is derived from the stock already in play.
+      // Former instant pickups need a prep stop first. Keep the same
+      // five-stop limit as the live queue.
+      const stops: typeof saved.stops = [];
+      for (const stop of saved.stops) {
+        if (stop.dest === "PrepSushi")
+          stops.push({ dest: "PrepSushi", action: "Send" });
+        stops.push(stop);
+      }
+      saved.stops = stops.slice(0, maxStops);
+      // Re-route in-flight trips to their new station coordinates.
+      if (typeof saved.target === "string") {
+        delete saved.target;
+        saved.route = [];
+      }
+    }
     return { ...previous, version };
   }
   if (data.version === 18) return { ...data, version };
@@ -641,15 +666,26 @@ function shareBelt(game: Game, saved: z.infer<typeof run>) {
 
 function validBelt(game: Game, saved: z.infer<typeof run>) {
   const stockStation = (dest: unknown) =>
-    dest === "PrepSushi" || dest === "Belt";
+    dest === "PrepSushi" || dest === "Belt" || dest === "Tea";
+  if (
+    saved.line.some((p) => p.teaServed) ||
+    saved.pickupLine.some((p) => p.teaServed) ||
+    saved.atBar?.teaServed
+  )
+    return false;
   if (!game.sushi)
     return (
+      saved.sushiPrep === -1 &&
+      !saved.tea &&
       !saved.stock &&
       !saved.loaded &&
       !saved.belt.length &&
       !stockStation(saved.target) &&
-      !saved.stops.some((s) => stockStation(s.dest)) &&
-      saved.tables.every((t) => t.phase !== "Hungry" && t.plates === undefined)
+      !saved.stops.some((s) => stockStation(s.dest) || s.action === "Tea") &&
+      saved.tables.every(
+        (t) =>
+          t.phase !== "Hungry" && t.plates === undefined && !t.party?.teaServed,
+      )
     );
   const dishes = venues[game.equipment.venue].menus[0][0];
   const ready = new Set(saved.ready);
@@ -657,6 +693,11 @@ function validBelt(game: Game, saved: z.infer<typeof run>) {
     ready.size !== saved.ready.length ||
     saved.line.some((p) => p.size > 2) ||
     saved.belt.length > game.beltCapacity ||
+    saved.sushiPrep > game.sushiPrepSeconds ||
+    (saved.stock && saved.sushiPrep >= 0) ||
+    (saved.belt.length + saved.stock + Number(saved.sushiPrep >= 0)) *
+      plateCost >
+      sushiBudget ||
     saved.belt.some(
       (p) =>
         p.dish === "Miso" ||
@@ -670,9 +711,14 @@ function validBelt(game: Game, saved: z.infer<typeof run>) {
     saved.stops.some(
       (s) =>
         (s.dest === "Belt" && s.action !== "Send") ||
-        (s.dest === "PrepSushi" && s.action !== "Pickup") ||
+        (s.dest === "Tea" && s.action !== "Pickup") ||
+        (s.dest === "PrepSushi" &&
+          s.action !== "Pickup" &&
+          s.action !== "Send") ||
+        (s.action === "Tea" && s.dest >= 4) ||
         (typeof s.dest === "number" &&
           s.dest < 4 &&
+          s.action !== "Tea" &&
           s.action !== "Pay" &&
           s.action !== "Clear"),
     )
@@ -680,6 +726,8 @@ function validBelt(game: Game, saved: z.infer<typeof run>) {
     return false;
   return saved.tables.every((t, i) => {
     if (
+      (t.party?.teaServed &&
+        (i >= 4 || t.phase === "Walking" || !teaGuest(t.party.id))) ||
       (t.dish && !dishes.includes(t.dish)) ||
       (t.party && t.party.size !== t.capacity)
     )

@@ -63,6 +63,7 @@ function onBelt() {
   const s = fresh(sakuraSushi);
   const g = s.game;
   g.send("PrepSushi");
+  g.send("PrepSushi");
   g.send("Belt");
   advanceUntil(g, () => g.belt.length === 1);
   return s;
@@ -71,6 +72,7 @@ function onBelt() {
 test("a kitchen trip, a circulating plate and a partly finished meal resume in place", () => {
   const s = fresh(sakuraSushi);
   const g = s.game;
+  g.send("PrepSushi");
   g.send("PrepSushi");
   g.send("Belt");
   const queued = decode(encode(s));
@@ -99,6 +101,14 @@ test("stock and hunger data must match the venue and meal", () => {
   const s = onBelt();
   for (const corrupt of [
     (r) => (r.stock = 2),
+    (r) => (r.sushiPrep = -0.5),
+    (r) => (r.sushiPrep = s.game.sushiPrepSeconds + 0.1),
+    (r) => {
+      r.sushiPrep = 0;
+      r.stock = 1;
+    },
+    (r) => r.stops.push({ dest: "Tea", action: "Send" }),
+    (r) => r.stops.push({ dest: 4, party: 1, action: "Tea" }),
     (r) => (r.belt[0].dish = "Miso"),
     (r) => (r.belt[0].dish = "Nachos"),
     (r) => (r.belt[0].elapsed = s.game.beltSeconds),
@@ -106,7 +116,7 @@ test("stock and hunger data must match the venue and meal", () => {
     (r) => r.hands.push({ type: "Meal", dish: "Maki", table: 0 }),
     (r) => (r.tables[0].phase = "Order"),
     (r) => Object.assign(r.tables[0], { phase: "Hungry", plates: 3 }),
-    (r) => r.stops.push({ dest: "PrepSushi", action: "Send" }),
+    (r) => r.stops.push({ dest: "PrepSushi", action: "Sink" }),
   ]) {
     const data = JSON.parse(encode(s));
     corrupt(data.run);
@@ -114,6 +124,9 @@ test("stock and hunger data must match the venue and meal", () => {
   }
   for (const corrupt of [
     (r) => (r.stock = 1),
+    (r) => (r.sushiPrep = 0),
+    (r) => (r.tea = true),
+    (r) => (r.tables[0].party.teaServed = true),
     (r) => (r.belt = s.game.belt),
     (r) => (r.tables[0].phase = "Hungry"),
     (r) => r.stops.push({ dest: "Belt", action: "Send" }),
@@ -174,4 +187,94 @@ test("the selected pair and a queued booth stop survive reloading a busy room", 
   for (let i = 0; i < 100 && restored.stops.length; i++) restored.update(0.05);
   assert.equal(restored.tables[5].phase, "Ticket");
   assert.equal(restored.tables[5].party.size, 2);
+});
+
+function fromV20(session) {
+  const old = JSON.parse(encode(session));
+  old.version = 20;
+  if (old.run) {
+    delete old.run.sushiPrep;
+    delete old.run.tea;
+  }
+  return decode(JSON.stringify(old));
+}
+
+test("v20 sushi plates count against the budget once, including a queued restock", () => {
+  const s = fresh(sakuraSushi);
+  const g = s.game;
+  g.send("PrepSushi");
+  // The old stop was an instant pickup, with no preceding prep action.
+  g.stops[0].action = "Pickup";
+  g.stops.push({ dest: "Belt", action: "Send" });
+  const migrated = fromV20(s);
+  assert.deepEqual(
+    migrated.game.stops.map((stop) => stop.action),
+    ["Send", "Pickup", "Send"],
+  );
+  assert.equal(migrated.game.ingredients, 10);
+  advanceUntil(migrated.game, () => migrated.game.stock === 1);
+  const carried = fromV20(migrated);
+  assert.equal(carried.game.ingredients, 8);
+  assert.equal(carried.game.stock, 1);
+  advanceUntil(carried.game, () => carried.game.belt.length === 1);
+  const circulating = fromV20(carried);
+  assert.equal(circulating.game.ingredients, 8);
+  assert.equal(circulating.game.stock, 0);
+  advanceUntil(
+    circulating.game,
+    () => circulating.game.tables[0].phase === "Eating",
+  );
+  assert.equal(circulating.game.ingredients, 10);
+  const cafe = fresh(1);
+  assert.deepEqual(JSON.parse(encode(fromV20(cafe))), JSON.parse(encode(cafe)));
+});
+
+test("prep retains stove timing and ingredient charges while cooking, ready and carried", () => {
+  const s = fresh(sakuraSushi);
+  s.career.stove = 2;
+  s.game.send("PrepSushi");
+  advanceUntil(s.game, () => s.game.sushiPrep > 0);
+  s.game.update(0.25 * s.game.pace);
+  const cooking = decode(encode(s));
+  assert.equal(cooking.game.sushiPrep, s.game.sushiPrep);
+  assert.equal(cooking.game.ingredients, 8);
+  advanceUntil(cooking.game, () => cooking.game.sushiPrep === 0);
+  const ready = decode(encode(cooking));
+  assert.equal(ready.game.ingredients, 8);
+  ready.game.send("PrepSushi");
+  advanceUntil(ready.game, () => !!ready.game.stock);
+  assert.equal(decode(encode(ready)).game.ingredients, 8);
+  const receipt = {
+    level: 0,
+    tips: 0,
+    score: 400,
+    served: 4,
+    earned: 58,
+    cups: 0,
+    ingredients: 8,
+  };
+  s.career.completed = 1;
+  s.career.coins = 58;
+  s.receipt = receipt;
+  const shop = decode(encode(s));
+  assert.deepEqual(shop.receipt, receipt);
+  assert.equal(shop.career.coins, 58);
+});
+
+test("held tea and a queued handoff survive reload without duplicating tips", () => {
+  const s = fresh(sakuraSushi);
+  advanceUntil(s.game, () => s.game.tables[0].phase === "Hungry");
+  assert.ok(s.game.wantsTea(s.game.tables[0]));
+  s.game.send("Tea");
+  const pickingUp = decode(encode(s));
+  advanceUntil(pickingUp.game, () => pickingUp.game.tea);
+  const held = decode(encode(pickingUp));
+  held.game.send(0);
+  const delivering = decode(encode(held));
+  assert.equal(delivering.game.stops[0].action, "Tea");
+  advanceUntil(delivering.game, () => !delivering.game.tea);
+  const paid = decode(encode(delivering)).game;
+  assert.equal(paid.tables[0].party.teaServed, true);
+  assert.equal(paid.tips, 10);
+  assert.equal(paid.wantsTea(paid.tables[0]), false);
 });

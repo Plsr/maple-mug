@@ -380,25 +380,43 @@ export function handbook(
           [
             [
               "Maki",
-              "Stock the belt",
-              "Tap Kitchen to collect a plate. Tap Belt to load it.",
-              "Queue both stops to keep the sushi coming.",
+              "Make a plate",
+              "Tap Kitchen to start a roll. Tap again to collect,",
+              "then tap Belt. Diners take two or three plates.",
             ],
             [
-              "Nigiri",
-              "Watch their appetite",
-              "Diners take the next passing plate when hungry.",
-              "Collect payment after their last plate, then clear.",
+              "Coins",
+              "Watch the budget",
+              "Each plate costs 2 of your 10 shift coins until eaten.",
+              "Win to keep the balance. Leftovers cost you coins.",
             ],
             [
-              "Miso",
-              "Table service",
-              "Drag pairs from the line to an open booth.",
-              "Tap Booths to send tickets and collect meals.",
+              "Tea",
+              "Tea while you wait",
+              "Tap Tea bar, then a cup request for 10 extra tips",
+              "and up to 25 patience. Tea is optional.",
             ],
           ],
         ],
-        ...topics.slice(1),
+        [
+          "Tray & route",
+          [
+            [
+              "Miso",
+              "Booth orders",
+              "Drag pairs to booths. Take orders and tap Booths",
+              "to send tickets. Collect there and serve by tray.",
+            ],
+            [
+              "Dishes",
+              "Settle up",
+              "Take one payment per party. Tap again to clear",
+              "and bring dishes to the sink.",
+            ],
+            topics[1][1][2],
+          ],
+        ],
+        ...topics.slice(2),
       ]
     : pizzeria
       ? [
