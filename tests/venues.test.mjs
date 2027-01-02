@@ -12,6 +12,7 @@ import {
   earnings,
   furnish,
   littleItaly,
+  sakuraSushi,
   gearOffers,
   newCareer,
   nextLevel,
@@ -162,7 +163,7 @@ test("best scores never decrease, and integer star thresholds apply to every shi
       total += stars(c.scores[level], goal);
     }
   }
-  assert.equal(total, 210);
+  assert.equal(total, 240);
 });
 
 test("v7 café saves keep runs, equipment, settings, and completed stars without paying twice", () => {
@@ -241,11 +242,11 @@ test("every course uses its menu for a full room and survives a reload", () => {
       const game = (s.game = new Game(level, s.career));
       for (let course = 1; course <= game.courses; course++) {
         const allowed = v.menus[game.courses - 1][course - 1];
-        const tables = game.tables.slice(0, s.career.tables);
+        const tables = game.tables.slice(v.sushi ? 4 : 0, s.career.tables);
         for (const table of tables) {
           table.party = {
             id: game.tables.indexOf(table),
-            size: 1,
+            size: v.sushi ? table.capacity : 1,
             fast: false,
             patience: 100,
           };
@@ -448,8 +449,14 @@ test("one storefront per save slot and purchases remain available across town", 
   assert.deepEqual(availableVenues(c), [sunnySide, tacoTruck, 1]);
   assert.ok(buyVenue(c, 1));
   completeShift(c, 9, 0);
-  assert.deepEqual(availableVenues(c), [sunnySide, tacoTruck, littleItaly, 2]);
-  for (const i of [littleItaly, tacoTruck, sunnySide, 2])
+  assert.deepEqual(availableVenues(c), [
+    sunnySide,
+    tacoTruck,
+    littleItaly,
+    sakuraSushi,
+    2,
+  ]);
+  for (const i of [littleItaly, tacoTruck, sunnySide, sakuraSushi, 2])
     assert.ok(buyVenue(c, i));
   assert.deepEqual(availableVenues(c), []);
 });

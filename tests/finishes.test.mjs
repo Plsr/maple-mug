@@ -7,6 +7,7 @@ import {
   sunnySide,
   tacoTruck,
   littleItaly,
+  sakuraSushi,
   roomProjects,
   previewRoom,
   repairCount,
@@ -114,6 +115,7 @@ test("room improvements persist separately in all restaurants", () => {
   assert.ok(buyVenue(c, tacoTruck));
   c.others[1].completed = 10;
   assert.ok(buyVenue(c, littleItaly));
+  assert.ok(buyVenue(c, sakuraSushi));
   let previous;
   for (const i of venues.keys()) {
     assert.ok(visitVenue(c, i));

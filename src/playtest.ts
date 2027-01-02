@@ -8,6 +8,7 @@ import {
   sunnySide,
   tacoTruck,
   littleItaly,
+  sakuraSushi,
   visitVenue,
   completeShift,
 } from "./career.ts";
@@ -37,8 +38,9 @@ export function playtest(name: string | null, query = new URLSearchParams()) {
     s.game = new Game(9, s.career);
     return s;
   }
-  if (name === "italy") {
-    const s = fresh(littleItaly);
+  if (name === "italy" || name === "sushi") {
+    const sushi = name === "sushi";
+    const s = fresh(sushi ? sakuraSushi : littleItaly);
     const c = s.career;
     for (const i of [0, 1]) {
       Object.assign(c.others[i]!, {
@@ -52,27 +54,42 @@ export function playtest(name: string | null, query = new URLSearchParams()) {
       });
     }
     c.coins = 1200;
-    const rush = query.has("rush");
+    const rush = query.has("rush") || (sushi && query.has("stocked"));
     if (rush || query.has("finale")) {
       Object.assign(c, {
-        secondOven: true,
+        secondOven: !sushi,
         completed: 9,
-        tables: 4,
+        tables: sushi ? 6 : 4,
         roof: true,
         windows: true,
         floor: true,
         rugs: true,
         finishes: ["roof", "windows", "floor", "rugs"],
         decor: true,
-        coffee: 2,
+        coffee: sushi ? 0 : 2,
         reader: 1,
         stove: 1,
         tray: 1,
         shoes: 1,
-        scores: venues[littleItaly].shifts.map((v, i) => (i < 9 ? v.goal : 0)),
+        scores: venues[c.venue].shifts.map((v, i) => (i < 9 ? v.goal : 0)),
       });
     }
     const g = (s.game = new Game(c.completed, c));
+    if (sushi) {
+      if (rush) {
+        while (g.arrivals < 5) g.arrive();
+        g.elapsed = g.arrivalTime(4);
+        if (query.has("stocked")) {
+          // Start with a mix of communal plates spread along both lanes.
+          for (const elapsed of [0.2, 1.9, 3.8, 5.6]) {
+            g.belt.push({ dish: g.nextSushi, elapsed });
+            g.loaded++;
+          }
+        }
+      }
+      s.shopping = query.has("shop");
+      return s;
+    }
     if (query.has("mixed")) {
       g.arrive();
       for (const i of [0, 1]) {

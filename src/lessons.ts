@@ -20,6 +20,7 @@ export function firstOrder(g: Game, guided: boolean, completed: number) {
     !g.counter ||
     g.breakfast ||
     g.takeaway ||
+    g.sushi ||
     completed ||
     g.level ||
     g.done ||

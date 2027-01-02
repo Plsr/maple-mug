@@ -1,5 +1,6 @@
 import {
   littleItaly,
+  sakuraSushi,
   sunnySide,
   tacoTruck,
   type Career,
@@ -131,6 +132,14 @@ export const finishes = [
     rug: "#497754",
     queue: "#275948",
   },
+  {
+    wood: "#542f40",
+    trim: "#ffc488",
+    cloth: "#ad304b",
+    shine: "#f47578",
+    rug: "#84324d",
+    queue: "#33405a",
+  },
 ];
 
 function diamond(x: number, y: number, size: number, color: string) {
@@ -159,6 +168,42 @@ export function storefront(venue: number, x: number, y: number) {
   c.save();
   c.translate(Math.round(x), Math.round(y));
   const { wood, trim, cloth, shine } = finishes[venue];
+  if (venue === sakuraSushi) {
+    // Layered tiled eaves above a split curtain and an oversized nigiri sign.
+    box(-28, -34, 56, 33, trim);
+    for (let i = -26; i < 27; i += 4) r(i, -29, 1, 26, "#d08a62");
+    box(-11, -25, 22, 25, pine);
+    r(-1, -22, 2, 22, wood);
+    for (const d of [-1, 1]) {
+      box(d * 19 - 6, -21, 12, 14, cream);
+      r(d * 19 - 5, -15, 10, 2, wood);
+      r(d * 19, -20, 1, 12, wood);
+      box(d * 28 - 4, -26, 9, 14, "#f04b45");
+      r(d * 28 - 2, -24, 2, 9, gold);
+      r(d * 28 - 2, -13, 5, 3, ink);
+      box(d * 6 - 5, -26, 11, 12, cloth);
+      diamond(d * 6, -20, 3, cream);
+    }
+    for (let j = 0; j < 11; j++) {
+      const w = 22 + j;
+      r(-w, -40 + j, w * 2, 2, "#34344b");
+      for (let i = -w; i < w; i += 6) r(i, -40 + j, 2, 1, "#575679");
+    }
+    for (let i = -34; i < 34; i++) {
+      const dy = Math.max(0, Math.abs(i) - 28);
+      r(i, -30 - dy, 1, 5, ink);
+      r(i, -28 - dy, 1, 1, gold);
+    }
+    box(-12, -47, 24, 12, cream);
+    box(-16, -51, 32, 10, "#fa6455");
+    for (let i = -11; i < 14; i += 6)
+      for (let j = 0; j < 7; j++)
+        r(i - Math.floor(j / 2), -50 + j, 2, 1, "#ffbe87");
+    r(-3, -51, 6, 16, pine);
+    r(-2, -49, 2, 8, "#598677");
+    c.restore();
+    return;
+  }
   if (venue === littleItaly) {
     // Tall chimney, a pizza medallion and a tricolore canopy.
     box(-28, -43, 56, 41, wood);

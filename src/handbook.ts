@@ -371,31 +371,30 @@ export function handbook(
   breakfast: boolean,
   takeaway: boolean,
   pizzeria: boolean,
+  sushi: boolean,
 ) {
-  const pages: [string, Row[]][] = pizzeria
+  const pages: [string, Row[]][] = sushi
     ? [
         [
-          "Little Italy",
+          "Sakura Sushi",
           [
             [
-              "Margherita",
-              "Load a free oven",
-              "Take an order, then tap a free oven to start",
-              "the next pizza. Tap Remake after a burn.",
+              "Maki",
+              "Make a plate",
+              "Tap Kitchen once per plate. The chef rolls sushi",
+              "and loads the belt. Diners take two or three plates.",
             ],
             [
-              "Clock",
-              "Listen for the bell",
-              "Tap again to collect, then serve a matching table.",
-              "From shift 2, collect pizzas within " +
-                burnSeconds +
-                " seconds.",
+              "Coins",
+              "Watch the budget",
+              "Each plate costs 2 of your 10 shift coins until eaten.",
+              "Win to keep the balance. Leftovers cost you coins.",
             ],
             [
-              "Pasta",
-              "Use the kitchen",
-              "Take pasta, salad and cake tickets to Kitchen.",
-              "Tap again to pick up. These dishes never burn.",
+              "Tea",
+              "Tea while you wait",
+              "Tap Tea bar, then a cup request for 10 extra tips",
+              "and up to 25 patience. Tea is optional.",
             ],
           ],
         ],
@@ -403,34 +402,62 @@ export function handbook(
           "Tray & route",
           [
             [
-              "Ticket",
-              "Split your tickets",
-              "Each stop takes only its own tickets. Queue",
-              "both stops to cook pizza and pasta together.",
+              "Miso",
+              "Booth orders",
+              "Drag pairs to booths. Take orders and tap Booths",
+              "to send tickets. Collect there and serve by tray.",
             ],
-            topics[1][1][1],
+            [
+              "Dishes",
+              "Settle up",
+              "Take one payment per party. Tap again to clear",
+              "and bring dishes to the sink.",
+            ],
             topics[1][1][2],
           ],
         ],
-        topics[2],
-        [
-          "Upgrades",
+        ...topics.slice(2),
+      ]
+    : pizzeria
+      ? [
           [
-            ...topics[3][1].slice(0, 2),
+            "Little Italy",
             [
-              "Clock",
-              "Two pizzas at once",
-              "Buy a second oven to bake in parallel.",
-              "Oven speed tiers cut baking time by 15% each.",
+              [
+                "Margherita",
+                "Load a free oven",
+                "Take an order, then tap a free oven to start",
+                "the next pizza. Tap Remake after a burn.",
+              ],
+              [
+                "Clock",
+                "Listen for the bell",
+                "Tap again to collect, then serve a matching table.",
+                "From shift 2, collect pizzas within " +
+                  burnSeconds +
+                  " seconds.",
+              ],
+              [
+                "Pasta",
+                "Use the kitchen",
+                "Take pasta, salad and cake tickets to Kitchen.",
+                "Tap again to pick up. These dishes never burn.",
+              ],
             ],
           ],
-        ],
-        ...topics.slice(4),
-      ]
-    : takeaway
-      ? [
-          truckTopic,
-          truckTray,
+          [
+            "Tray & route",
+            [
+              [
+                "Ticket",
+                "Split your tickets",
+                "Each stop takes only its own tickets. Queue",
+                "both stops to cook pizza and pasta together.",
+              ],
+              topics[1][1][1],
+              topics[1][1][2],
+            ],
+          ],
           topics[2],
           [
             "Upgrades",
@@ -438,20 +465,39 @@ export function handbook(
               ...topics[3][1].slice(0, 2),
               [
                 "Clock",
-                "Faster service",
-                "Upgrade prep stations for shorter timers.",
-                "The card reader speeds up payments.",
+                "Two pizzas at once",
+                "Buy a second oven to bake in parallel.",
+                "Oven speed tiers cut baking time by 15% each.",
               ],
             ],
           ],
-          topics[4],
-          ...topics.slice(6),
+          ...topics.slice(4),
         ]
-      : breakfast
-        ? topics.map((topic) =>
-            topic[0] === "Table service" ? breakfastTopic : topic,
-          )
-        : topics;
+      : takeaway
+        ? [
+            truckTopic,
+            truckTray,
+            topics[2],
+            [
+              "Upgrades",
+              [
+                ...topics[3][1].slice(0, 2),
+                [
+                  "Clock",
+                  "Faster service",
+                  "Upgrade prep stations for shorter timers.",
+                  "The card reader speeds up payments.",
+                ],
+              ],
+            ],
+            topics[4],
+            ...topics.slice(6),
+          ]
+        : breakfast
+          ? topics.map((topic) =>
+              topic[0] === "Table service" ? breakfastTopic : topic,
+            )
+          : topics;
   r(0, 0, 480, 270, "#241727c9");
   panel(15, 7, 450, 256, cream, "#c98e62");
   panel(21, 13, 438, 34, pine, "#14383a");

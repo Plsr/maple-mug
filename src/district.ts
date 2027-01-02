@@ -59,6 +59,7 @@ const descriptions = [
   ["Breakfast counter", "Two to six stools. Pair coffee with breakfast."],
   ["Street food", "One pickup window and two to five dine-in seats."],
   ["Pizzeria", "Bake pizzas and send other orders to the kitchen."],
+  ["Conveyor sushi", "Keep the belt stocked. Serve booths by tray."],
 ];
 const starPixels = [
   "....1....",
@@ -293,14 +294,15 @@ export function district(
     const left = Math.round(slot * width);
     const right = Math.round((slot + 1) * width);
     const x = Math.round((left + right) / 2);
+    const half = Math.floor(width / 2) - 1;
     const selected = i === index;
     const owned = !!venueProgress(career, i);
     const unlocked = owned || all[prerequisite(i)].finished;
     if (selected) {
       r(left + 1, 34, right - left - 2, 92, "#fff8bc55");
       for (const sign of [-1, 1]) {
-        r(x + sign * 32 - 1, 34, 2, 92, cream);
-        r(x + sign * 27 - 6, 34, 12, 2, cream);
+        r(x + sign * (half - 1) - 1, 34, 2, 92, cream);
+        r(x + sign * (half - 6) - 6, 34, 12, 2, cream);
       }
     }
     const label = all[i].finished
@@ -308,7 +310,7 @@ export function district(
       : owned
         ? all[i].completed + " / " + v.shifts.length + " shifts"
         : v.price + " coins";
-    box(x - 30, 40, 60, 16, unlocked ? pine : ink);
+    box(x - half, 40, half * 2, 16, unlocked ? pine : ink);
     if (!unlocked) {
       box(x - 26, 42, 7, 8, cream);
       r(x - 24, 44, 3, 5, ink);
@@ -318,18 +320,19 @@ export function district(
     text(label, unlocked ? x : x + 5, 48, 12, owned ? cream : gold);
     c.save();
     c.translate(x, 123);
-    c.scale(0.8, 0.8);
+    const scale = Math.min(0.8, (width - 3) / 78);
+    c.scale(scale, scale);
     storefront(i, 0, 0);
     c.restore();
     panel(
-      x - 33,
+      x - half,
       130,
-      66,
+      half * 2,
       21,
       selected ? gold : cream,
       selected ? "#d4863f" : "#cc966d",
     );
-    text(v.name, x, 140, 13);
+    text(v.name, x, 140, v.name.length > 9 ? 12 : 13);
     if (view.page === "map") hit(left, 31, right - left, 126, () => map(i));
   });
   const v = venues[index],

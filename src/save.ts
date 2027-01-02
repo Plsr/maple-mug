@@ -23,12 +23,15 @@ import {
   burnSeconds,
   menu,
   maxStops,
+  sushiBudget,
+  plateCost,
+  teaGuest,
 } from "./game.ts";
 import { Departures } from "./departures.ts";
 import { personalities } from "./guests.ts";
 
 export const saveKey = "maple-mug.save";
-const version = 18;
+const version = 22;
 // The diner can grow to six stools. Validate the specific room after parsing.
 const maxPlaces = 6;
 const maxShifts = Math.max(...venues.map((v) => v.shifts.length));
@@ -59,6 +62,7 @@ const party = z.object({
   lowest: z.number().min(0).max(100).optional(),
   patience: z.number(),
   comboCoffee: z.boolean().optional(),
+  teaServed: z.boolean().optional(),
   tipCap: z.number().min(0).max(100).optional(),
 });
 const oven = z.enum(["Oven1", "Oven2"]);
@@ -67,11 +71,13 @@ const table = point.extend({
   burnRemaining: z.number().positive().max(burnSeconds).optional(),
   burnt: z.boolean().optional(),
   capacity: z.union([z.literal(1), z.literal(2), z.literal(4)]),
+  plates: count.max(3).optional(),
   course: z.int().min(1).max(4).optional(),
   phase: z.enum([
     "Empty",
     "Walking",
     "Reading",
+    "Hungry",
     "Order",
     "Ticket",
     "Queued",
@@ -99,6 +105,9 @@ const item = z.union([
 ]);
 const station = z.enum([
   "Kitchen",
+  "PrepSushi",
+  "Tea",
+  "Belt",
   ...oven.options,
   "Coffee",
   "Sink",
@@ -115,7 +124,7 @@ const stop = z.union([
   z.object({
     dest: index,
     party: count,
-    action: z.enum(["Order", "Pay", "Clear", "Serve", "Coffee"]),
+    action: z.enum(["Order", "Pay", "Clear", "Serve", "Coffee", "Tea"]),
     dish: dish.optional(),
   }),
 ]);
@@ -136,6 +145,14 @@ const run = z.object({
   selectedMeal: meal.optional(),
   kitchen: z.array(index).max(maxPlaces),
   pizzaQueue: z.array(index).max(maxPlaces).default([]),
+  sushiPrep: z.union([z.literal(-1), z.number().nonnegative()]).default(-1),
+  tea: z.boolean().default(false),
+  stock: count.max(1).default(0),
+  loaded: count.default(0),
+  belt: z
+    .array(z.object({ dish, elapsed: z.number().nonnegative() }))
+    .max(5)
+    .default([]),
   ready: z.array(index).max(maxPlaces),
   choices: z.array(dish).max(maxPlaces),
   server: point,
@@ -226,6 +243,7 @@ const schema = z.object({
       tips: count,
       bonusTotal: count.optional(),
       earned: count,
+      ingredients: count.max(sushiBudget).optional(),
       served: count,
       cups: count,
     })
@@ -443,9 +461,39 @@ function migrate(raw: unknown) {
     "career" in data
   ) {
     const old = data.career as { others?: unknown[] };
-    if (Array.isArray(old?.others) && [4, 5, 6].includes(old.others.length))
+    if (Array.isArray(old?.others) && old.others.length >= 4)
       while (old.others.length < venues.length) old.others.push(null);
   }
+  if (data.version === 19 || data.version === 20 || data.version === 21) {
+    const previous = schema
+      .extend({ version: z.literal(data.version) })
+      .parse(data);
+    const { career, run: saved } = previous;
+    if (saved && venues[career.venue].sushi) {
+      // The first preview reserved plates for individual stools.
+      if (data.version === 19) shareBelt(new Game(saved.level, career), saved);
+      // A finished plate from an old save goes onto the belt on the next tick.
+      if (saved.stock) {
+        if (saved.sushiPrep >= 0) throw Error("Duplicate sushi plate");
+        saved.sushiPrep = 0;
+        saved.stock = 0;
+      }
+      saved.stops = saved.stops.filter((stop) => {
+        if (stop.dest === "Belt") return false;
+        if (stop.dest !== "PrepSushi") return true;
+        if (data.version === 21) return stop.action === "Send";
+        stop.action = "Send";
+        return true;
+      });
+      // Re-route in-flight trips to their new station coordinates.
+      if (typeof saved.target === "string") {
+        delete saved.target;
+        saved.route = [];
+      }
+    }
+    return { ...previous, version };
+  }
+  if (data.version === 18) return { ...data, version };
   if (data.version === 17) {
     const legacy = schema.extend({ version: z.literal(17) }).parse(data);
     const italy = venueProgress(legacy.career, littleItaly);
@@ -585,6 +633,129 @@ function validOvens(game: Game, saved: z.infer<typeof run>) {
   }
   return true;
 }
+
+function shareBelt(game: Game, saved: z.infer<typeof run>) {
+  // Preserve booth service, payments and clearing. Only pending counter
+  // orders move to the new self-service flow.
+  saved.kitchen = saved.kitchen.filter((i) => i >= 4);
+  saved.ready = saved.ready.filter((i) => i >= 4);
+  saved.hands = saved.hands.filter((h) => h.table >= 4 || h.type === "Dishes");
+  if (saved.selectedMeal && saved.selectedMeal.table < 4)
+    delete saved.selectedMeal;
+  saved.stops = saved.stops.filter(
+    (s) =>
+      typeof s.dest !== "number" ||
+      s.dest >= 4 ||
+      s.action === "Pay" ||
+      s.action === "Clear",
+  );
+  if (saved.stops[0]?.dest !== saved.target) {
+    delete saved.target;
+    saved.route = [];
+  }
+  for (const t of saved.tables.slice(0, 4)) {
+    if (!t.party || t.phase === "Walking") continue;
+    if (["Eating", "Pay", "Paying", "Clear", "Clearing"].includes(t.phase)) {
+      t.plates = game.appetite(t);
+      continue;
+    }
+    t.phase = "Hungry";
+    t.plates = t.time = t.duration = 0;
+    delete t.dish;
+  }
+  for (const plate of saved.belt) plate.elapsed %= game.beltSeconds;
+  saved.loaded = saved.belt.length;
+}
+
+function validBelt(game: Game, saved: z.infer<typeof run>) {
+  const stockStation = (dest: unknown) =>
+    dest === "PrepSushi" || dest === "Belt" || dest === "Tea";
+  if (
+    saved.line.some((p) => p.teaServed) ||
+    saved.pickupLine.some((p) => p.teaServed) ||
+    saved.atBar?.teaServed
+  )
+    return false;
+  if (!game.sushi)
+    return (
+      saved.sushiPrep === -1 &&
+      !saved.tea &&
+      !saved.stock &&
+      !saved.loaded &&
+      !saved.belt.length &&
+      !stockStation(saved.target) &&
+      !saved.stops.some((s) => stockStation(s.dest) || s.action === "Tea") &&
+      saved.tables.every(
+        (t) =>
+          t.phase !== "Hungry" && t.plates === undefined && !t.party?.teaServed,
+      )
+    );
+  const dishes = venues[game.equipment.venue].menus[0][0];
+  const ready = new Set(saved.ready);
+  if (
+    ready.size !== saved.ready.length ||
+    saved.line.some((p) => p.size > 2) ||
+    saved.belt.length + Number(saved.sushiPrep >= 0) > game.beltCapacity ||
+    saved.sushiPrep > game.sushiPrepSeconds ||
+    saved.stock ||
+    saved.target === "Belt" ||
+    (saved.belt.length + Number(saved.sushiPrep >= 0)) * plateCost >
+      sushiBudget ||
+    saved.belt.some(
+      (p) =>
+        p.dish === "Miso" ||
+        !dishes.includes(p.dish) ||
+        p.elapsed >= game.beltSeconds,
+    ) ||
+    saved.hands.some((h) => h.table < 4 && h.type !== "Dishes") ||
+    (saved.selectedMeal && saved.selectedMeal.table < 4) ||
+    saved.kitchen.some((i) => i < 4) ||
+    saved.ready.some((i) => i < 4) ||
+    saved.stops.some(
+      (s) =>
+        s.dest === "Belt" ||
+        (s.dest === "Tea" && s.action !== "Pickup") ||
+        (s.dest === "PrepSushi" && s.action !== "Send") ||
+        (s.action === "Tea" && s.dest >= 4) ||
+        (typeof s.dest === "number" &&
+          s.dest < 4 &&
+          s.action !== "Tea" &&
+          s.action !== "Pay" &&
+          s.action !== "Clear"),
+    )
+  )
+    return false;
+  return saved.tables.every((t, i) => {
+    if (
+      (t.party?.teaServed &&
+        (i >= 4 || t.phase === "Walking" || !teaGuest(t.party.id))) ||
+      (t.dish && !dishes.includes(t.dish)) ||
+      (t.party && t.party.size !== t.capacity)
+    )
+      return false;
+    if (i >= 4)
+      return (
+        t.phase !== "Hungry" &&
+        t.plates === undefined &&
+        (t.phase === "Ready") === ready.has(i) &&
+        (!ready.has(i) ||
+          (!saved.kitchen.includes(i) &&
+            !saved.hands.some(
+              (h) =>
+                h.table === i && (h.type === "Meal" || h.type === "Ticket"),
+            )))
+      );
+    const taken = t.plates ?? 0;
+    if (!t.party || t.phase === "Walking") return !taken && !t.dish;
+    const goal = game.appetite(t);
+    if (t.phase === "Hungry") return !t.dish && taken < goal;
+    if (t.phase === "Eating") return !!t.dish && taken > 0 && taken <= goal;
+    return (
+      ["Pay", "Paying", "Clear", "Clearing"].includes(t.phase) && taken === goal
+    );
+  });
+}
+
 export function decode(raw: string): Session {
   const {
     career,
@@ -611,6 +782,7 @@ export function decode(raw: string): Session {
       state.scores.length !== venue.shifts.length ||
       (venue.counter
         ? state.bar ||
+          (venue.sushi && state.tables < 2) ||
           (venue.takeaway &&
             (state.tables < 2 || state.tables > 5 || state.washer)) ||
           (venue.breakfast ? !state.coffee || state.tables < 2 : state.coffee)
@@ -673,6 +845,7 @@ export function decode(raw: string): Session {
     }
     if (
       !validOvens(game, saved) ||
+      !validBelt(game, saved) ||
       (saved.pickupLine.length > 0 && !game.takeaway) ||
       (game.takeaway &&
         [...saved.line, ...saved.pickupLine].some((p) => p.size !== 1)) ||
@@ -705,7 +878,7 @@ export function decode(raw: string): Session {
       (saved.target !== saved.stops[0]?.dest && saved.route.length > 0)
     )
       throw Error("Incompatible shift");
-    const { selected, selectedMeal, ...fields } = saved;
+    const { selected, selectedMeal, stock: _legacyStock, ...fields } = saved;
     Object.assign(game, fields);
     game.selected =
       game.atBar?.id === selected?.id && selected

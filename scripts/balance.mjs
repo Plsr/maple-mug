@@ -10,6 +10,16 @@ function play(venue, level, gear, seconds, seed) {
     Object.assign(c, { roof: true, rugs: true, windows: true, floor: true });
   const g = new Game(level, c);
   for (let turn = 0; !g.done && turn < 1600; turn++) {
+    if (g.sushi) {
+      const pair = g.line.findIndex((p) => p.size === 2);
+      if (pair >= 0) {
+        const seat = g.tables.findIndex((_, i) => g.fits(i, g.line[pair]));
+        if (seat >= 0) {
+          g.select(pair);
+          g.send(seat);
+        }
+      }
+    }
     if (g.takeaway && g.line.length) {
       const seat = g.tables.findIndex((_, i) => g.fits(i, g.line[0]));
       if (seat >= 0) {
@@ -34,7 +44,22 @@ function play(venue, level, gear, seconds, seed) {
         g.send(find("Clear"));
       else if (g.free && find("Order") >= 0) g.send(find("Order"));
       else if (g.nextKitchen) g.send("Kitchen");
-      else if (g.has("Dishes")) g.send("Sink");
+      else if (g.has("Dishes") && !g.free) g.send("Sink");
+      else if (
+        g.sushi &&
+        g.sushiPrep < 0 &&
+        g.belt.length < g.beltCapacity &&
+        (g.tables.some((t) => t.phase === "Hungry") ||
+          g.arrivals < g.shift.sizes.length ||
+          g.line.length ||
+          g.tables.some(
+            (t) =>
+              t.phase === "Walking" ||
+              (t.phase === "Eating" && t.plates < g.appetite(t)),
+          ))
+      ) {
+        g.send("PrepSushi");
+      } else if (g.has("Dishes")) g.send("Sink");
     }
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
     const frames = Math.round(40 * seconds * (0.65 + (0.7 * seed) / 2 ** 32));
@@ -61,7 +86,9 @@ console.log(
 );
 for (const [v, venue] of venues.entries()) {
   const finale = venue.shifts.length - 1;
-  for (const level of venue.pizzeria ? venue.shifts.keys() : [0, finale]) {
+  for (const level of venue.pizzeria || venue.sushi
+    ? venue.shifts.keys()
+    : [0, finale]) {
     // Compare the second oven alone with an unupgraded room on every shift.
     const setups = { basic: {} };
     if (level === 0) setups.portable = { shoes: 3, tray: 3 };
