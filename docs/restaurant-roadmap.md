@@ -1,6 +1,6 @@
 # Maple & Mug roadmap
 
-[The current game](../README.md) has seven restaurants, 70 shifts and a four-stop Grand Tour. The five remaining additions would bring the total to **12 restaurants and up to 120 shifts** if each earns a full ten-shift chapter.
+[The current game](../README.md) has eight restaurants, 80 shifts and a four-stop Grand Tour. The four remaining additions would bring the total to **12 restaurants and up to 120 shifts** if each earns a full ten-shift chapter.
 
 ## Feature status
 
@@ -15,7 +15,7 @@
 | 5 | Interior customization | Partial | Projects, furnishings and room comparisons are live. [Style choices, naming and a photo album](#making-a-room-your-own) remain. | High | High |
 | 6 | Endless mode | Planned | Add [escalating waves and temporary perks](#endgame). | Very high | Medium |
 | 7 | Staff | Planned | Let players [hire and assign helpers](#staff-and-ownership). | Very high | High |
-| 8 | More restaurants | Partial | [Sunny Side](../README.md#sunny-side), [Taco Truck](../README.md#taco-truck) and [Little Italy](../README.md#little-italy) are playable. Sakura Sushi is next in the [release order](#eight-releases-one-at-a-time). | Very high | High |
+| 8 | More restaurants | Partial | [Sunny Side](../README.md#sunny-side), [Taco Truck](../README.md#taco-truck), [Little Italy](../README.md#little-italy) and [Sakura Sushi](../README.md#sakura-sushi) are playable. The Old Oak is next in the [release order](#eight-releases-one-at-a-time). | Very high | High |
 | 9 | Daily challenges | Planned | Give everyone [the same daily setup and target](#endgame). | High | Medium |
 | 10 | Restaurant empire | Planned | Add [managers, passive income and reinvestment](#staff-and-ownership). | High | High |
 
@@ -72,7 +72,7 @@ Grow from two family tables to four. The kitchen prepares salads, pasta and birt
 
 ### 4. [Sakura Sushi #21](https://github.com/Plsr/maple-mug/issues/21)
 
-**Medium · After Maple & Mug**
+**Playable · Medium · After Maple & Mug · 180 coins**
 
 A pale cedar counter wraps around a loop of small ceramic plates. Paper lanterns reflect in a rain-streaked shopfront. Restore the lacquer, replace chipped plates and bring the belt back to life section by section.
 
@@ -152,7 +152,7 @@ Grow from two dining tables to four, including one reservable booth. Serve seafo
 
 ### Upgrade paths
 
-- [x] Give each restaurant four repairs with a second, optional finish for each. All 32 projects are available through the [Projects shop](../README.md#restaurant-row). Players can buy each repair when they can afford it and then save for its finish.
+- [x] Give each restaurant four repairs with a second, optional finish for each. All 64 projects are available through the [Projects shop](../README.md#restaurant-row). Players can buy each repair when they can afford it and then save for its finish.
 - [x] Add three tiers for each of the six [equipment upgrades](../README.md#equipment).
 
 Shoes and trays travel between venues. Other equipment stays in the room. Existing half-second readers start at tier two. See the [balance tests](equipment/balance.md).

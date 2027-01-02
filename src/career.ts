@@ -29,6 +29,12 @@ export const menu = [
   "Wrap",
   "Margherita",
   "Mushroom",
+  "Maki",
+  "Nigiri",
+  "Miso",
+  "Salmon",
+  "Temaki",
+  "Uramaki",
 ] as const;
 export type Dish = (typeof menu)[number];
 
@@ -145,6 +151,7 @@ export const venues: {
   breakfast?: boolean;
   takeaway?: boolean;
   pizzeria?: boolean;
+  sushi?: boolean;
   // Indexed by number of courses minus one, then course number minus one.
   menus: Dish[][][];
 }[] = [
@@ -529,12 +536,114 @@ export const venues: {
       },
     ],
   },
+  {
+    name: "Sakura Sushi",
+    price: 180,
+    wage: 50,
+    branchOf: 1,
+    counter: true,
+    sushi: true,
+    menus: [[["Maki", "Nigiri", "Miso", "Salmon", "Temaki", "Uramaki"]]],
+    shifts: [
+      {
+        name: "First Loop",
+        tables: 2,
+        goal: 290,
+        interval: 9,
+        sizes: [1, 1, 1, 1],
+        pace: 0.68,
+        patience: 1.4,
+      },
+      {
+        name: "Miso Morning",
+        tables: 2,
+        goal: 360,
+        interval: 7.8,
+        sizes: [1, 1, 1, 1, 1],
+        pace: 0.72,
+        patience: 1.8,
+      },
+      {
+        name: "Salmon Run",
+        tables: 3,
+        goal: 450,
+        interval: 6.5,
+        sizes: [1, 1, 1, 1, 1, 1],
+        pace: 0.76,
+        patience: 2.1,
+      },
+      {
+        name: "Rainy Lunch",
+        tables: 3,
+        goal: 540,
+        interval: 6,
+        sizes: [1, 1, 1, 1, 1, 1, 1],
+        pace: 0.8,
+        patience: 2.4,
+      },
+      {
+        name: "Full Circle",
+        tables: 4,
+        goal: 620,
+        interval: 5.5,
+        sizes: [1, 1, 1, 1, 1, 1, 1, 1],
+        pace: 0.83,
+        patience: 2.6,
+      },
+      {
+        name: "Table for Two",
+        tables: 5,
+        goal: 710,
+        interval: 6,
+        sizes: [1, 2, 1, 1, 1, 2, 1, 1],
+        pace: 0.85,
+        patience: 2.6,
+      },
+      {
+        name: "After Work",
+        tables: 5,
+        goal: 790,
+        interval: 5.5,
+        sizes: [1, 1, 2, 1, 1, 1, 2, 1, 1],
+        pace: 0.87,
+        patience: 2.7,
+      },
+      {
+        name: "Double Date",
+        tables: 6,
+        goal: 920,
+        interval: 5.7,
+        sizes: [1, 2, 1, 1, 2, 1, 1, 2, 1, 1],
+        pace: 0.89,
+        patience: 2.6,
+      },
+      {
+        name: "Paper Lanterns",
+        tables: 6,
+        goal: 1000,
+        interval: 5.6,
+        sizes: [1, 2, 1, 1, 2, 1, 1, 2, 1, 1, 1, 2],
+        pace: 0.91,
+        patience: 2.65,
+      },
+      {
+        name: "Blossom Festival",
+        tables: 6,
+        goal: 1180,
+        interval: 5.4,
+        sizes: [1, 2, 1, 1, 2, 1, 1, 2, 1, 1, 2, 1, 1, 1],
+        pace: 0.93,
+        patience: 2.7,
+      },
+    ],
+  },
 ];
 
 // Save slots are append-only. The original route and tour have fixed stops.
 export const mainRoute = venues.filter((v) => v.branchOf === undefined);
 export const tacoTruck = venues.findIndex((v) => v.takeaway);
 export const sunnySide = venues.findIndex((v) => v.breakfast);
+export const sakuraSushi = venues.findIndex((v) => v.sushi);
 export const littleItaly = venues.findIndex((v) => v.pizzeria);
 export const prerequisite = (index: number) =>
   venues[index].branchOf ?? index - 1;
@@ -954,6 +1063,32 @@ const projects = [
       cost: 65,
     },
   ],
+  [
+    {
+      id: "roof",
+      name: "Mend eaves",
+      description: "Seal the leaking roof",
+      cost: 75,
+    },
+    {
+      id: "windows",
+      name: "Rain glass",
+      description: "Replace the boarded windows",
+      cost: 105,
+    },
+    {
+      id: "floor",
+      name: "Cedar boards",
+      description: "Replace splintered planks",
+      cost: 150,
+    },
+    {
+      id: "rugs",
+      name: "Mend belt",
+      description: "Restore the worn conveyor",
+      cost: 65,
+    },
+  ],
 ] as const;
 const makeovers = [
   { name: "Neon trim", cost: 95 },
@@ -963,6 +1098,7 @@ const makeovers = [
   { name: "Sunrise lights", cost: 95 },
   { name: "String lights", cost: 95 },
   { name: "Basil garden", cost: 155 },
+  { name: "Lantern glow", cost: 155 },
 ];
 
 export function furnish(
@@ -1004,10 +1140,10 @@ export function offers(c: Career) {
     {
       id: "tables" as const,
       name:
-        c.venue === tacoTruck
+        c.venue === sakuraSushi && c.tables >= 4
           ? expanded
-            ? "Full counter"
-            : "Add stool " + (c.tables + 1)
+            ? "All seats installed"
+            : "Add booth " + (c.tables - 3)
           : counter
             ? expanded
               ? "Full counter"
@@ -1016,17 +1152,21 @@ export function offers(c: Career) {
               ? "All four tables"
               : "Table " + (c.tables + 1),
       description:
-        c.venue === tacoTruck
+        c.venue === sakuraSushi && c.tables >= 4
           ? expanded
-            ? "Five dine-in seats"
-            : "Seat one more diner"
-          : counter
+            ? "Four stools and two booths"
+            : "Seat a pair for tray service"
+          : c.venue === tacoTruck
             ? expanded
-              ? "Six stools installed"
-              : "Extend the counter to " + (c.tables + 1) + " seats"
-            : c.tables === 2
-              ? "Two seats"
-              : "Four seats",
+              ? "Five dine-in seats"
+              : "Seat one more diner"
+            : counter
+              ? expanded
+                ? "Six stools installed"
+                : "Extend the counter to " + (c.tables + 1) + " seats"
+              : c.tables === 2
+                ? "Two seats"
+                : "Four seats",
       after: expanded ? 0 : after,
       cost: expanded
         ? 0
@@ -1236,6 +1376,28 @@ const venueFinishes = [
     rugs: {
       name: "Olive borders",
       description: "Weave an olive leaf trim",
+      cost: 45,
+    },
+  },
+  {
+    roof: {
+      name: "Silk lanterns",
+      description: "Hang lanterns from the eaves",
+      cost: 60,
+    },
+    windows: {
+      name: "Blossom screens",
+      description: "Frame the view with blossoms",
+      cost: 75,
+    },
+    floor: {
+      name: "Black lacquer",
+      description: "Polish the cedar to a shine",
+      cost: 100,
+    },
+    rugs: {
+      name: "Porcelain plates",
+      description: "Replace chipped ceramics",
       cost: 45,
     },
   },

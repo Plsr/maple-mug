@@ -1,12 +1,15 @@
 import type { Personality } from "./guests.ts";
 import {
   sunnySide,
+  sakuraSushi,
   littleItaly,
   tacoTruck,
   spots,
   type Accent,
   type Equipment,
 } from "./career.ts";
+import { sushiWall, sushiFloor, sushiBooth } from "./sakuraArt.ts";
+export { sushiCounter } from "./sakuraArt.ts";
 import type { Dish, Table } from "./game.ts";
 import { seatPosition } from "./departures.ts";
 import {
@@ -207,7 +210,9 @@ export function room(shop: Equipment) {
 
   const sunny = venue === sunnySide;
   const italy = venue === littleItaly;
-  if (italy) trattoriaFloor(shop);
+  const sushi = venue === sakuraSushi;
+  if (sushi) sushiFloor(shop);
+  else if (italy) trattoriaFloor(shop);
   else if (sunny) breakfastFloor(shop);
   else if (venue === 0 || venue === 3) {
     r(0, 0, 480, 270, wood);
@@ -266,7 +271,13 @@ export function room(shop: Equipment) {
         brokenBoard(x, y);
     }
   }
-  if (!italy && !sunny && venue !== 0 && shop.finishes.includes("floor"))
+  if (
+    !sushi &&
+    !italy &&
+    !sunny &&
+    venue !== 0 &&
+    shop.finishes.includes("floor")
+  )
     finishedFloor(venue);
   r(
     0,
@@ -275,7 +286,7 @@ export function room(shop: Equipment) {
     166,
     opening ? "#3b344a66" : boarded ? "#50293635" : "#50293610",
   );
-  if (!italy && !sunny && !shop.roof) {
+  if (!sushi && !italy && !sunny && !shop.roof) {
     // Leave the full counter and its guest aisle unobstructed.
     c.save();
     if (venue === 0) c.translate(-95, 34);
@@ -290,10 +301,15 @@ export function room(shop: Equipment) {
     r(406, 177, 4, 3, "#99e3ea");
     c.restore();
   }
-  for (const x of opening ? [] : boarded ? [49, 459] : [49, 176, 348, 459])
+  for (const x of opening || sushi
+    ? []
+    : boarded
+      ? [49, 459]
+      : [49, 176, 348, 459])
     for (let i = 0; i < 87; i++)
       r(x - i * 0.58, 84 + i, 46, 1, venue === 3 ? "#a7bcff16" : "#fff28d26");
-  if (italy) trattoriaWall(shop);
+  if (sushi) sushiWall(shop);
+  else if (italy) trattoriaWall(shop);
   else if (sunny) breakfastWall(shop);
   else if (venue !== 1) venueWall(shop);
   else {
@@ -319,11 +335,23 @@ export function room(shop: Equipment) {
       r(x + 1, 30, 2, 51, "#aa5c39");
     }
   }
-  if (!italy && !sunny && venue !== 0 && shop.finishes.includes("windows"))
+  if (
+    !sushi &&
+    !italy &&
+    !sunny &&
+    venue !== 0 &&
+    shop.finishes.includes("windows")
+  )
     windowFinish(venue);
-  if (!italy && !sunny && venue !== 0 && shop.finishes.includes("roof"))
+  if (
+    !sushi &&
+    !italy &&
+    !sunny &&
+    venue !== 0 &&
+    shop.finishes.includes("roof")
+  )
     ceilingFinish(venue);
-  for (const x of opening ? [] : shop.coffee ? [90, 376] : [376]) {
+  for (const x of opening || sushi ? [] : shop.coffee ? [90, 376] : [376]) {
     for (let j = 0; j < 2; j++) {
       box(x, 46 + j * 14, 49, 4, "#ffb65f");
       for (let k = 0; k < 6; k++) jar(x + 2 + 8 * k, 37 + j * 14, k + j);
@@ -351,7 +379,7 @@ export function room(shop: Equipment) {
   r(403, 58, 10, 9, "#bb6943");
   r(409, 58, 3, 4, "#fff1c7");
   for (let j = 0; j < 3; j++) box(415, 62 + j * 3, 11, 4, cream);
-  if (!italy) kitchenBackdrop(shop);
+  if (!italy && !sushi) kitchenBackdrop(shop);
   if (venue === 0) dinerFloor(shop.decor);
   if (venue === 2) compass(shop.floor);
   // Exit mat at the foot of the central aisle
@@ -384,7 +412,7 @@ export function room(shop: Equipment) {
   for (const x of [174, 354])
     for (const y of [137, 211]) {
       const index = (y === 137 ? 0 : 2) + (x === 174 ? 0 : 1);
-      if (venue === 0 || sunny) continue;
+      if (venue === 0 || sunny || sushi) continue;
       if (index >= shop.tables) {
         // Leftover packing crates disappear as the floor is furnished.
         for (let j = 0; j < (index === 1 ? 2 : 1); j++) {
@@ -1099,6 +1127,7 @@ export function chef(time: number, prep?: Table) {
     serviceIcon(x + 1, gripY - 7 - lift, cooking);
     if (cooking === "Steak") steam(x, 51, phase);
   } else if (
+    cooking === "Miso" ||
     cooking === "Soup" ||
     cooking === "Risotto" ||
     cooking === "Pasta"
@@ -1142,7 +1171,25 @@ export function chef(time: number, prep?: Table) {
       );
     oval(spoonX, spoonY - 1, 6, 3, pasta ? cream : "#b96c3a");
     serviceIcon(307, 60, cooking);
-  } else if (cooking === "Rolls") {
+  } else if (
+    cooking === "Nigiri" ||
+    cooking === "Salmon" ||
+    cooking === "Temaki"
+  ) {
+    box(x - 13, 62, 28, 8, "#f5bb63");
+    serviceIcon(x + 6, 60, cooking);
+    // Lay a slice of fish on the rice with long wooden chopsticks.
+    gripY -= Math.round(9 * reach);
+    for (let i = 0; i < 15; i++) {
+      r(gripX + i, gripY - 5 + i / 3, 1, 2, ink);
+      r(gripX + i, gripY - 2 + i / 5, 1, 2, "#a95535");
+    }
+    box(gripX + 11, gripY - 2, 8, 4, "#ff8154");
+  } else if (
+    cooking === "Rolls" ||
+    cooking === "Maki" ||
+    cooking === "Uramaki"
+  ) {
     // Slice the log on a bamboo mat. Finished pieces move to the right.
     box(x - 12, 62, 28, 7, "#f5bb63");
     for (let i = 0; i < 8; i++) r(x - 10 + i * 3, 63, 1, 5, "#b46c3c");
@@ -1397,7 +1444,8 @@ export function table(t: Table, time: number, venue = 1, standing = false) {
   const clearing = phase === "Clear" || phase === "Clearing";
   const seated = party && phase !== "Walking" && (!clearing || !!t.dish);
   const w = n <= 2 ? 52 : 68;
-  if (n !== 1) {
+  if (venue === sakuraSushi && n === 2) sushiBooth(x, y);
+  else if (n !== 1) {
     const { wood, cloth, shine, trim } = finishes[venue];
     oval(x, y + 11, w + 25, 14, "#71323855");
     for (let i = 0; i < n; i++) {
@@ -1686,6 +1734,57 @@ export function serviceIcon(x: number, y: number, kind: ServiceIcon) {
       oval(x, y - 1, 10, 2, gold);
       r(x + 1, y - 1, 3, 1, "#63ad48");
       break;
+    case "Nigiri":
+    case "Salmon":
+      box(x - 6, y - 2, 13, 8, white);
+      box(x - 8, y - 5, 17, 7, kind === "Nigiri" ? "#e23860" : "#ff733d");
+      for (const i of [-4, 1, 6])
+        for (let j = 0; j < 4; j++)
+          r(x + i - Math.floor(j / 2), y - 4 + j, 2, 1, "#ffbc8f");
+      if (kind === "Nigiri") r(x - 2, y - 5, 5, 11, pine);
+      break;
+    case "Miso":
+      oval(x, y - 3, 16, 10, ink);
+      r(x - 4, y + 5, 8, 2, ink);
+      r(x - 6, y + 1, 12, 3, "#ca3340");
+      oval(x, y - 5, 17, 7, ink);
+      oval(x, y - 4, 14, 5, "#db8534");
+      r(x - 4, y - 4, 3, 3, cream);
+      r(x + 2, y - 2, 3, 2, white);
+      r(x - 1, y - 2, 2, 2, "#5da83b");
+      r(x + 3, y - 4, 2, 2, pine);
+      break;
+    case "Temaki":
+      sprite(
+        x - 7,
+        y - 7,
+        [
+          "........2.....",
+          ".....32224.44.",
+          "....33133444..",
+          "....11111122..",
+          "...0113311112.",
+          "...001111111..",
+          "..000051110...",
+          "..00555500....",
+          ".00005500.....",
+          ".000000.......",
+          ".00500........",
+          "0000..........",
+          "00............",
+        ],
+        [pine, white, "#95d142", "#ff7540", gold, "#388a7b"],
+      );
+      break;
+    case "Uramaki":
+      for (const dx of [-4, 4]) {
+        box(x + dx - 4, y - 5, 9, 11, white);
+        box(x + dx - 3, y - 4, 7, 7, gold, pine);
+        r(x + dx - 2, y - 3, 2, 3, "#82c43a");
+        r(x + dx - 2, y + 3, 2, 1, "#c08f54");
+      }
+      break;
+    case "Maki":
     case "Rolls":
       maki(x, y - 2, "#ff8154");
       maki(x - 4, y + 2, "#ff6c47");

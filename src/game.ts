@@ -81,6 +81,11 @@ export type Table = Point & {
   burnt?: boolean;
 };
 type Meal = { type: "Meal"; dish: Dish; table: number };
+type BeltPlate = { table: number; party: number; dish: Dish; elapsed: number };
+const beltSpeed = 72;
+const beltLeft = 112;
+const beltTop = 133;
+const beltDepth = 12;
 type Ticket = { type: "Ticket"; dish: Dish; table: number };
 export type Item = Meal | Ticket | { type: "Dishes" | "Coffee"; table: number };
 export type Target = Station | number;
@@ -195,9 +200,80 @@ export class Game {
       duration: 0,
       from: 0,
     }));
-    if (counter) this.server.y = 120;
+    if (this.sushi) {
+      this.tables.forEach((t, i) => {
+        t.x = i < 4 ? 138 + i * 62 : i === 4 ? 165 : 365;
+        t.y = i < 4 ? 154 : 218;
+        t.capacity = i < 4 ? 1 : 2;
+      });
+    }
+    if (counter) this.server.y = this.sushi ? 95 : 120;
     this.arrive();
     if (this.takeaway) this.arrive();
+  }
+  get sushi() {
+    return !!venues[this.equipment.venue ?? 1].sushi;
+  }
+  belt: BeltPlate[] = [];
+  // A canceled ticket has no gameplay state left. Its plate finishes the lap visually.
+  returningPlates: BeltPlate[] = [];
+  private get beltWidth() {
+    return (
+      this.tables[Math.min(4, this.equipment.tables) - 1].x + 26 - beltLeft
+    );
+  }
+  get beltSeconds() {
+    return (2 * (this.beltWidth + beltDepth)) / beltSpeed;
+  }
+  beltPosition(plate: BeltPlate) {
+    const d = plate.elapsed * beltSpeed;
+    const w = this.beltWidth;
+    const end = beltLeft + w;
+    if (d < w) return { x: end - d, y: beltTop };
+    if (d < w + beltDepth) return { x: beltLeft, y: beltTop + d - w };
+    if (d < 2 * w + beltDepth)
+      return { x: beltLeft + d - w - beltDepth, y: beltTop + beltDepth };
+    return { x: end, y: beltTop + 2 * (w + beltDepth) - d };
+  }
+  onBelt(i: number) {
+    return this.belt.some((plate) => plate.table === i);
+  }
+  get nextBelt() {
+    if (!this.sushi) return;
+    return this.ready.find((i) => i < 4 && this.tables[i].dish !== "Miso");
+  }
+  sendBelt() {
+    const table = this.nextBelt;
+    if (table === undefined)
+      return this.message("Only sushi for counter seats goes on the belt");
+    const t = this.tables[table];
+    this.ready.splice(this.ready.indexOf(table), 1);
+    // Keep party and ticket identity independent of the seat's next occupant.
+    this.belt.push({ table, party: t.party!.id, dish: t.dish!, elapsed: 0 });
+    this.message(t.dish + " on belt • Seat " + (table + 1));
+  }
+  private advanceBelt(dt: number) {
+    this.returningPlates = this.returningPlates.filter(
+      (plate) => (plate.elapsed += dt) < this.beltSeconds,
+    );
+    this.belt = this.belt.filter((plate) => {
+      plate.elapsed += dt;
+      const t = this.tables[plate.table];
+      const matches = t.party?.id === plate.party && t.phase === "Ready";
+      // Pick up on the near edge only. Compare distances, so a long frame cannot skip a seat.
+      const distance = this.beltWidth + beltDepth + t.x - beltLeft;
+      if (
+        matches &&
+        t.dish === plate.dish &&
+        plate.elapsed * beltSpeed >= distance
+      ) {
+        this.completeService(plate.table, "Serve");
+        return false;
+      }
+      if (plate.elapsed < this.beltSeconds) return true;
+      if (matches) this.ready.push(plate.table);
+      return false;
+    });
   }
   get pizzeria() {
     return !!venues[this.equipment.venue ?? 1].pizzeria;
@@ -315,6 +391,14 @@ export class Game {
       venues[this.equipment.venue ?? 1].menus[this.courses - 1][
         (t.course ?? 1) - 1
       ];
+    if (this.sushi) {
+      const first = t.party!.id % menuForCourse.length;
+      const rotation = [
+        ...menuForCourse.slice(first),
+        ...menuForCourse.slice(0, first),
+      ];
+      return rotation.find(available) ?? rotation[0];
+    }
     if (this.pizzeria) {
       // Start with a pizza and prefer dishes that are not already on order.
       const options = menuForCourse.filter(available);
@@ -384,6 +468,10 @@ export class Game {
     this.drop("Ticket", i);
   }
   private cancelOrder(i: number) {
+    if (this.onBelt(i)) {
+      const index = this.belt.findIndex((plate) => plate.table === i);
+      this.returningPlates.push(...this.belt.splice(index, 1));
+    }
     // A walkout should not discard a carried meal another guest can use.
     if ((this.takeaway || this.pizzeria) && this.tables[i].phase === "Serve") {
       const meal = this.hands.find((h) => h.type === "Meal" && h.table === i);
@@ -415,11 +503,12 @@ export class Game {
       this.message("Line full • A party left");
       return;
     }
-    const size = this.counter
-      ? 1
-      : this.equipment.tables === 1
-        ? Math.min(2, this.shift.sizes[id])
-        : this.shift.sizes[id];
+    const size =
+      this.counter && !this.sushi
+        ? 1
+        : this.equipment.tables === 1
+          ? Math.min(2, this.shift.sizes[id])
+          : this.shift.sizes[id];
     const guest = guestFor(this.level, id, size, this.counter);
     // One introductory combo, then commuter groups at increasingly short intervals.
     const commuter = id % (this.level < 3 ? 4 : this.level < 7 ? 3 : 2) === 0;
@@ -440,16 +529,23 @@ export class Game {
   }
   private fillCounter() {
     const queue = this.takeaway ? this.pickupLine : this.line;
-    const limit = this.takeaway ? 1 : this.equipment.tables;
+    const limit = this.takeaway
+      ? 1
+      : this.sushi
+        ? Math.min(4, this.equipment.tables)
+        : this.equipment.tables;
     for (let i = 0; i < limit && queue.length; i++) {
       const t = this.tables[i];
       if (t.phase !== "Empty") continue;
-      t.party = queue.shift()!;
+      // Booth parties wait for a drag even when a solo diner arrives behind them.
+      const next = this.sushi ? queue.findIndex((p) => p.size === 1) : 0;
+      if (next < 0) return;
+      t.party = queue.splice(next, 1)[0];
       if (this.takeaway) {
         this.set(t, "Walking", 0.7);
         return;
       }
-      t.from = 99;
+      t.from = 99 + next * 42;
       // Walk from the head of the line, along the front aisle, then up to the stool.
       const distance = 227 - (t.from + 12) + (t.x - 45) + 30;
       this.set(t, "Walking", distance / 155);
@@ -489,7 +585,12 @@ export class Game {
     this.ttl = 0;
   }
   select(i: number) {
-    if (this.counter && !this.takeaway) return;
+    if (
+      this.counter &&
+      !this.takeaway &&
+      !(this.sushi && this.line[i]?.size === 2)
+    )
+      return;
     this.selected = this.selected === this.line[i] ? undefined : this.line[i];
     this.ttl = 0;
   }
@@ -512,6 +613,7 @@ export class Game {
     t.time = t.duration = time;
   }
   fits(i: number, party: Party) {
+    if (this.sushi && (party.size !== 2 || i < 4)) return false;
     const t = this.tables[i];
     if (
       this.takeaway &&
@@ -585,6 +687,7 @@ export class Game {
         : (tasks.find((task) => task === t.phase) ?? "");
     if (
       servingMeal &&
+      !this.onBelt(i) &&
       ["Queued", "Cooking", "Ready", "Serve"].includes(t.phase)
     )
       return "Serve";
@@ -611,8 +714,11 @@ export class Game {
       if (t.phase === "Cooking") return t.dish + " is still preparing";
       if (t.phase === "Ready") return "Pick up at " + t.dish;
     }
+    if (this.sushi && this.onBelt(this.tables.indexOf(t)))
+      return "Reserved plate • On the belt";
     switch (t.phase) {
       case "Empty":
+        if (this.sushi && t.capacity === 2) return "Drag a pair to this booth";
         if (this.takeaway)
           return t === this.tables[0]
             ? "To-go guests line up automatically"
@@ -757,6 +863,7 @@ export class Game {
     future.hands = [...this.hands];
     future.selectedMeal = this.selectedMeal;
     future.ready = [...this.ready];
+    future.belt = this.belt.map((plate) => ({ ...plate }));
     future.kitchen = [...this.kitchen];
     future.pizzaQueue = [...this.pizzaQueue];
     if (this.busyTable !== -1) future.finishTimedService(this.busyTable);
@@ -817,13 +924,26 @@ export class Game {
     }
     if (!this.stops.length) return;
     const dest = this.stops[0].dest;
-    if (this.counter) {
+    if (this.sushi && typeof dest === "number" && dest >= 4) {
+      // Reach booths around the end of the belt, never through the counter.
+      this.route = [
+        { x: this.tables[dest].x + (dest === 4 ? 56 : -56), y: 207 },
+      ];
+      if (this.server.y < 180)
+        this.route.unshift({ x: 385, y: 95 }, { x: 385, y: 188 });
+    } else if (this.counter) {
       // The service side of the counter is one unobstructed aisle.
       this.route = [
         typeof dest === "number"
-          ? { x: this.tables[dest].x, y: 120 }
-          : { x: stations[dest], y: this.takeaway ? 118 : 103 },
+          ? { x: this.tables[dest].x, y: this.sushi ? 95 : 120 }
+          : {
+              x: stations[dest],
+              y: this.sushi ? 95 : this.takeaway ? 118 : 103,
+            },
       ];
+      if (this.sushi && this.server.y > 95) {
+        this.route.unshift({ x: 385, y: 188 }, { x: 385, y: 95 });
+      }
     } else if (typeof dest === "number") {
       const t = this.tables[dest];
       this.route = [{ x: dest % 2 ? 300 : 228, y: t.y + 13 }];
@@ -1258,6 +1378,8 @@ export class Game {
         t.party = undefined;
       }
     });
+    if (this.sushi && (this.belt.length || this.returningPlates.length))
+      this.advanceBelt(dt / this.pace);
     if (this.counter) this.fillCounter();
     if (this.kitchen.length) this.startCooking();
     this.startNext();

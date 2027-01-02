@@ -2,7 +2,7 @@
 
 [Play Maple & Mug](https://maple-mug.vercel.app)
 
-A pixel-art restaurant career with 70 shifts for landscape browsers. See the [game design decisions](docs/game-scope.md) and [proposed restaurants and feature roadmap](docs/restaurant-roadmap.md).
+A pixel-art restaurant career with 80 shifts for landscape browsers. See the [game design decisions](docs/game-scope.md) and [proposed restaurants and feature roadmap](docs/restaurant-roadmap.md).
 
 ## Learning the game
 
@@ -16,7 +16,7 @@ The [shop](docs/learn/shop.png) shows all three tabs from the first visit. Use *
 
 [View the town map](docs/career/town.png) · [See the finished six-stool counter](docs/career/full-counter.png) · [Compare the renovations](docs/career/venue-comparison.png)
 
-Start with a single stool at Penny’s. Walk-ins seat themselves. Tap **Take order** to begin, then use the kitchen, payment and cleanup controls below. Extend the counter after shifts 1, 3, 5, 7 and 9. Each purchase adds a stool and lengthens the same worktop. The finale brings in 18 diners for six stools. Tap the restaurant name or **Town map** to browse the neighborhood. All seven restaurants have their own storefronts in buy-in order. Tap any building or nameplate to see progress, unlock conditions or purchase options. Try `?demo=town` on a preview build to browse with the first two finales completed.
+Start with a single stool at Penny’s. Walk-ins seat themselves. Tap **Take order** to begin, then use the kitchen, payment and cleanup controls below. Extend the counter after shifts 1, 3, 5, 7 and 9. Each purchase adds a stool and lengthens the same worktop. The finale brings in 18 diners for six stools. Tap the restaurant name or **Town map** to browse the neighborhood. All eight restaurants have their own storefronts in buy-in order. Tap any building or nameplate to see progress, unlock conditions or purchase options. Try `?demo=town` on a preview build to browse with the first two finales completed.
 
 | Restaurant | Buy-in | Shifts | Base wage | Service |
 | --- | ---: | ---: | ---: | --- |
@@ -27,6 +27,7 @@ Start with a single stool at Penny’s. Walk-ins seat themselves. Tap **Take ord
 | Sunny Side | 85 | 10 | 35 | Optional breakfast counter after Penny’s |
 | Taco Truck | 95 | 10 | 35 | Optional pickup and dine-in service after Penny’s |
 | Little Italy | 160 | 10 | 50 | Optional pizzeria after Maple & Mug |
+| Sakura Sushi | 180 | 10 | 50 | Conveyor sushi and two-person booths after Maple & Mug |
 
 ### Sunny Side
 
@@ -60,6 +61,18 @@ Preview builds support `?demo=italy`, `?demo=italy&mixed` (one pizza and one pas
 
 [Opening shift](docs/italy/opening.png) · [Pizza and pasta](docs/italy/mixed.png) · [Two ready pizzas](docs/italy/rush.png) · [Restored dining room](docs/italy/restored.png)
 
+### Sakura Sushi
+
+Win the Maple & Mug finale, then tap **Sakura Sushi** on the town map. Three replays at a fully repaired Maple & Mug cover the 180 coins even without tips. Open with two stools, extend the belt to four and add booths before shifts 6 and 8.
+
+Tap a seated diner and then **Kitchen** to send the ticket. When sushi is ready, tap the gold **Belt** button to send it to the numbered stool while you work on other orders. The plate belongs to that guest until they collect it. If they leave, the plate finishes its lap and returns to the kitchen. For an impatient guest, tap **Kitchen** instead and deliver the dish yourself.
+
+Drag pairs from the waiting line to a booth. Carry every booth order and all miso soup by tray. Take payment and clear dishes as usual.
+
+On preview builds, try `?demo=sushi` for opening day, `?demo=sushi&shop` for upgrades, `?demo=sushi&finale` for the restored restaurant or `?demo=sushi&rush` for a busy opening with two pairs waiting. Run `node tests/sushi.mjs` against the dev server to check touch, mouse and reloads.
+
+[Opening day](docs/sushi/opening.png) · [Belt or tray](docs/sushi/choice.png) · [Evening rush](docs/sushi/rush.png)
+
 ### Restaurant projects
 
 Buy any repair or makeover as soon as you can afford it. The shop shows how much you still need. Savings carry over, so you can renovate a new restaurant immediately. Open **Projects → Before / After** to compare opening day with your room today.
@@ -71,6 +84,7 @@ Buy any repair or makeover as soon as you can afford it. The shop shows how much
 | Sunny Side | 50 | 75 | 105 | 45 | 275 | 95 |
 | Maple & Mug | 55 | 95 | 150 | 50 | 350 | 140 |
 | Little Italy | 75 | 105 | 150 | 65 | 395 | 155 |
+| Sakura Sushi | 75 | 105 | 150 | 65 | 395 | 155 |
 | Harbor Grill | 90 | 125 | 170 | 75 | 460 | 175 |
 | Moonrise | 150 | 200 | 230 | 120 | 700 | 210 |
 
@@ -83,6 +97,7 @@ Each repair opens a second project. Each optional finish adds two coins per win 
 | Penny’s | Marquee bulbs (40) | Striped awnings (45) | Jade inlay (65) | Sunburst runner (30) |
 | Maple & Mug | Garden garlands (50) | Flower boxes (60) | Honey parquet (90) | Fern borders (40) |
 | Little Italy | Brass pendants (60) | Striped awnings (75) | Terrazzo stars (100) | Olive borders (45) |
+| Sakura Sushi | Silk lanterns (60) | Blossom screens (75) | Black lacquer (100) | Porcelain plates (45) |
 | Harbor Grill | Signal flags (65) | Brass portholes (85) | Yacht decking (110) | Tide runners (55) |
 | Moonrise | Crystal drops (95) | Gilded arches (120) | Midnight mosaic (150) | Celestial rugs (80) |
 
@@ -94,7 +109,7 @@ Finish a restaurant’s last shift to unlock the next purchase. Coins travel wit
 
 For multiple courses, tap **Next course** to clear plates while the guests stay seated. The small counter beside the patience bar shows the course. Take the next order and take payment only after the final course.
 
-Finish the 40 main shifts from Penny’s through Moonrise and open **Town map → Awards** to take the **Grand Tour**. Play the four final shifts in order with each restaurant’s upgrades. Miss a goal and the tour ends. The best complete tour score stays on the board. Tour legs improve shift records but pay no coins. For full completion, collect 210 stars and finish 28 repairs across all seven restaurants. Each shift awards one, two or three stars at 100%, 110% or 125% of its goal.
+Finish the 40 main shifts from Penny’s through Moonrise and open **Town map → Awards** to take the **Grand Tour**. Play the four final shifts in order with each restaurant’s upgrades. Miss a goal and the tour ends. The best complete tour score stays on the board. Tour legs improve shift records but pay no coins. For full completion, collect 240 stars and finish 32 repairs across all eight restaurants. Each shift awards one, two or three stars at 100%, 110% or 125% of its goal.
 
 ## Meet the guests
 
@@ -151,7 +166,7 @@ Tap up to five stops in order, including the current walk. For example, tap two 
 
 Tap **Take payment** once when a party finishes eating. The server spends one second at the table while the [**Paying** bar](docs/table-payment.png) fills. The second reader tier halves this time for 65 coins total. You can queue cleanup during payment. Clear each table and take dirty dishes to the sink until the dishwasher handles these steps. Gold signs show available actions. Green signs show what the table is waiting for. The question mark opens help and pauses play.
 
-- `npm test` exercises the simulation and plays all 70 shifts with a scripted strategy.
+- `npm test` exercises the simulation and plays all 80 shifts with a scripted strategy.
 - `npm run build` type-checks and writes the production site to `dist/`.
 - `npm run check` uses headless Chromium against the running dev server at http://127.0.0.1:5173/. Install the browser with `npx playwright install chromium` if needed.
 - `npm run check:learn` tests first service, the guide, saved preferences and first visits to shop tabs on a dev or preview server.
@@ -179,6 +194,6 @@ Launch from the mug icon and rotate to landscape if needed. The game requests fu
 
 ## Save compatibility
 
-The game uses the localStorage key `maple-mug.save`. Version 18 splits kitchen and pizza tickets and preserves a second oven unlocked in the earlier preview. Version 17 adds Little Italy and preserves oven assignments, countdowns and remake tickets. Version 16 adds an unowned Taco Truck slot. Version 15 adds an unowned Sunny Side slot to older careers and retains the original tour and its records. Existing readers become tier two, and installed stoves and coffee machines become tier one. Active shifts keep their timers. Version 12 saves keep existing progress and start with empty review histories. Only new departures and payments generate reviews. Version 11 keeps all existing repairs and starts with no optional finishes. Version 10 retains tips and starts tracking the breakdown from the next payment. Version 9 saves keep active guests and start each restaurant at zero loyalty. Version 8 saves keep money, ownership, upgrades and completed shifts. An active old counter run returns to the shop because the seating layout changed. Other active tour legs become regular shifts. The expanded Grand Tour opens after all 40 wins. Existing saves through version 7 keep their café progress at Maple & Mug and can also visit Penny’s. Earlier completed shifts receive at least one star. Versions 5 and 6 keep queued payments and drop obsolete cashier stops. Earlier saves keep completed payouts and start with a ready coffee machine. Existing payment requests can be settled directly. Earlier saves keep previously bundled repairs. Version 2 saves retain the current shift and shop progress and start with empty decoration spots and no juice bar. Version 1 is a progress-only migration fixture with `completed`, `coins`, `tables` and `coffee`. The original three-shift release had no saves to import.
+The game uses the localStorage key `maple-mug.save`. Version 19 adds Sakura Sushi and saves each reserved plate’s destination and position. Version 18 splits kitchen and pizza tickets and preserves a second oven unlocked in the earlier preview. Version 17 adds Little Italy and preserves oven assignments, countdowns and remake tickets. Version 16 adds an unowned Taco Truck slot. Version 15 adds an unowned Sunny Side slot to older careers and retains the original tour and its records. Existing readers become tier two, and installed stoves and coffee machines become tier one. Active shifts keep their timers. Version 12 saves keep existing progress and start with empty review histories. Only new departures and payments generate reviews. Version 11 keeps all existing repairs and starts with no optional finishes. Version 10 retains tips and starts tracking the breakdown from the next payment. Version 9 saves keep active guests and start each restaurant at zero loyalty. Version 8 saves keep money, ownership, upgrades and completed shifts. An active old counter run returns to the shop because the seating layout changed. Other active tour legs become regular shifts. The expanded Grand Tour opens after all 40 wins. Existing saves through version 7 keep their café progress at Maple & Mug and can also visit Penny’s. Earlier completed shifts receive at least one star. Versions 5 and 6 keep queued payments and drop obsolete cashier stops. Earlier saves keep completed payouts and start with a ready coffee machine. Existing payment requests can be settled directly. Earlier saves keep previously bundled repairs. Version 2 saves retain the current shift and shop progress and start with empty decoration spots and no juice bar. Version 1 is a progress-only migration fixture with `completed`, `coins`, `tables` and `coffee`. The original three-shift release had no saves to import.
 
 When changing saved fields or shift rules, bump the version in [save.ts](src/save.ts), add a migration from the preceding version and extend [the compatibility tests](tests/career.test.mjs). Restore current rules and callbacks from code. If a change makes a running shift impossible to restore, migrate the career and start that shift again. Test shop saves separately so a completed shift cannot pay twice. An incompatible save blocks automatic writes until the user explicitly deletes it or a compatible version loads it.

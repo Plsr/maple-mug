@@ -10,6 +10,17 @@ function play(venue, level, gear, seconds, seed) {
     Object.assign(c, { roof: true, rugs: true, windows: true, floor: true });
   const g = new Game(level, c);
   for (let turn = 0; !g.done && turn < 1600; turn++) {
+    if (g.sushi) {
+      const pair = g.line.findIndex((p) => p.size === 2);
+      if (pair >= 0) {
+        const seat = g.tables.findIndex((_, i) => g.fits(i, g.line[pair]));
+        if (seat >= 0) {
+          g.select(pair);
+          g.send(seat);
+        }
+      }
+      if (!gear.direct && g.nextBelt !== undefined) g.sendBelt();
+    }
     if (g.takeaway && g.line.length) {
       const seat = g.tables.findIndex((_, i) => g.fits(i, g.line[0]));
       if (seat >= 0) {
@@ -61,11 +72,14 @@ console.log(
 );
 for (const [v, venue] of venues.entries()) {
   const finale = venue.shifts.length - 1;
-  for (const level of venue.pizzeria ? venue.shifts.keys() : [0, finale]) {
+  for (const level of venue.pizzeria || venue.sushi
+    ? venue.shifts.keys()
+    : [0, finale]) {
     // Compare the second oven alone with an unupgraded room on every shift.
     const setups = { basic: {} };
     if (level === 0) setups.portable = { shoes: 3, tray: 3 };
     if (level === finale) Object.assign(setups, profiles);
+    if (venue.sushi) setups.direct = { direct: true };
     if (venue.pizzeria) {
       setups.twoOvens = { secondOven: true };
       if (setups.full) setups.full = { ...setups.full, secondOven: true };
