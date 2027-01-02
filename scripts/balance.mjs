@@ -47,6 +47,7 @@ function play(venue, level, gear, seconds, seed) {
       else if (g.has("Dishes") && !g.free) g.send("Sink");
       else if (
         g.sushi &&
+        g.sushiPrep < 0 &&
         g.belt.length < g.beltCapacity &&
         (g.tables.some((t) => t.phase === "Hungry") ||
           g.arrivals < g.shift.sizes.length ||
@@ -58,8 +59,6 @@ function play(venue, level, gear, seconds, seed) {
           ))
       ) {
         g.send("PrepSushi");
-        g.send("PrepSushi");
-        g.send("Belt");
       } else if (g.has("Dishes")) g.send("Sink");
     }
     seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;

@@ -381,8 +381,8 @@ export function handbook(
             [
               "Maki",
               "Make a plate",
-              "Tap Kitchen to start a roll. Tap again to collect,",
-              "then tap Belt. Diners take two or three plates.",
+              "Tap Kitchen once per plate. The chef rolls sushi",
+              "and loads the belt. Diners take two or three plates.",
             ],
             [
               "Coins",

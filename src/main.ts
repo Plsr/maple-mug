@@ -822,18 +822,15 @@ function hint() {
   }
   if (g.ttl > 0) return g.notice;
   if (g.sushi) {
-    if (g.stock) return "Tap Belt to put your plate into circulation";
     const thirsty = g.tables.findIndex((t) => g.wantsTea(t));
     if (g.tea && thirsty >= 0)
       return (
         "Give tea to stool " + (thirsty + 1) + " for +10 tips and patience"
       );
-    if (g.sushiPrep === 0)
-      return "Sushi ready • Tap Kitchen to collect, then Belt";
     if (g.sushiPrep > 0 && thirsty >= 0)
       return "While the chef works, tap Tea bar then stool " + (thirsty + 1);
     if (g.sushiPrep > 0 && !g.hands.length)
-      return "Chef rolling sushi • Collect it at Kitchen when ready";
+      return "Chef rolling sushi • It goes straight onto the belt";
     if (g.activeMeal) return itemHint(g.activeMeal);
     if (g.has("Ticket")) return "Tap Booths to send the kitchen your tickets";
     if (g.canCollect) return "Tap Booths to collect the meal for your table";
@@ -846,7 +843,10 @@ function hint() {
         t.phase === "Eating" &&
         (t.plates ?? 0) < g.appetite(t),
     );
-    if (!g.started || waiting + Number(stillEating) > g.belt.length)
+    if (
+      g.sushiPrep < 0 &&
+      (!g.started || waiting + Number(stillEating) > g.belt.length)
+    )
       return "Tap Kitchen to start a plate • Cost returns when eaten";
     if (thirsty >= 0) return "Tap Tea bar then the cup request for +10 tips";
 
@@ -1614,6 +1614,7 @@ function sushiStations(planned: Game, time: number) {
     serviceIcon(x - w / 2 + 10, 47, icon);
     text(title, x + 8, 41, 13, fill);
     text(detail, x + 8, 53, 11, fill);
+    if (dest === "Belt") return;
     if (g.target === dest) highlight(x - w / 2, 34, w, 26);
     hit(x - w / 2 - 2, 32, w + 4, 63, () => g.send(dest));
   }
@@ -1624,29 +1625,26 @@ function sushiStations(planned: Game, time: number) {
   control(
     "Belt",
     76,
-    planned.stock ? "Load belt" : "Belt",
+    "Belt",
     g.belt.length + " / " + g.beltCapacity + " plates",
-    planned.stock ? planned.nextSushi : "Dishes",
-    !!planned.stock && !full,
+    "Dishes",
+    false,
   );
   const making = g.sushiPrep > 0;
-  const ready = g.sushiPrep === 0;
   const detail = making
     ? "Rolling " + Math.ceil(g.sushiPrep) + "s"
-    : ready
-      ? "Collect"
-      : planned.stock
-        ? "To belt"
-        : full
-          ? "Belt full"
-          : "Make • " + plateCost;
+    : planned.sushiPrep >= 0
+      ? "Queued"
+      : full
+        ? "Belt full"
+        : "Make • " + plateCost;
   control(
     "PrepSushi",
     86,
     "Kitchen",
     detail,
     g.nextSushi,
-    !making && !planned.stock && !full,
+    planned.sushiPrep < 0 && !full,
   );
   if (making) {
     bar(174, 59, 76, 1 - g.sushiPrep / g.sushiPrepSeconds, "#91cd65");
@@ -1656,9 +1654,6 @@ function sushiStations(planned: Game, time: number) {
     r(191, 74, 26, 2, "#f07856");
     const width = 3 + Math.round(11 * (1 - Math.cos(time * 10)));
     for (let i = 0; i < width; i += 3) r(189 + i, 68, 2, 14, "#d39352");
-  } else if (ready) {
-    oval(204, 73, 25, 8, cream);
-    serviceIcon(204, 72, g.nextSushi);
   }
   if (career.tables >= 5) {
     const tickets = planned.kitchenTickets.length > 0;
@@ -1702,8 +1697,7 @@ function sushiStations(planned: Game, time: number) {
   );
 }
 function stopLabel(stop: Stop) {
-  if (stop.dest === "PrepSushi")
-    return stop.action === "Send" ? "Make sushi" : "Get sushi";
+  if (stop.dest === "PrepSushi") return "Make sushi";
   if (g.sushi && stop.dest === "Kitchen") return "Booths";
   if (typeof stop.dest === "number") return stop.action + " " + (stop.dest + 1);
   if (stop.action === "Pickup" && stop.dest === "Kitchen") return "Pick up";
@@ -2113,10 +2107,6 @@ function draw(time: number) {
     );
   }
   if (g.sushi && g.tea) serviceIcon(x + 15, y - 14, "Tea");
-  if (g.sushi && g.stock) {
-    oval(x - 15, y - 11, 19, 7, cream);
-    serviceIcon(x - 15, y - 14, g.nextSushi);
-  }
   if (g.sushi) sushiCounter(career, seconds);
   if (g.counter) g.tables.forEach((t, i) => dining(t, i, time, planned));
   if (g.sushi) {
@@ -2188,7 +2178,7 @@ function draw(time: number) {
     if (g.sushi) {
       if (career.tables < 5) {
         panel(97, 187, 265, 55, pine, "#133535");
-        text("Kitchen • Make, collect, then load Belt", 229, 198, 14, gold);
+        text("Tap Kitchen • Chef loads the belt", 229, 198, 14, gold);
         text(
           "Start with " +
             sushiBudget +

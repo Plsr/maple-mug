@@ -225,19 +225,16 @@ export class Game {
     return !!venues[this.equipment.venue ?? 1].sushi;
   }
   belt: BeltPlate[] = [];
-  // One dedicated hand for stock keeps belt food out of the booth ticket queue.
-  stock = 0;
   loaded = 0;
   tea = false;
-  sushiPrep = -1; // Idle at -1, counting down in real seconds, ready at 0.
+  sushiPrep = -1; // Idle at -1, counting down in real seconds, auto-load at 0.
   get sushiPrepSeconds() {
     return 2 * (1 - 0.15 * this.equipment.stove);
   }
   get ingredients() {
     // Every prepared but uneaten plate ties up the same two credits,
-    // whether it is at the pass, in hand or on the belt.
-    const committed =
-      Number(this.sushiPrep >= 0) + this.stock + this.belt.length;
+    // whether it is being rolled or already on the belt.
+    const committed = Number(this.sushiPrep >= 0) + this.belt.length;
     return this.sushi ? sushiBudget - plateCost * committed : 0;
   }
   wantsTea(t: Table) {
@@ -295,7 +292,6 @@ export class Game {
     }
     this.belt.push({ dish: this.nextSushi, elapsed });
     this.loaded++;
-    this.stock = 0;
   }
   private advanceBelt(dt: number) {
     const lap = this.beltSeconds;
@@ -765,9 +761,9 @@ export class Game {
     }
     if (this.wantsTea(t)) return "Tap Tea, then this guest for +10 tips";
     if (this.sushi && t.capacity === 1 && t.phase !== "Eating")
-      return this.stock
-        ? "Tap Belt to add the plate"
-        : "Tap Kitchen to collect sushi for the belt";
+      return this.sushiPrep >= 0
+        ? "The chef will put sushi on the belt"
+        : "Tap Kitchen to make sushi for the belt";
     switch (t.phase) {
       case "Empty":
         if (this.sushi && t.capacity === 2) return "Drag a pair to this booth";
@@ -824,20 +820,16 @@ export class Game {
       if (this.tea) return "Serve your green tea to a guest asking for it";
       return { dest, action: "Pickup" };
     }
-    if (dest === "PrepSushi" || dest === "Belt") {
+    if (dest === "Belt") return "The chef loads the belt automatically";
+    if (dest === "PrepSushi") {
       if (!this.sushi) return "No sushi belt here";
+      if (this.sushiPrep >= 0)
+        return "Already rolling • The chef loads the belt";
       if (this.belt.length >= this.beltCapacity)
         return "Belt full • Wait for diners to take a plate";
-      if (dest === "PrepSushi") {
-        if (this.stock) return "Tap Belt to add the plate";
-        if (this.sushiPrep >= 0) return { dest, action: "Pickup" };
-        if (this.ingredients < plateCost)
-          return "Wait for diners to free up ingredients";
-        return { dest, action: "Send" };
-      }
-      return this.stock
-        ? { dest, action: "Send" }
-        : "Tap Kitchen to collect a plate first";
+      if (this.ingredients < plateCost)
+        return "Wait for diners to free up ingredients";
+      return { dest, action: "Send" };
     }
     if (isOven(dest)) {
       if (!this.ovens.includes(dest)) return "Oven unavailable";
@@ -943,7 +935,6 @@ export class Game {
     future.ready = [...this.ready];
     future.tea = this.tea;
     future.sushiPrep = this.sushiPrep;
-    future.stock = this.stock;
     future.loaded = this.loaded;
     future.belt = this.belt.map((plate) => ({ ...plate }));
     future.kitchen = [...this.kitchen];
@@ -951,9 +942,6 @@ export class Game {
     if (this.busyTable !== -1) future.finishTimedService(this.busyTable);
     for (const stop of this.stops) {
       if (!future.valid(stop)) continue;
-      // A queued pickup waits at the pass until prep finishes.
-      if (stop.dest === "PrepSushi" && stop.action === "Pickup")
-        future.sushiPrep = 0;
       future.perform(stop);
       if (stop.action === "Clear" || stop.action === "Pay")
         future.finishTimedService(stop.dest);
@@ -1065,12 +1053,7 @@ export class Game {
       const plan = this.plan(dest);
       if (typeof plan === "string") return this.message(plan);
       if (dest === "Tea") this.tea = true;
-      else if (dest === "Belt") this.loadPlate();
-      else if (plan.action === "Send") this.sushiPrep = this.sushiPrepSeconds;
-      else if (this.sushiPrep === 0) {
-        this.sushiPrep = -1;
-        this.stock = 1;
-      }
+      else this.sushiPrep = this.sushiPrepSeconds;
       return;
     }
     if (isOven(dest)) {
@@ -1379,9 +1362,12 @@ export class Game {
       return;
     }
     this.elapsed += dt;
-    if (this.sushiPrep > 0) {
+    if (this.sushiPrep >= 0) {
       this.sushiPrep -= dt / this.pace;
-      if (this.sushiPrep < 1e-8) this.sushiPrep = 0;
+      if (this.sushiPrep < 1e-8) {
+        this.sushiPrep = -1;
+        this.loadPlate();
+      }
     }
     // The refill lasts the same amount of active play time on every shift.
     if (this.coffeeRemaining > 0) {
@@ -1508,15 +1494,7 @@ export class Game {
         step = dt * 185 * (1 + (this.equipment.shoes ?? 0) * 0.1);
       if (d <= step) {
         Object.assign(s, next);
-        // Keep the pickup in the queue, including its route, until the
-        // chef finishes. Undo and saving work while waiting at the pass.
-        if (!(
-          this.target === "PrepSushi" &&
-          this.stops[0].action === "Pickup" &&
-          this.sushiPrep > 0 &&
-          this.route.length === 1
-        ))
-          this.route.shift();
+        this.route.shift();
         if (!this.route.length) {
           const stop = this.stops.shift()!;
           this.target = undefined;

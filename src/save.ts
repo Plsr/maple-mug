@@ -31,7 +31,7 @@ import { Departures } from "./departures.ts";
 import { personalities } from "./guests.ts";
 
 export const saveKey = "maple-mug.save";
-const version = 21;
+const version = 22;
 // The diner can grow to six stools. Validate the specific room after parsing.
 const maxPlaces = 6;
 const maxShifts = Math.max(...venues.map((v) => v.shifts.length));
@@ -464,7 +464,7 @@ function migrate(raw: unknown) {
     if (Array.isArray(old?.others) && old.others.length >= 4)
       while (old.others.length < venues.length) old.others.push(null);
   }
-  if (data.version === 19 || data.version === 20) {
+  if (data.version === 19 || data.version === 20 || data.version === 21) {
     const previous = schema
       .extend({ version: z.literal(data.version) })
       .parse(data);
@@ -472,16 +472,19 @@ function migrate(raw: unknown) {
     if (saved && venues[career.venue].sushi) {
       // The first preview reserved plates for individual stools.
       if (data.version === 19) shareBelt(new Game(saved.level, career), saved);
-      // The ingredient balance is derived from the stock already in play.
-      // Former instant pickups need a prep stop first. Keep the same
-      // five-stop limit as the live queue.
-      const stops: typeof saved.stops = [];
-      for (const stop of saved.stops) {
-        if (stop.dest === "PrepSushi")
-          stops.push({ dest: "PrepSushi", action: "Send" });
-        stops.push(stop);
+      // A finished plate from an old save goes onto the belt on the next tick.
+      if (saved.stock) {
+        if (saved.sushiPrep >= 0) throw Error("Duplicate sushi plate");
+        saved.sushiPrep = 0;
+        saved.stock = 0;
       }
-      saved.stops = stops.slice(0, maxStops);
+      saved.stops = saved.stops.filter((stop) => {
+        if (stop.dest === "Belt") return false;
+        if (stop.dest !== "PrepSushi") return true;
+        if (data.version === 21) return stop.action === "Send";
+        stop.action = "Send";
+        return true;
+      });
       // Re-route in-flight trips to their new station coordinates.
       if (typeof saved.target === "string") {
         delete saved.target;
@@ -692,11 +695,11 @@ function validBelt(game: Game, saved: z.infer<typeof run>) {
   if (
     ready.size !== saved.ready.length ||
     saved.line.some((p) => p.size > 2) ||
-    saved.belt.length > game.beltCapacity ||
+    saved.belt.length + Number(saved.sushiPrep >= 0) > game.beltCapacity ||
     saved.sushiPrep > game.sushiPrepSeconds ||
-    (saved.stock && saved.sushiPrep >= 0) ||
-    (saved.belt.length + saved.stock + Number(saved.sushiPrep >= 0)) *
-      plateCost >
+    saved.stock ||
+    saved.target === "Belt" ||
+    (saved.belt.length + Number(saved.sushiPrep >= 0)) * plateCost >
       sushiBudget ||
     saved.belt.some(
       (p) =>
@@ -710,11 +713,9 @@ function validBelt(game: Game, saved: z.infer<typeof run>) {
     saved.ready.some((i) => i < 4) ||
     saved.stops.some(
       (s) =>
-        (s.dest === "Belt" && s.action !== "Send") ||
+        s.dest === "Belt" ||
         (s.dest === "Tea" && s.action !== "Pickup") ||
-        (s.dest === "PrepSushi" &&
-          s.action !== "Pickup" &&
-          s.action !== "Send") ||
+        (s.dest === "PrepSushi" && s.action !== "Send") ||
         (s.action === "Tea" && s.dest >= 4) ||
         (typeof s.dest === "number" &&
           s.dest < 4 &&
@@ -877,7 +878,7 @@ export function decode(raw: string): Session {
       (saved.target !== saved.stops[0]?.dest && saved.route.length > 0)
     )
       throw Error("Incompatible shift");
-    const { selected, selectedMeal, ...fields } = saved;
+    const { selected, selectedMeal, stock: _legacyStock, ...fields } = saved;
     Object.assign(game, fields);
     game.selected =
       game.atBar?.id === selected?.id && selected

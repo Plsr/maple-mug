@@ -63,8 +63,6 @@ function onBelt() {
   const s = fresh(sakuraSushi);
   const g = s.game;
   g.send("PrepSushi");
-  g.send("PrepSushi");
-  g.send("Belt");
   advanceUntil(g, () => g.belt.length === 1);
   return s;
 }
@@ -73,17 +71,12 @@ test("a kitchen trip, a circulating plate and a partly finished meal resume in p
   const s = fresh(sakuraSushi);
   const g = s.game;
   g.send("PrepSushi");
-  g.send("PrepSushi");
-  g.send("Belt");
   const queued = decode(encode(s));
   assert.deepEqual(queued.game.stops, g.stops);
-  advanceUntil(queued.game, () => queued.game.stock === 1);
-  const carrying = decode(encode(queued));
-  assert.equal(carrying.game.stock, 1);
-  advanceUntil(carrying.game, () => carrying.game.belt.length === 1);
-  const circulating = decode(encode(carrying));
-  assert.deepEqual(circulating.game.belt, carrying.game.belt);
-  assert.equal(circulating.game.nextSushi, carrying.game.nextSushi);
+  advanceUntil(queued.game, () => queued.game.belt.length === 1);
+  const circulating = decode(encode(queued));
+  assert.deepEqual(circulating.game.belt, queued.game.belt);
+  assert.equal(circulating.game.nextSushi, queued.game.nextSushi);
   advanceUntil(
     circulating.game,
     () => circulating.game.tables[0].phase === "Eating",
@@ -209,17 +202,12 @@ test("v20 sushi plates count against the budget once, including a queued restock
   const migrated = fromV20(s);
   assert.deepEqual(
     migrated.game.stops.map((stop) => stop.action),
-    ["Send", "Pickup", "Send"],
+    ["Send"],
   );
   assert.equal(migrated.game.ingredients, 10);
-  advanceUntil(migrated.game, () => migrated.game.stock === 1);
-  const carried = fromV20(migrated);
-  assert.equal(carried.game.ingredients, 8);
-  assert.equal(carried.game.stock, 1);
-  advanceUntil(carried.game, () => carried.game.belt.length === 1);
-  const circulating = fromV20(carried);
+  advanceUntil(migrated.game, () => migrated.game.belt.length === 1);
+  const circulating = fromV20(migrated);
   assert.equal(circulating.game.ingredients, 8);
-  assert.equal(circulating.game.stock, 0);
   advanceUntil(
     circulating.game,
     () => circulating.game.tables[0].phase === "Eating",
@@ -229,7 +217,27 @@ test("v20 sushi plates count against the budget once, including a queued restock
   assert.deepEqual(JSON.parse(encode(fromV20(cafe))), JSON.parse(encode(cafe)));
 });
 
-test("prep retains stove timing and ingredient charges while cooking, ready and carried", () => {
+test("v21 ready and carried plates load once without a return trip", () => {
+  for (const stock of [0, 1]) {
+    const s = fresh(sakuraSushi);
+    s.game.send("PrepSushi");
+    const old = JSON.parse(encode(s));
+    old.version = 21;
+    old.run.stock = stock;
+    old.run.sushiPrep = stock ? -1 : 0;
+    old.run.stops = [{ dest: "Belt", action: "Send" }];
+    if (!stock) old.run.stops.unshift({ dest: "PrepSushi", action: "Pickup" });
+    old.run.target = old.run.stops[0].dest;
+    const g = decode(JSON.stringify(old)).game;
+    assert.deepEqual(g.stops, []);
+    assert.equal(g.ingredients, 8);
+    advanceUntil(g, () => g.loaded === 1);
+    assert.equal(g.ingredients, 8);
+    assert.equal(g.belt.length, 1);
+  }
+});
+
+test("prep retains stove timing and ingredient charges through auto-loading", () => {
   const s = fresh(sakuraSushi);
   s.career.stove = 2;
   s.game.send("PrepSushi");
@@ -238,12 +246,8 @@ test("prep retains stove timing and ingredient charges while cooking, ready and 
   const cooking = decode(encode(s));
   assert.equal(cooking.game.sushiPrep, s.game.sushiPrep);
   assert.equal(cooking.game.ingredients, 8);
-  advanceUntil(cooking.game, () => cooking.game.sushiPrep === 0);
-  const ready = decode(encode(cooking));
-  assert.equal(ready.game.ingredients, 8);
-  ready.game.send("PrepSushi");
-  advanceUntil(ready.game, () => !!ready.game.stock);
-  assert.equal(decode(encode(ready)).game.ingredients, 8);
+  advanceUntil(cooking.game, () => cooking.game.belt.length === 1);
+  assert.equal(decode(encode(cooking)).game.ingredients, 8);
   const receipt = {
     level: 0,
     tips: 0,

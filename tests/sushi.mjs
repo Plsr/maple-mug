@@ -80,11 +80,7 @@ try {
   await see("Give tea");
   await tap(138, 155);
   await see("Green tea • +10 tips");
-  await see("Collect");
   await shot("choice");
-  await tap(212, 48);
-  await see("Load belt");
-  await tap(127, 48);
   await see("1 / 2");
   await see("Budget 10");
   await tap(212, 48);
@@ -95,9 +91,6 @@ try {
   await see("Resume");
   await tap(290, 200);
   await see("1 / 2");
-  await see("Collect");
-  await tap(212, 48);
-  await tap(127, 48);
   await see("2 / 2");
   await see("Take payment");
   for (mouse of [false, true]) {
@@ -112,8 +105,6 @@ try {
     await see("Cooking");
     await tap(212, 48);
     await see("Budget 8");
-    await tap(212, 48);
-    await tap(127, 48);
     await see("1 / 2");
     await shot("rush");
     await see("Pick up");
